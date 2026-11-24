@@ -85,13 +85,13 @@ para o projeto duplicado.
 
 ## 6. Critérios de aceite
 
-- [ ] A administração anexa a foto no formulário de tarefa e de subtarefa (criação e edição), troca e remove; as outras permissões são recusadas no servidor.
-- [ ] Arquivo que não é JPEG, PNG ou WebP (conferido pelos bytes) ou acima de 10 MB é recusado com mensagem clara.
-- [ ] O externo vê a foto na tela de envio do item dele; o externo de **outro** item, o interno de outro projeto e o cliente recebem 404; sem sessão, 404.
-- [ ] A próxima ocorrência, as subtarefas copiadas e o projeto duplicado apontam para a **mesma** foto; trocar a foto da ocorrência atual não muda a das já criadas.
-- [ ] Trocar ou tirar a foto não apaga o objeto antigo do bucket.
-- [ ] Nenhuma regra de prazo muda; `concluir_tarefa` mantém a assinatura e a conta das subtarefas (testes de `pedidos-prazo` e `projetos-tarefas-a4` continuam verdes).
-- [ ] Funciona em 375 px e no desktop, sem rolagem horizontal, só com tokens de `globals.css`.
+- [x] A administração anexa a foto no formulário de tarefa e de subtarefa (criação e edição), troca e remove; as outras permissões são recusadas no servidor.
+- [x] Arquivo que não é JPEG, PNG ou WebP (conferido pelos bytes) ou acima de 10 MB é recusado com mensagem clara.
+- [x] O externo vê a foto na tela de envio do item dele; o externo de **outro** item, o interno de outro projeto e o cliente recebem 404; sem sessão, 404.
+- [x] A próxima ocorrência, as subtarefas copiadas e o projeto duplicado apontam para a **mesma** foto; trocar a foto da ocorrência atual não muda a das já criadas.
+- [x] Trocar ou tirar a foto não apaga o objeto antigo do bucket.
+- [x] Nenhuma regra de prazo muda; `concluir_tarefa` mantém a assinatura e a conta das subtarefas (testes de `pedidos-prazo` e `projetos-tarefas-a4` continuam verdes).
+- [x] Funciona em 375 px e no desktop, sem rolagem horizontal, só com tokens de `globals.css`.
 
 ## 7. Testes obrigatórios
 
@@ -111,9 +111,9 @@ Para quem integra, após a entrega, registrar a conclusão da parte 4a no planej
 
 ## 9. Resumo da implementação (preenchido ao terminar)
 
-- Commits e arquivos alterados (resumo):
-- Decisões tomadas durante o trabalho:
-- Verificações executadas e resultado (comando e saída resumida):
-- Falhas preexistentes encontradas (com o comando que as reproduz em `origin/staging`):
-- Pendências e riscos:
-- Pergunta em aberto para a pessoa responsável:
+- Commits e arquivos alterados (resumo): cinco commits locais por etapa: persistência/cópia recorrente; validação, storage e rota privada; formulários e ações; apresentação nas telas; jornada e documentação. Schema, migration, código de domínio, storage, rota, formulários, telas, testes unitários/integração/navegador e documentação do módulo/tarefa.
+- Decisões tomadas durante o trabalho: desmarcar a exigência ignora qualquer operação da foto e preserva a chave existente; remoção explícita só é aplicada enquanto a exigência está ligada. Objetos antigos permanecem no bucket após troca ou remoção.
+- Verificações executadas e resultado: `bash scripts/agentes/verificar.sh --completo` (Git Bash): typecheck e lint passaram; unitários 56 arquivos/402 testes; integração e smoke 46 arquivos/379 testes; navegador 11/11 jornadas. `git diff --check` sem erros.
+- Falhas preexistentes encontradas (com o comando que as reproduz em `origin/staging`): na primeira inicialização do servidor de desenvolvimento, o aviso de segurança conhecido do Next interrompeu o processo; o script repetiu as jornadas conforme previsto e todas passaram. O aviso está registrado em `docs/pendencias-antes-producao.md` e a atualização continua fora do escopo desta tarefa.
+- Pendências e riscos: etapas 4b e 4c permanecem separadas. Atualização de segurança do Next segue pendente conforme `docs/pendencias-antes-producao.md`.
+- Pergunta em aberto para a pessoa responsável: nenhuma.
