@@ -5,6 +5,7 @@ const camposComprovante = {
   comprovanteExigido: true,
   comprovanteQuantidade: true,
   comprovanteInstrucoes: true,
+  comprovanteExemploChave: true,
 } as const;
 
 const camposOrigem = {
@@ -51,6 +52,7 @@ export function prepararCopiaDoProjeto(origem: Origem, usuarioId: string) {
         comprovanteExigido: tarefa.comprovanteExigido,
         comprovanteQuantidade: tarefa.comprovanteQuantidade,
         comprovanteInstrucoes: tarefa.comprovanteInstrucoes,
+        comprovanteExemploChave: tarefa.comprovanteExemploChave,
         criadoPorId: usuarioId,
       },
       subtarefas: tarefa.subtarefas.map((subtarefa) => ({
@@ -60,6 +62,7 @@ export function prepararCopiaDoProjeto(origem: Origem, usuarioId: string) {
         comprovanteExigido: subtarefa.comprovanteExigido,
         comprovanteQuantidade: subtarefa.comprovanteQuantidade,
         comprovanteInstrucoes: subtarefa.comprovanteInstrucoes,
+        comprovanteExemploChave: subtarefa.comprovanteExemploChave,
         criadoPorId: usuarioId,
       })),
     })),

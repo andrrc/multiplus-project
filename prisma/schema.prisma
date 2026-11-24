@@ -454,6 +454,8 @@ model Tarefa {
   comprovanteQuantidade Int?
   /// Lista "o que enviar" exibida na tela de envio do colaborador.
   comprovanteInstrucoes String[] @default([])
+  /// Chave da foto de exemplo no bucket privado; o objeto pode ser compartilhado pelas cópias.
+  comprovanteExemploChave String?
   ativo                          Boolean        @default(true)
   desativadoEm                   DateTime?
   desativadoPor                  String?
@@ -500,6 +502,8 @@ model Subtarefa {
   comprovanteQuantidade Int?
   /// Lista "o que enviar" exibida na tela de envio do colaborador.
   comprovanteInstrucoes String[] @default([])
+  /// Chave da foto de exemplo no bucket privado; o objeto pode ser compartilhado pelas cópias.
+  comprovanteExemploChave String?
   status        StatusSubtarefa @default(EM_ANDAMENTO)
   ativo         Boolean         @default(true)
   desativadoEm  DateTime?
