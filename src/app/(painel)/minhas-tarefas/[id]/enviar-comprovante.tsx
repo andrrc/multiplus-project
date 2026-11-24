@@ -10,6 +10,7 @@
  * aqui, no navegador, antes de subir (fotos de celular têm de 3 a 8 MB). A conferência de verdade é a do servidor.
  */
 import { useRef, useState } from "react";
+import Image from "next/image";
 import { useFormStatus } from "react-dom";
 import { ACCEPT_COMPROVANTE, LIMITE_ARQUIVO_COMPROVANTE_BYTES } from "@/lib/comprovantes-arquivos";
 import { botaoPrimario, botaoSecundario } from "@/ui/botoes";
@@ -55,6 +56,7 @@ export function EnviarComprovante({
   itemId,
   quantidade,
   instrucoes,
+  fotoExemploUrl,
   rascunhosIniciais,
   acaoEnviar,
   motivoDevolucao,
@@ -63,6 +65,7 @@ export function EnviarComprovante({
   itemId: string;
   quantidade: number;
   instrucoes: string[];
+  fotoExemploUrl?: string | null;
   rascunhosIniciais: Anexado[];
   /** Server action já ligada ao item: cria o pedido de conclusão com os arquivos anexados e a observação. */
   acaoEnviar: (formData: FormData) => void | Promise<void>;
@@ -128,6 +131,13 @@ export function EnviarComprovante({
             ))}
           </ul>
         </div>
+      )}
+
+      {fotoExemploUrl && (
+        <figure className="grid gap-2">
+          <figcaption className="text-[13px] font-semibold text-ink">Foto de exemplo</figcaption>
+          <Image src={fotoExemploUrl} alt="Exemplo do comprovante esperado" width={1024} height={768} unoptimized className="max-h-80 w-fit max-w-full rounded-controle border border-linha object-contain" />
+        </figure>
       )}
 
       <p className="flex items-start gap-2 rounded-controle bg-papel px-3 py-2 text-[13px] text-cinza">

@@ -3,6 +3,7 @@
  */
 import { formatarDataHoraBrasilia, calcularDiasRestantes } from "@/lib/datas";
 import Link from "next/link";
+import Image from "next/image";
 import { notFound } from "next/navigation";
 import { exigirAcessoARota } from "@/server/auth/contexto";
 import { buscarTarefa, listarEnviosDaTarefa, listarPessoasParaProjeto } from "@/lib/projetos-tarefas";
@@ -179,6 +180,7 @@ export default async function TarefaDetalhePage({ params, searchParams }: { para
                   <p className="mt-2 text-xs text-cinza">Criado por: {s.criadoPorNome ?? "Registro anterior"} · {dataHora(s.criadoEm)}</p>
                   <EtiquetasSubtarefa nomes={s.etiquetas} catalogo={catalogoEtiquetas} />
                   {s.comprovanteExigido && <p className="mt-2 text-[13px] text-cinza">Exige comprovante: <b className="font-medium text-ink">{descricaoDaExigencia(s.comprovanteQuantidade)}</b></p>}
+                  {s.comprovanteExemploChave && <Image src={`/api/comprovantes/exemplo/subtarefa/${s.id}`} alt={`Foto de exemplo de ${s.titulo}`} width={1024} height={768} unoptimized className="mt-3 max-h-64 w-fit max-w-full rounded-controle border border-linha object-contain" />}
                   <div className="my-3 empty:hidden">
                     <CartaoPedidosPrazo tarefaId={id} alvo={{ tipo: "SUBTAREFA", id: s.id }} prazoVigente={s.prazo}
                       prazoDaTarefa={t.prazo} previsaoDoProjeto={pedidosPrazo.previsaoDoProjeto}
@@ -214,6 +216,7 @@ export default async function TarefaDetalhePage({ params, searchParams }: { para
                 { rotulo: "Comprovante exigido", valor: t.comprovanteExigido ? (descricaoDaExigencia(t.comprovanteQuantidade) ?? "Sim") : <span className="text-cinza">Não</span> },
               ]}
             />
+            {t.comprovanteExemploChave && <Image src={`/api/comprovantes/exemplo/tarefa/${t.id}`} alt="Foto de exemplo do comprovante" width={1024} height={768} unoptimized className="mt-3 max-h-64 w-fit max-w-full rounded-controle border border-linha object-contain" />}
           </BlocoLateral>
           <BlocoLateral titulo="Registro">
             <ListaChaveValor

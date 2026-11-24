@@ -84,6 +84,7 @@ export default async function MinhaTarefaDetalhePage({ params, searchParams }: {
             itemId={t.id}
             quantidade={t.comprovanteQuantidade ?? 1}
             instrucoes={t.comprovanteInstrucoes}
+            fotoExemploUrl={t.comprovanteExemploChave ? `/api/comprovantes/exemplo/tarefa/${t.id}` : null}
             rascunhosIniciais={t.rascunhosDaTarefa}
             acaoEnviar={concluirTarefaFormAction.bind(null, t.id)}
             motivoDevolucao={t.situacaoEnvioDaTarefa === "devolvida" ? t.enviosDaTarefa[0]?.comentarioDecisao ?? null : null}
@@ -152,6 +153,7 @@ export default async function MinhaTarefaDetalhePage({ params, searchParams }: {
                         itemId={s.id}
                         quantidade={s.comprovanteQuantidade ?? 1}
                         instrucoes={s.comprovanteInstrucoes}
+                        fotoExemploUrl={s.comprovanteExemploChave ? `/api/comprovantes/exemplo/subtarefa/${s.id}` : null}
                         rascunhosIniciais={s.rascunhos}
                         acaoEnviar={concluirSubtarefaFormAction.bind(null, s.id)}
                         motivoDevolucao={s.situacaoEnvio === "devolvida" ? s.envios[0]?.comentarioDecisao ?? null : null}
