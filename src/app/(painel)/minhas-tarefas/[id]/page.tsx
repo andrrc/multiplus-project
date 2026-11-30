@@ -22,6 +22,8 @@ import { EnviosComprovantes } from "@/app/(painel)/projetos/envios-comprovantes"
 import { EnviarComprovante } from "./enviar-comprovante";
 import { carregarPedidosPrazo } from "@/lib/pedidos-prazo";
 import { CartaoPedidosPrazo } from "./pedido-prazo/cartao";
+import { carregarMensagens } from "@/lib/mensagens-item";
+import { CartaoMensagens } from "./mensagens/cartao";
 
 const status: Record<StatusSubtarefa, string> = { EM_ANDAMENTO: "Em andamento", CONCLUIDO: "Concluída", CANCELADO: "Cancelada" };
 const statusTarefa: Record<string, string> = { A_INICIAR: "A iniciar", EM_ANDAMENTO: "Em andamento", AGUARDANDO_DOCUMENTO_CLIENTE: "Aguardando documento", VISITA_REUNIAO_AGENDADA: "Visita/reunião agendada", PROTOCOLADO: "Protocolado", SOB_ANALISE_ORGAO_AMBIENTAL: "Sob análise do órgão", COM_EXIGENCIA_A_CUMPRIR: "Com exigência", CONCLUIDO: "Concluída", CANCELADO: "Cancelada" };
@@ -35,8 +37,9 @@ export default async function MinhaTarefaDetalhePage({ params, searchParams }: {
   const { id } = await params;
   const [t, limites] = await Promise.all([buscarTarefaParaColaborador(ctx, id), buscarLimitesSemaforo(ctx)]);
   if (!t) notFound();
-  const [catalogoEtiquetas, pedidosPrazo, { subtarefa: subtarefaSelecionada }] = await Promise.all([
-    listarEtiquetas(ctx), carregarPedidosPrazo(ctx, id, t.subtarefas.map((s) => s.id)), searchParams,
+  const [catalogoEtiquetas, pedidosPrazo, mensagens, { subtarefa: subtarefaSelecionada }] = await Promise.all([
+    listarEtiquetas(ctx), carregarPedidosPrazo(ctx, id, t.subtarefas.map((s) => s.id)),
+    carregarMensagens(ctx, id, t.subtarefas.map((s) => s.id)), searchParams,
   ]);
   const subtarefasSemResponsavel = t.subtarefas.filter(s => s.status !== StatusSubtarefa.CANCELADO && !s.atribuidoAId && !s.atribuidoAUsuarioId);
   const subtarefasConcluidas = t.subtarefas.filter(s => s.status === StatusSubtarefa.CONCLUIDO).length;
@@ -96,6 +99,9 @@ export default async function MinhaTarefaDetalhePage({ params, searchParams }: {
       <CartaoPedidosPrazo tarefaId={id} alvo={{ tipo: "TAREFA", id }} prazoVigente={t.prazo}
         previsaoDoProjeto={pedidosPrazo.previsaoDoProjeto} estado={pedidosPrazo.estados.get(id)}
         pedidos={pedidosPrazo.porItem.get(id) ?? []} podeDecidir={ctx.perfil === "ADMIN_INTERNO"} podeRetirar={ctx.perfil === "ADMIN_EXTERNO"} />
+    </div>
+    <div className="mb-6 empty:hidden">
+      <CartaoMensagens tarefaId={id} alvo={{ tipo: "TAREFA", id }} tituloDoItem={t.nome} conversas={mensagens.get(id) ?? []} perfil={ctx.perfil} />
     </div>
     {t.enviosDaTarefa.some((envio) => envio.arquivos.length > 0 || envio.status === "PENDENTE") && <div className="mb-6"><EnviosComprovantes envios={t.enviosDaTarefa} titulo="Comprovantes da tarefa" /></div>}
 
@@ -167,7 +173,10 @@ export default async function MinhaTarefaDetalhePage({ params, searchParams }: {
                   podeDecidir={ctx.perfil === "ADMIN_INTERNO"} podeRetirar={ctx.perfil === "ADMIN_EXTERNO"} />
               </div>
               <EnviosComprovantes envios={s.envios} />
-              <Comentarios alvo={{ subtarefaId: s.id }} nivel="subtarefa" entidadeId={s.id} tarefaId={t.id} />
+              <div className="mt-3 empty:hidden">
+                <CartaoMensagens tarefaId={id} alvo={{ tipo: "SUBTAREFA", id: s.id }} tituloDoItem={s.titulo} conversas={mensagens.get(s.id) ?? []} perfil={ctx.perfil} />
+              </div>
+              {ctx.perfil !== "ADMIN_EXTERNO" && <Comentarios alvo={{ subtarefaId: s.id }} nivel="subtarefa" entidadeId={s.id} tarefaId={t.id} />}
             </div>
           </details>
         ))}

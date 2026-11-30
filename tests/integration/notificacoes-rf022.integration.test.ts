@@ -170,7 +170,9 @@ describe("RF-022 — canais independentes por perfil e evento", () => {
 
     const destinatarios = await listarUsuariosMencionaveis({ usuarioId: adminId, perfil: "ADMIN" }, { tarefaId });
     const ids = destinatarios.map(({ id }) => id);
-    expect(ids).toEqual(expect.arrayContaining([externoId, clienteUsuario.id]));
+    expect(ids).toEqual(expect.arrayContaining([clienteUsuario.id]));
+    // O externo, mesmo atribuído à tarefa, não lê comentário (a conversa dele são as mensagens do item): não é mencionável.
+    expect(ids).not.toContain(externoId);
     expect(ids).not.toContain(externoSemAcesso.id);
     expect(ids).not.toContain(adminId);
 
@@ -180,14 +182,14 @@ describe("RF-022 — canais independentes por perfil e evento", () => {
       usuarioIds: ids,
     });
 
-    expect(await ownerDb.notificacao.count({ where: { usuarioId: externoId, evento: "NOVO_COMENTARIO" } })).toBe(1);
+    expect(await ownerDb.notificacao.count({ where: { usuarioId: externoId, evento: "NOVO_COMENTARIO" } })).toBe(0);
     expect(await ownerDb.notificacao.count({ where: { usuarioId: clienteUsuario.id, evento: "NOVO_COMENTARIO" } })).toBe(1);
     expect(await ownerDb.notificacao.count({ where: { usuarioId: externoSemAcesso.id, evento: "NOVO_COMENTARIO" } })).toBe(0);
     expect(await listarAdministradoresAtivos()).toEqual([adminId]);
 
     await ownerDb.cliente.update({ where: { id: clienteId }, data: { ativo: false } });
     const destinatariosAposDesativacao = await listarUsuariosMencionaveis({ usuarioId: adminId, perfil: "ADMIN" }, { tarefaId });
-    expect(destinatariosAposDesativacao.map(({ id }) => id)).not.toEqual(expect.arrayContaining([externoId, clienteUsuario.id]));
+    expect(destinatariosAposDesativacao.map(({ id }) => id)).not.toContain(clienteUsuario.id);
   });
 
   it("não dispara prazo próximo para tarefa cancelada", async () => {

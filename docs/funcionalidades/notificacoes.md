@@ -23,6 +23,9 @@ avisado.
 | Atribuição recebida | Nova atribuição de projeto, tarefa ou subtarefa | Sim | Sim | Não |
 | Pedido de prazo recebido | Externo envia pedido de prazo ou impedimento | Administração ativa | Interno ativo atribuído ao projeto | Não |
 | Pedido de prazo respondido | Coordenador aprova ou recusa | Não | Externo que enviou o pedido | Não |
+| Mensagem no item | O externo escreve ou a equipe responde na conversa do item | Administração ativa, quando o externo escreve | Interno atribuído ao projeto, quando o externo escreve; o externo dono da conversa, quando a equipe responde | Não |
+
+O aviso de **mensagem no item** (`MENSAGEM_ITEM`) leva só o item e o link, **nunca o texto da mensagem**, e não vai ao autor. A chave de envio é por mensagem e destinatário, então reenviar não duplica, e o cliente nunca recebe. A administração abre em `/tarefas/<id>` e os demais em `/minhas-tarefas/<id>`, na âncora da conversa.
 
 Os dois eventos de pedido de prazo têm e-mail e aviso no sistema habilitados inicialmente
 para os quatro perfis. O envio segue os destinatários da tabela. Cada evento usa uma chave

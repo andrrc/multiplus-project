@@ -38,6 +38,8 @@ async function listarDestinatarios(evento: EventoNotificacao, usuarioIds: string
   const perfis = preferencias.map((preferencia) => preferencia.perfil).filter((perfil) => {
     if (evento === EventoNotificacao.PEDIDO_PRAZO_RECEBIDO) return perfil === "ADMIN" || perfil === "ADMIN_INTERNO";
     if (evento === EventoNotificacao.PEDIDO_PRAZO_RESPONDIDO) return perfil === "ADMIN_EXTERNO";
+    // A conversa é entre o externo e a equipe: o cliente nunca recebe.
+    if (evento === EventoNotificacao.MENSAGEM_ITEM) return perfil !== "CLIENTE";
     return true;
   });
   // Deduplica ids e limita a consulta a contas ativas dos perfis com preferência configurada.
@@ -77,7 +79,8 @@ export async function dispararEventoNotificacao(evento: EventoNotificacao, dados
       );
 
       const reservaEnvio = evento === EventoNotificacao.PRAZO_PROXIMO ||
-        evento === EventoNotificacao.PEDIDO_PRAZO_RECEBIDO || evento === EventoNotificacao.PEDIDO_PRAZO_RESPONDIDO;
+        evento === EventoNotificacao.PEDIDO_PRAZO_RECEBIDO || evento === EventoNotificacao.PEDIDO_PRAZO_RESPONDIDO ||
+        evento === EventoNotificacao.MENSAGEM_ITEM;
       if (dados.dedupeKey && reservaEnvio) {
         try {
           // A chave por destinatário é única mesmo quando a preferência habilita só o e-mail.

@@ -52,7 +52,7 @@ export async function listarUsuariosMencionaveis(ctx: ContextoUsuario, alvo: Alv
         { perfil: Perfil.ADMIN },
         ...(escopo.clienteAtivo ? [
           { perfil: Perfil.ADMIN_INTERNO, atribuicoes: { some: { entidadeTipo: "PROJETO" as const, entidadeId: escopo.projetoId } } },
-          ...(escopo.tarefaIds.length ? [{ perfil: Perfil.ADMIN_EXTERNO, atribuicoes: { some: { entidadeTipo: "TAREFA" as const, entidadeId: { in: escopo.tarefaIds } } } }] : []),
+          // O colaborador externo não lê comentários (a conversa dele são as mensagens do item), então não é mencionável.
           { perfil: Perfil.CLIENTE, clienteId: escopo.clienteId },
         ] : []),
       ],
