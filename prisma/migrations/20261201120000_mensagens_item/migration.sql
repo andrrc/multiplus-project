@@ -11,6 +11,7 @@ CREATE TABLE "mensagens_item" (
   "tarefaId" TEXT REFERENCES "tarefas"("id") ON DELETE CASCADE ON UPDATE CASCADE,
   "subtarefaId" TEXT REFERENCES "subtarefas"("id") ON DELETE CASCADE ON UPDATE CASCADE,
   "externoId" TEXT NOT NULL REFERENCES "usuarios"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+  "externoNome" TEXT NOT NULL,
   "autorId" TEXT REFERENCES "usuarios"("id") ON DELETE SET NULL ON UPDATE CASCADE,
   "autorNome" TEXT NOT NULL,
   "texto" TEXT NOT NULL CHECK (char_length("texto") BETWEEN 1 AND 2000 AND btrim("texto") <> ''),
@@ -39,11 +40,12 @@ FOR EACH ROW EXECUTE FUNCTION mensagens_item_imutavel();
 REVOKE ALL ON FUNCTION mensagens_item_imutavel() FROM PUBLIC;
 
 -- ADMIN lê tudo; o interno atribuído ao projeto lê as do projeto; o externo lê só a conversa dele, e só enquanto
--- for o responsável pelo item (depois de uma troca de responsável, o novo não vê a conversa do anterior).
+-- for o responsável pelo item e continuar com o perfil externo (depois de uma troca de responsável, o novo não vê a
+-- conversa do anterior; quem passou a ser interno não lê mais o histórico que tinha como externo).
 CREATE POLICY mensagens_item_select ON "mensagens_item" FOR SELECT TO multiplus_app USING (
   app_current_perfil() = 'ADMIN'
   OR interno_atribuido_ao_item_do_comprovante("tarefaId", "subtarefaId")
-  OR ("externoId" = app_current_usuario_id() AND colaborador_responsavel_pelo_item(
+  OR ("externoId" = app_current_usuario_id() AND app_current_perfil() = 'ADMIN_EXTERNO' AND colaborador_responsavel_pelo_item(
     CASE WHEN "tarefaId" IS NOT NULL THEN 'TAREFA' ELSE 'SUBTAREFA' END, COALESCE("tarefaId", "subtarefaId")))
 );
 
@@ -95,6 +97,7 @@ DECLARE
   id_tarefa TEXT;
   id_subtarefa TEXT;
   externo TEXT;
+  externo_nome TEXT;
   texto TEXT := regexp_replace(COALESCE(p_texto, ''), '^[[:space:]]+|[[:space:]]+$', '', 'g');
 BEGIN
   SELECT * INTO autor FROM "usuarios"
@@ -107,8 +110,10 @@ BEGIN
   ELSE RAISE EXCEPTION 'Informe um item válido.';
   END IF;
 
-  SELECT * INTO item FROM item_do_pedido_prazo(p_tipo, p_id, false);
-  IF NOT FOUND THEN RAISE EXCEPTION 'O item não está disponível.'; END IF;
+  -- Com a trava (a mesma da etapa 3), o fechamento e a troca de responsável concorrentes esperam este envio.
+  -- Item inexistente e item sem acesso dão o mesmo erro, para a resposta não revelar se o item existe.
+  SELECT * INTO item FROM item_do_pedido_prazo(p_tipo, p_id, true);
+  IF NOT FOUND THEN RAISE EXCEPTION 'Sem permissão para enviar mensagem neste item.'; END IF;
   IF char_length(texto) NOT BETWEEN 1 AND 2000 THEN
     RAISE EXCEPTION 'Escreva uma mensagem de até 2.000 caracteres.';
   END IF;
@@ -125,6 +130,7 @@ BEGIN
       RAISE EXCEPTION 'O item está fechado. Para falar com a Múltiplus, use os contatos das Instruções.';
     END IF;
     externo := autor."id";
+    externo_nome := autor."nome";
   ELSE
     -- A equipe responde ao externo responsável (inclusive com o item fechado).
     IF autor."perfil" = 'ADMIN_INTERNO' AND NOT interno_atribuido_ao_item_do_comprovante(id_tarefa, id_subtarefa) THEN
@@ -134,10 +140,11 @@ BEGIN
       RAISE EXCEPTION 'Escolha o colaborador externo responsável por este item.';
     END IF;
     externo := p_externo_id;
+    SELECT "nome" INTO externo_nome FROM "usuarios" WHERE "id" = p_externo_id;
   END IF;
 
-  INSERT INTO "mensagens_item" ("id", "tarefaId", "subtarefaId", "externoId", "autorId", "autorNome", "texto")
-  VALUES (gen_random_uuid()::text, id_tarefa, id_subtarefa, externo, autor."id", autor."nome", texto)
+  INSERT INTO "mensagens_item" ("id", "tarefaId", "subtarefaId", "externoId", "externoNome", "autorId", "autorNome", "texto")
+  VALUES (gen_random_uuid()::text, id_tarefa, id_subtarefa, externo, externo_nome, autor."id", autor."nome", texto)
   RETURNING * INTO criada;
   RETURN criada;
 END;

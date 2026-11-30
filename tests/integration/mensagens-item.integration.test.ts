@@ -120,7 +120,7 @@ describe("mensagens com a Múltiplus pela role restrita", () => {
     await expect(comoUsuario(admin, (tx) => tx.mensagemItem.update({ where: { id: mensagem.id }, data: { texto: "Alterada" } }))).rejects.toThrow();
     await expect(comoUsuario(admin, (tx) => tx.mensagemItem.delete({ where: { id: mensagem.id } }))).rejects.toThrow();
     await expect(comoUsuario(admin, (tx) => tx.mensagemItem.create({
-      data: { tarefaId, externoId: externo.usuarioId, autorNome: "admin", texto: "Direto" },
+      data: { tarefaId, externoId: externo.usuarioId, externoNome: "externo", autorNome: "admin", texto: "Direto" },
     }))).rejects.toThrow();
   });
 
@@ -153,6 +153,37 @@ describe("mensagens com a Múltiplus pela role restrita", () => {
     await enviar(externoAlheio, alvo, null, "Agora sou eu.");
     expect(await ler(externoAlheio, alvo)).toHaveLength(1);
     expect(await ler(externo, alvo)).toHaveLength(0);
+  });
+
+  it("quem passou a ser interno não lê nem escreve o histórico que tinha como externo, mesmo com o vínculo direto", async () => {
+    const t = await ownerDb.tarefa.create({ data: { projetoId, nome: "Tarefa do ex-externo", responsavelUsuarioId: externo.usuarioId } });
+    const alvo: Destino = { tipo: "TAREFA", id: t.id };
+    await enviar(externo, alvo, null, "Histórico do externo.");
+    expect(await ler(externo, alvo)).toHaveLength(1);
+
+    await ownerDb.usuario.update({ where: { id: externo.usuarioId }, data: { perfil: "ADMIN_INTERNO" } });
+    try {
+      const comoInterno: ContextoUsuario = { usuarioId: externo.usuarioId, perfil: "ADMIN_INTERNO" };
+      expect(await ler(comoInterno, alvo)).toHaveLength(0);
+      await expect(enviar(comoInterno, alvo, null, "Agora como interno")).rejects.toThrow(/Sem permissão para enviar mensagem/);
+      expect(await ler(admin, alvo)).toHaveLength(1);
+    } finally {
+      await ownerDb.usuario.update({ where: { id: externo.usuarioId }, data: { perfil: "ADMIN_EXTERNO" } });
+    }
+  });
+
+  it("item inexistente e item vedado dão o mesmo erro, para quem não tem acesso", async () => {
+    const inexistente: Destino = { tipo: "TAREFA", id: "tarefa-que-nao-existe" };
+    const subInexistente: Destino = { tipo: "SUBTAREFA", id: "subtarefa-que-nao-existe" };
+    for (const ctx of [externoAlheio, internoAlheio, cliente, externoDaSubtarefa]) {
+      for (const destino of [inexistente, subInexistente, naTarefa()]) {
+        if (ctx === externoDaSubtarefa && destino === naTarefa()) continue;
+        await expect(enviar(ctx, destino, null, "Oi"), `${ctx.perfil} em ${destino.id}`)
+          .rejects.toThrow("Sem permissão para enviar mensagem neste item.");
+      }
+    }
+    // Os avisos de estado só aparecem para quem já tem acesso ao item.
+    await expect(enviar(admin, inexistente, externo, "Oi")).rejects.toThrow("Sem permissão para enviar mensagem neste item.");
   });
 
   it("a equipe descobre o externo responsável; os outros perfis não recebem nada", async () => {

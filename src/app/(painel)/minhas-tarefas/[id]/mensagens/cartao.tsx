@@ -35,7 +35,7 @@ export function CartaoMensagens({ tarefaId, alvo, tituloDoItem, conversas, perfi
   if (conversas.length === 0) return null;
   const ehExterno = perfil === "ADMIN_EXTERNO";
   return (
-    <div id={`mensagens-${alvo.id}`} className="min-w-0 scroll-mt-24">
+    <div id={`mensagens-${alvo.id}`} className="min-w-0 scroll-mt-24 [overflow-wrap:anywhere]">
       <Cartao titulo={ehExterno ? "Mensagens com a Múltiplus" : `Mensagens do colaborador externo: ${tituloDoItem}`}>
         <div className="space-y-5">
           {conversas.map((conversa) => (

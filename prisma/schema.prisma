@@ -614,6 +614,7 @@ model MensagemItem {
   subtarefaId String?
   subtarefa   Subtarefa? @relation(fields: [subtarefaId], references: [id], onDelete: Cascade)
   externoId   String
+  externoNome String
   externo     Usuario    @relation("MensagemItemExterno", fields: [externoId], references: [id], onDelete: Restrict)
   autorId     String?
   autor       Usuario?   @relation("MensagemItemAutor", fields: [autorId], references: [id], onDelete: SetNull)

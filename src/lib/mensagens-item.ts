@@ -1,5 +1,4 @@
 import { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
 import { comContextoDeUsuario, type ContextoUsuario } from "@/lib/prisma-app";
 import { validarTextoMensagem } from "@/lib/mensagens-item-regras";
 
@@ -83,19 +82,13 @@ export function carregarMensagens(ctx: ContextoUsuario, tarefaId: string, subtar
       FROM (VALUES ${alvos}) AS alvo(tipo, id)
       CROSS JOIN LATERAL externos_responsaveis_do_item(alvo.tipo, alvo.id) AS r
     `;
-    // Dono de conversa antiga que já não é o responsável: o nome vem da role de serviço, como na lista de menções.
-    const idsDeConversa = [...new Set(mensagens.map((m) => m.externoId))];
-    const nomes = new Map(
-      idsDeConversa.length
-        ? (await prisma.usuario.findMany({ where: { id: { in: idsDeConversa } }, select: { id: true, nome: true } })).map((u) => [u.id, u.nome])
-        : [],
-    );
     for (const itemId of itensDaPagina) {
       const daConversa = doItem(itemId);
       const donos = new Map<string, { nome: string; responsavel: boolean }>();
       for (const r of responsaveis.filter((r) => r.itemId === itemId)) donos.set(r.externoId, { nome: r.nome, responsavel: true });
       for (const m of daConversa) {
-        if (!donos.has(m.externoId)) donos.set(m.externoId, { nome: nomes.get(m.externoId) ?? "Colaborador externo", responsavel: false });
+        // Dono de conversa antiga que já não é o responsável: o nome está na própria mensagem (sem consultar usuários).
+        if (!donos.has(m.externoId)) donos.set(m.externoId, { nome: m.externoNome, responsavel: false });
       }
       resultado.set(itemId, [...donos].map(([externoId, { nome, responsavel }]) => ({
         externoId, externoNome: nome, responsavel, podeEscrever: responsavel, itemFechado: false,
