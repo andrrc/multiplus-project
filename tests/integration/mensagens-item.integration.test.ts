@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { carregarMensagens, dadosDoItemDaMensagem, enviarMensagemItem } from "@/lib/mensagens-item";
 import { comoUsuario, ownerDb, limparFixtures, fecharConexoes, type ContextoUsuario } from "./setup/helpers";
 
 let projetoId: string;
@@ -188,5 +189,67 @@ describe("mensagens com a Múltiplus pela role restrita", () => {
     await expect(comoUsuario(interno, (tx) => tx.comentario.create({
       data: { tarefaId, texto: "O interno comenta.", autorId: interno.usuarioId },
     }))).resolves.toBeTruthy();
+  });
+});
+
+describe("carga e envio pela biblioteca", () => {
+  it("o externo recebe só a conversa dele, com a permissão de escrever; a equipe recebe todas por item", async () => {
+    const t = await ownerDb.tarefa.create({ data: { projetoId, nome: "Tarefa da biblioteca", responsavelUsuarioId: externo.usuarioId } });
+    const s = await ownerDb.subtarefa.create({ data: { tarefaId: t.id, titulo: "Subtarefa da biblioteca", atribuidoAUsuarioId: externoDaSubtarefa.usuarioId } });
+    await enviarMensagemItem(externo, { tipo: "TAREFA", id: t.id }, null, "Mensagem do externo.");
+    await enviarMensagemItem(admin, { tipo: "TAREFA", id: t.id }, externo.usuarioId, "Resposta da equipe.");
+
+    const doExterno = await carregarMensagens(externo, t.id, [s.id]);
+    expect(doExterno.get(t.id)).toEqual([expect.objectContaining({
+      externoId: externo.usuarioId, externoNome: "Você", responsavel: true, podeEscrever: true, itemFechado: false,
+      mensagens: [
+        expect.objectContaining({ autorNome: "externo", texto: "Mensagem do externo.", doExterno: true }),
+        expect.objectContaining({ autorNome: "admin", texto: "Resposta da equipe.", doExterno: false }),
+      ],
+    })]);
+    expect(doExterno.get(s.id)).toEqual([]);
+
+    for (const equipe of [admin, interno]) {
+      const conversas = (await carregarMensagens(equipe, t.id, [s.id])).get(t.id)!;
+      expect(conversas).toHaveLength(1);
+      expect(conversas[0]).toMatchObject({ externoId: externo.usuarioId, externoNome: "externo", responsavel: true, podeEscrever: true });
+      expect(conversas[0].mensagens).toHaveLength(2);
+      // O externo da subtarefa aparece como destinatário possível, mesmo sem mensagens.
+      expect((await carregarMensagens(equipe, t.id, [s.id])).get(s.id)).toEqual([
+        expect.objectContaining({ externoId: externoDaSubtarefa.usuarioId, responsavel: true, mensagens: [] }),
+      ]);
+    }
+    for (const alheio of [internoAlheio, externoAlheio, cliente]) {
+      const carga = await carregarMensagens(alheio, t.id, [s.id]);
+      // O cliente nem consulta (mapa vazio); os demais recebem a lista vazia do item.
+      expect(carga.get(t.id) ?? [], `carga de ${alheio.perfil}`).toEqual([]);
+    }
+  });
+
+  it("devolve ao envio os dados do item para o aviso, e recusa texto inválido antes de ir ao banco", async () => {
+    const t = await ownerDb.tarefa.create({ data: { projetoId, nome: "Tarefa do aviso", responsavelUsuarioId: externo.usuarioId } });
+    const s = await ownerDb.subtarefa.create({ data: { tarefaId: t.id, titulo: "Subtarefa do aviso", atribuidoAUsuarioId: externoDaSubtarefa.usuarioId } });
+    const naTarefa = await enviarMensagemItem(externo, { tipo: "TAREFA", id: t.id }, null, "Olá");
+    expect(dadosDoItemDaMensagem(naTarefa)).toEqual({ tarefaId: t.id, subtarefaId: null, projetoId, titulo: "Tarefa do aviso" });
+    const naSub = await enviarMensagemItem(externoDaSubtarefa, { tipo: "SUBTAREFA", id: s.id }, null, "Olá");
+    expect(dadosDoItemDaMensagem(naSub)).toEqual({ tarefaId: t.id, subtarefaId: s.id, projetoId, titulo: "Subtarefa do aviso" });
+    await expect(enviarMensagemItem(externo, { tipo: "TAREFA", id: t.id }, null, "   ")).rejects.toThrow(/Escreva uma mensagem/);
+  });
+
+  it("com o item fechado o externo recebe a conversa sem poder escrever; depois da troca de dono a equipe vê as duas", async () => {
+    const t = await ownerDb.tarefa.create({ data: { projetoId, nome: "Tarefa que fecha e troca", responsavelUsuarioId: externo.usuarioId } });
+    await enviarMensagemItem(externo, { tipo: "TAREFA", id: t.id }, null, "Antes.");
+    await ownerDb.tarefa.update({ where: { id: t.id }, data: { status: "CONCLUIDO" } });
+    expect((await carregarMensagens(externo, t.id, [])).get(t.id)).toEqual([
+      expect.objectContaining({ podeEscrever: false, itemFechado: true, mensagens: [expect.objectContaining({ texto: "Antes." })] }),
+    ]);
+    expect((await carregarMensagens(admin, t.id, [])).get(t.id)).toEqual([expect.objectContaining({ podeEscrever: true })]);
+
+    await ownerDb.tarefa.update({ where: { id: t.id }, data: { status: "EM_ANDAMENTO", responsavelUsuarioId: externoAlheio.usuarioId } });
+    const conversas = (await carregarMensagens(admin, t.id, [])).get(t.id)!;
+    expect(conversas.map((c) => [c.externoNome, c.responsavel, c.podeEscrever, c.mensagens.length]).sort()).toEqual([
+      ["externo", false, false, 1],
+      ["externo-alheio", true, true, 0],
+    ]);
   });
 });
