@@ -100,6 +100,7 @@ describe("RN-008 — próxima ocorrência ancorada no prazo original", () => {
   it("acerta a próxima de qualquer prazo entre duas datas da série, para todas as âncoras e periodicidades", () => {
     const passos = { MENSAL: 1, TRIMESTRAL: 3, SEMESTRAL: 6, ANUAL: 12 } as const;
     const umDia = 24 * 60 * 60 * 1000;
+    const divergencias: string[] = [];
     for (const [periodicidade, passo] of Object.entries(passos)) {
       for (let dia = 1; dia <= 31; dia += 1) {
         const original = new Date(Date.UTC(2027, 0, dia));
@@ -114,14 +115,16 @@ describe("RN-008 — próxima ocorrência ancorada no prazo original", () => {
           const proxima = serie(i + 1);
           // Na própria data da série e em todos os dias até a véspera da próxima.
           for (let t = atual.getTime(); t < proxima.getTime(); t += umDia) {
-            expect(
-              calcularProximaOcorrencia(new Date(t), periodicidade as keyof typeof passos, original),
-              `${periodicidade}, âncora dia ${dia}, prazo ${new Date(t).toISOString().slice(0, 10)}`,
-            ).toEqual(proxima);
+            const obtida = calcularProximaOcorrencia(new Date(t), periodicidade as keyof typeof passos, original);
+            if (obtida?.getTime() !== proxima.getTime()) {
+              divergencias.push(`${periodicidade}, âncora dia ${dia}, prazo ${new Date(t).toISOString().slice(0, 10)}`);
+            }
           }
         }
       }
     }
+    // Uma única asserção: a lista vazia diz que todas as datas bateram, e a não vazia mostra quais falharam.
+    expect(divergencias).toEqual([]);
   });
 
   it("repete semanalmente no dia escolhido", () => {
@@ -157,6 +160,7 @@ describe("RN-008 — data da série da ocorrência atual", () => {
   it("para todas as âncoras e periodicidades, é a data da série do ciclo e anda junto com a próxima", () => {
     const passos = { MENSAL: 1, TRIMESTRAL: 3, SEMESTRAL: 6, ANUAL: 12 } as const;
     const umDia = 24 * 60 * 60 * 1000;
+    const divergencias: string[] = [];
     for (const [periodicidade, passo] of Object.entries(passos)) {
       for (let dia = 1; dia <= 31; dia += 1) {
         const original = new Date(Date.UTC(2027, 0, dia));
@@ -169,13 +173,16 @@ describe("RN-008 — data da série da ocorrência atual", () => {
         for (let i = 0; i < 6; i += 1) {
           for (let t = serie(i).getTime(); t < serie(i + 1).getTime(); t += umDia) {
             const prazo = new Date(t);
-            const rotulo = `${periodicidade}, âncora dia ${dia}, prazo ${prazo.toISOString().slice(0, 10)}`;
-            expect(dataDaSerieDaOcorrencia(prazo, periodicidade as keyof typeof passos, original), rotulo).toEqual(serie(i));
-            expect(calcularProximaOcorrencia(prazo, periodicidade as keyof typeof passos, original), rotulo).toEqual(serie(i + 1));
+            const daSerie = dataDaSerieDaOcorrencia(prazo, periodicidade as keyof typeof passos, original);
+            const proxima = calcularProximaOcorrencia(prazo, periodicidade as keyof typeof passos, original);
+            if (daSerie?.getTime() !== serie(i).getTime() || proxima?.getTime() !== serie(i + 1).getTime()) {
+              divergencias.push(`${periodicidade}, âncora dia ${dia}, prazo ${prazo.toISOString().slice(0, 10)}`);
+            }
           }
         }
       }
     }
+    expect(divergencias).toEqual([]);
   });
 });
 
