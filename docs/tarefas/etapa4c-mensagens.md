@@ -11,7 +11,7 @@
 | **Agente responsável** | claude |
 | **Branch** | `claude/etapa4c-mensagens` (criada a partir de `origin/staging`, depois da integração da 4b) |
 | **Worktree** | `~/multiplus-worktrees/claude-etapa4c-mensagens` |
-| **Estado** | aprovada (na fila: aguarda a `etapa4b-instrucoes`) |
+| **Estado** | em revisão (implementada; falta a revisão cruzada) |
 | **Quem aprovou o escopo** | o usuário, em 2026-11-24 (análise aprovada com as recomendações) |
 | **Revisor** | codex |
 | **Criada em** | 2026-11-24 |
@@ -99,9 +99,9 @@ Para quem integra, após a entrega, registrar a conclusão da etapa 4 no planeja
 
 ## 9. Resumo da implementação (preenchido ao terminar)
 
-- Commits e arquivos alterados (resumo):
-- Decisões tomadas durante o trabalho:
-- Verificações executadas e resultado (comando e saída resumida):
-- Falhas preexistentes encontradas (com o comando que as reproduz em `origin/staging`):
-- Pendências e riscos:
-- Pergunta em aberto para a pessoa responsável:
+- Commits e arquivos alterados (resumo): três commits locais em `claude/etapa4c-mensagens` (1: migration, funções, RLS, fechamento dos comentários e testes de integração; 2: regras e acesso a dados, e retirada do externo das menções; 3: telas, ação de envio e avisos), mais o da jornada e da documentação. Arquivos: `prisma/migrations/20261201120000_mensagens_item`, `schema.prisma`, `src/lib/mensagens-item*.ts`, `src/lib/comentarios.ts` (só a lista de menções), os registros do evento nos avisos, `src/app/(painel)/minhas-tarefas/[id]/mensagens/**`, as duas telas de detalhe e os testes.
+- Decisões tomadas durante o trabalho: (1) a migration fecha `comentario_alvo_acessivel` ao externo nos **três** níveis, não só no da tarefa: hoje quem tinha uma tarefa atribuída lia também os comentários do projeto; (2) o externo sai da lista de menções, porque não leria o comentário e o aviso levaria a uma tela sem acesso; (3) `externo_responsavel_pelo_item(tipo, id, usuario)` repete, para um usuário informado, o critério de `colaborador_responsavel_pelo_item`, para a equipe saber a quem a conversa pertence; (4) `externoId` fica `RESTRICT` (usuário nunca é apagado); (5) a administração e o interno atribuído escrevem ao externo responsável mesmo com o item fechado; (6) na jornada, a resposta da administração é conferida no banco e ao recarregar, porque a atualização automática da tela de tarefa passa dos 5 s no servidor de desenvolvimento (a mensagem é gravada, e a lista aparece sozinha poucos segundos depois). Os trechos das Instruções (4b) que mandam falar com o coordenador **não** foram mexidos, por estarem fora do escopo; ficam para uma revisão depois desta entrega.
+- Verificações executadas e resultado (comando e saída resumida): `bash scripts/agentes/verificar.sh --completo` no Git Bash: typecheck e lint passam; 441 unitários; 13 jornadas de navegador (a repetição automática contornou a recusa conhecida do servidor do Next). A primeira rodada falhou em 1 de 405 testes de integração (`notificacoes-rf022`, o aviso geral de comentário): o teste exigia o externo atribuído à tarefa entre os mencionáveis, e a 4c o retira de propósito. O teste foi ajustado ao novo desenho (o externo não é mencionável e não recebe esse aviso; o cliente segue como antes) e a integração inteira passou depois: 49 arquivos, 405 testes. Também conferi: a jornada `mensagens-item.spec.ts` passa a 375 px e no desktop, sem rolagem horizontal.
+- Falhas preexistentes encontradas (com o comando que as reproduz em `origin/staging`): a recusa conhecida do servidor do Next na primeira subida das jornadas (o script repete uma vez).
+- Pendências e riscos: o texto "Esta tarefa não é minha" e "Enviei a foto errada" das Instruções ainda remetem ao coordenador pelo contato, e a régua de avisos fica na Fase 6.
+- Pergunta em aberto para a pessoa responsável: nenhuma.

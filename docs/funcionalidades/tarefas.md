@@ -306,6 +306,17 @@ conserva a âncora `prazoOriginal`. Na série semanal legada sem dia fixo, o cá
 soma sete dias ao prazo vigente. Pedidos aguardando decisão e impedimentos mantêm a contagem
 do prazo. Aceitar impedimento registra a decisão para o autor.
 
+### Mensagens com a Múltiplus (etapa 4c dos comprovantes)
+
+O colaborador externo conversa com a equipe dentro do item (tarefa ou subtarefa), numa conversa **só dele**, separada dos comentários internos. É texto simples, até 2.000 caracteres, sem anexo (arquivo vai pelo envio de comprovante), e **imutável**: não se edita nem se apaga.
+
+- **Quem escreve:** o externo, só no item dele e enquanto o item estiver aberto; a administração e o interno atribuído ao projeto respondem ao externo responsável, inclusive com o item fechado.
+- **Quem lê:** a administração lê todas; o interno atribuído lê as do projeto; o externo lê só a dele e **só enquanto for o responsável** (depois de uma troca, o novo responsável não vê a conversa do anterior, e o anterior perde o acesso). O cliente nunca vê.
+- **Na tela:** `/minhas-tarefas/[id]` (cartão **Mensagens com a Múltiplus** para o externo; uma conversa por externo responsável para o interno) e `/tarefas/[id]` (administração), no item e em cada subtarefa. Os pedidos de prazo e a resposta seguem no cartão próprio da etapa 3.
+- **Avisos:** veja `notificacoes.md`. O aviso não leva o texto.
+
+**Detalhes técnicos.** Tabela `mensagens_item` (só `SELECT` para a role da aplicação, gatilho contra `UPDATE`); escrita pela função `enviar_mensagem_item` (confere perfil, responsável, item aberto e texto); `externos_responsaveis_do_item` diz à equipe a quem escrever; `src/lib/mensagens-item.ts`, `mensagens-item-regras.ts` e `mensagens-item-avisos.ts`; telas em `src/app/(painel)/minhas-tarefas/[id]/mensagens/`. Testes: `mensagens-item.integration.test.ts` (RLS, função, imutabilidade, troca de responsável, comentários fechados ao externo e carga pela biblioteca), `mensagens-item-avisos.integration.test.ts`, `mensagens-item-regras.test.ts` e a jornada `mensagens-item.spec.ts`.
+
 ### T7. Desativar e reativar (RF-039)
 
 **Como funciona.**

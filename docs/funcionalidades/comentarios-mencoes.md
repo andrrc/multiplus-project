@@ -15,9 +15,9 @@ mencionada recebe aviso pelos canais configurados para o perfil dela.
 
 | Ação | ADMIN | ADMIN_INTERNO | ADMIN_EXTERNO | CLIENTE |
 |---|---|---|---|---|
-| Ler e publicar comentários | Em qualquer registro | Nos registros a que tem acesso | Nos registros a que tem acesso | Não |
+| Ler e publicar comentários | Em qualquer registro | Nos projetos a que está atribuído | **Não** (desde 2026-11-30; a conversa dele são as [mensagens do item](tarefas.md)) | Não |
 | Editar ou apagar comentário | Não (ninguém) | Não | Não | Não |
-| Mencionar | Pessoas com acesso ao registro | Idem | Idem | Não |
+| Mencionar | Pessoas com acesso ao registro (administração e internos atribuídos; o externo não é mencionável) | Idem | Não | Não |
 
 ---
 
@@ -73,6 +73,8 @@ mencionada recebe aviso pelos canais configurados para o perfil dela.
 | L2 | A cobertura automatizada de comentários continua parcial. | Há integração cobrindo os canais das menções e a lista explícita de destinatários em `notificacoes-rf022.integration.test.ts`; imutabilidade, validação de acesso da menção e acesso à imagem ainda não têm cobertura. |
 
 ## Histórico de alterações
+
+**2026-11-30:** o colaborador externo deixou de ler e de escrever comentários nos três níveis (projeto, tarefa e subtarefa) e de ser mencionável. Antes, quem tinha uma tarefa atribuída lia todos os comentários do projeto, inclusive os da equipe, o que a especificação do perfil externo proíbe. A função `comentario_alvo_acessivel` e a lista de menções foram ajustadas; a conversa do externo com a equipe é a das mensagens por item (etapa 4c dos comprovantes). A administração, o interno atribuído e o cliente seguem como antes.
 
 | Data | Commit | Alteração |
 |---|---|---|

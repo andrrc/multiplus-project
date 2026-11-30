@@ -240,6 +240,10 @@ o novo colaborador vê apenas a informação de que há um pedido pendente. A ad
 e o interno atribuído ao projeto abrem os pendentes pelo bloco **Aguardando sua decisão**
 nos seus respectivos painéis.
 
+### Mensagens no detalhe do item
+
+O cartão **Mensagens com a Múltiplus** mostra a conversa do externo com a equipe e a caixa para escrever, a 375 px e no desktop. As mensagens do externo aparecem com fundo neutro e as da equipe com fundo azul; o externo se vê como **Você**. Com o item fechado, o externo lê mas não escreve, e a tela manda para os contatos das Instruções. A equipe vê uma conversa por externo responsável e, quando o responsável mudou, a conversa antiga fica só para consulta. O bloco de comentários internos deixou de aparecer para o externo.
+
 ### Painéis e Configurações
 
 **Como funciona.** O **Painel da administradora** (`/painel`, agora a tela inicial) tem quatro indicadores (atrasados, vencem em 7 dias,
