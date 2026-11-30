@@ -110,6 +110,11 @@ Para quem integra, após a entrega, registrar a conclusão da parte 4b no planej
   pendentes de validação com a Talita, assim como o uso do telefone cadastrado do coordenador para WhatsApp.
 - A aba administrativa permite editar a URL HTTPS opcional da política de privacidade. A página mostra o link quando a URL está preenchida.
 - A atualização da lista exata do menu externo em `tests/unit/administracao-acesso.unit.test.ts` recebeu autorização específica.
+- Após a revisão cruzada, **O que guardamos** passou a informar os dados de cadastro, os arquivos com data e hora de envio e o
+  momento do último acesso. O texto precisa de revisão jurídica com a Talita, conforme as
+  [pendências de privacidade antes da produção](../pendencias-antes-producao.md).
+- A lista de cada coordenador mostra os itens ativos e em aberto, com cada nome uma vez. O contato geral aceita nome de até
+  120 caracteres e, se houver telefone, exige o mesmo formato usado para gerar o link de WhatsApp.
 
 ## 9. Resumo da implementação (preenchido ao terminar)
 
@@ -118,21 +123,28 @@ Para quem integra, após a entrega, registrar a conclusão da parte 4b no planej
   - `fbd2162`: validação, armazenamento e rota de modelos, com testes de regras e download.
   - `bbe6ead`: página e menu do externo, diretiva de CSP e testes de permissão e CSP.
   - `80db778`: aba de Configurações, formulários e Server Actions.
-  - Commit desta documentação: jornada em `tests/browser/instrucoes.spec.ts`, documentação do módulo e registro da tarefa.
+  - `34f2b87`: jornada em `tests/browser/instrucoes.spec.ts`, documentação do módulo e registro da tarefa.
+  - `413e3a3`: validação do nome e do telefone do contato geral na configuração e testes unitários.
+  - Commit desta revisão: filtro de itens em aberto na migration, nomes sem repetição na página, texto de privacidade e testes de integração.
 - Decisões tomadas durante o trabalho: a linha de configuração serializa cadastros concorrentes para preservar o limite de modelos ativos.
-  A leitura filtra itens e vínculos ativos. A interface usa links de download e a rota permite abertura direta só para imagens e PDF.
+  A leitura considera itens ativos e em aberto e preserva o ID de cada ocorrência. A página agrupa ocorrências pelo nome dentro da lista
+  de cada coordenador. A interface usa links de download e a rota permite abertura direta só para imagens e PDF.
   Os ajustes de conteúdo e a autorização do teste existente estão na seção 8.
 - Verificações executadas e resultado (Git Bash):
-  - `npx prisma validate` e `npx prisma generate` passaram com Prisma 6.19.3. A migration `20261130160000_instrucoes_externo` foi
-    aplicada em `multiplus_test` e `multiplus_test_e2e`, sem edição posterior.
-  - `bash scripts/agentes/verificar.sh --completo`: checagem de arquivos sensíveis, typecheck, lint, 430 unitários,
-    386 de integração e smoke e 12 jornadas passaram na execução final.
+  - Na entrega inicial, `npx prisma validate` e `npx prisma generate` passaram com Prisma 6.19.3. A primeira versão da migration
+    `20261130160000_instrucoes_externo` foi aplicada em `multiplus_test` e `multiplus_test_e2e` no Postgres local.
+    A revisão atualizou essa migration ainda inédita. O Prisma não reaplica a alteração nos bancos que já registraram a versão anterior.
+  - Na entrega inicial, `bash scripts/agentes/verificar.sh --completo` passou com 430 unitários, 386 de integração e smoke e 12 jornadas.
   - A primeira execução da nova jornada falhou na leitura do texto acentuado no iframe simulado. Corrigida a resposta
     para declarar UTF-8 e colocado o iframe na área visível. A jornada passou isoladamente e na suíte final, com os timeouts
     originais. O vídeo usa uma resposta simulada no host aprovado para testar o CSP sem depender do provedor. O upload e
     download do modelo usam o MinIO real. A jornada verificou as duas telas a 375 px e no desktop.
+  - Após a revisão, `bash scripts/agentes/verificar.sh` passou com typecheck, lint, 436 unitários e checagem de arquivos sensíveis.
+    `bash scripts/agentes/verificar.sh --completo` também passou, incluindo 388 de integração e smoke e 12 jornadas. As 64
+    migrations foram aplicadas do zero nos dois bancos de teste de um PostgreSQL descartável, com o MinIO local para as jornadas.
+    Os bancos locais com a versão anterior foram preservados.
 - Falhas preexistentes encontradas (com o comando que as reproduz em `origin/staging`): `npm run test:browser` pode encerrar na
   primeira subida do Next por causa do aviso documentado em `docs/pendencias-antes-producao.md`. A repetição do script iniciou o servidor.
-- Pendências e riscos: as validações com a Talita estão na seção 8. O download na jornada usa o MinIO real, assim como a jornada 4a.
-  O workflow atual declara apenas o serviço PostgreSQL. A verificação foi local, com PostgreSQL e MinIO.
+- Pendências e riscos: as validações com a Talita estão na seção 8. As jornadas de modelos e de foto de exemplo usam MinIO real. A
+  infraestrutura de MinIO no CI foi encaminhada para a tarefa `ci-minio`. O atributo `sandbox` do iframe ficou para revisão posterior.
 - Pergunta em aberto para a pessoa responsável: nenhuma para a implementação. Permanecem as validações de conteúdo e telefone com a Talita.

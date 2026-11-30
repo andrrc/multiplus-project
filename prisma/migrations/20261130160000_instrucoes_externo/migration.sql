@@ -78,7 +78,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
   itens_do_externo AS (
     SELECT t."id", t."nome", t."projetoId"
     FROM externo e
-    JOIN "tarefas" t ON t."ativo" AND (
+    JOIN "tarefas" t ON t."ativo" AND t."status" NOT IN ('Concluído', 'Cancelado') AND (
       t."responsavelUsuarioId" = e."id" OR t."responsavelId" = e."pessoaEnvolvidaId"
       OR EXISTS (
         SELECT 1 FROM "atribuicoes" a
@@ -88,7 +88,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
     UNION ALL
     SELECT s."id", s."titulo", t."projetoId"
     FROM externo e
-    JOIN "subtarefas" s ON s."ativo" AND (s."atribuidoAUsuarioId" = e."id" OR s."atribuidoAId" = e."pessoaEnvolvidaId")
+    JOIN "subtarefas" s ON s."ativo" AND s."status" NOT IN ('CONCLUIDO', 'CANCELADO')
+      AND (s."atribuidoAUsuarioId" = e."id" OR s."atribuidoAId" = e."pessoaEnvolvidaId")
     JOIN "tarefas" t ON t."id" = s."tarefaId" AND t."ativo"
   )
   SELECT u."nome", u."telefone", jsonb_agg(jsonb_build_object('id', i."id", 'nome', i."nome") ORDER BY i."nome", i."id")

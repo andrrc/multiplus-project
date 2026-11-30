@@ -1,12 +1,14 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Perfil } from "@prisma/client";
+import { renderToStaticMarkup } from "react-dom/server";
 import { comoUsuario, fecharConexoes, limparFixtures, ownerDb, type ContextoUsuario } from "./setup/helpers";
+import InstrucoesPage from "@/app/(painel)/instrucoes/page";
 import { GET } from "@/app/api/instrucoes/modelos/[id]/route";
-import { cadastrarModeloInstrucao } from "@/lib/instrucoes";
-import { obterContexto } from "@/server/auth/contexto";
+import { cadastrarModeloInstrucao, type ContatoCoordenador } from "@/lib/instrucoes";
+import { exigirAcessoARota, obterContexto } from "@/server/auth/contexto";
 import { lerObjeto, removerObjeto } from "@/lib/storage";
 
-vi.mock("@/server/auth/contexto", () => ({ obterContexto: vi.fn() }));
+vi.mock("@/server/auth/contexto", () => ({ exigirAcessoARota: vi.fn(), obterContexto: vi.fn() }));
 vi.mock("@/lib/storage", () => ({
   armazenarModeloInstrucao: vi.fn(async (_dados: Buffer, _tipo: string, extensao: string) =>
     `modelos/00000000-0000-4000-8000-000000000001.${extensao}`),
@@ -92,7 +94,7 @@ function cadastrar(ctx: ContextoUsuario, identificador: string, criadoPorId = ct
 }
 
 function contatos(ctx: ContextoUsuario) {
-  return comoUsuario(ctx, (tx) => tx.$queryRaw`SELECT * FROM contatos_do_externo()`);
+  return comoUsuario(ctx, (tx) => tx.$queryRaw<ContatoCoordenador[]>`SELECT * FROM contatos_do_externo()`);
 }
 
 describe("Instruções com a role restrita", () => {
@@ -144,6 +146,60 @@ describe("Instruções com a role restrita", () => {
       nome: "Coordenador alheio", telefone: "31912345678", itens: [{ id: tarefaAlheiaId, nome: "Tarefa alheia" }],
     });
     for (const ctx of [externoSemItens, admin, interno, cliente]) await expect(contatos(ctx)).resolves.toEqual([]);
+  });
+
+  it("mostra cada nome de item aberto uma vez no contato do coordenador, inclusive em séries recorrentes", async () => {
+    const externoDaSerie = await criarUsuario("Externo da série", "ADMIN_EXTERNO");
+    const cadastro = await ownerDb.cliente.create({
+      data: { razaoSocial: "Cliente da série", segmento: "Teste", origemContato: "Teste" },
+    });
+    const projeto = await ownerDb.projeto.create({ data: { clienteId: cadastro.id, nome: "Projeto da série" } });
+    await ownerDb.atribuicao.create({
+      data: { usuarioId: interno.usuarioId, entidadeTipo: "PROJETO", entidadeId: projeto.id },
+    });
+    const itemDoExterno = { projetoId: projeto.id, responsavelUsuarioId: externoDaSerie.usuarioId };
+    const serie = { ...itemDoExterno, nome: "Vistoria recorrente", serieId: "serie-instrucoes", periodicidade: "MENSAL" } as const;
+    await ownerDb.tarefa.create({
+      data: { ...serie, prazo: new Date("2026-09-10"), status: "CONCLUIDO" },
+    });
+    const atual = await ownerDb.tarefa.create({
+      data: { ...serie, prazo: new Date("2026-10-10"), status: "EM_ANDAMENTO" },
+    });
+    const futura = await ownerDb.tarefa.create({
+      data: { ...serie, prazo: new Date("2026-11-10"), status: "A_INICIAR" },
+    });
+    await ownerDb.tarefa.createMany({ data: [
+      { ...itemDoExterno, nome: "Tarefa concluída", status: "CONCLUIDO" },
+      { ...itemDoExterno, nome: "Tarefa cancelada", status: "CANCELADO" },
+    ] });
+    const subtarefa = await ownerDb.subtarefa.create({
+      data: { tarefaId: atual.id, atribuidoAUsuarioId: externoDaSerie.usuarioId, titulo: "Revisão aberta" },
+    });
+    await ownerDb.subtarefa.createMany({ data: [
+      { tarefaId: atual.id, atribuidoAUsuarioId: externoDaSerie.usuarioId, titulo: "Revisão concluída", status: "CONCLUIDO" },
+      { tarefaId: atual.id, atribuidoAUsuarioId: externoDaSerie.usuarioId, titulo: "Revisão cancelada", status: "CANCELADO" },
+    ] });
+
+    vi.mocked(exigirAcessoARota).mockResolvedValue(externoDaSerie);
+    const html = renderToStaticMarkup(await InstrucoesPage());
+    expect(html).toContain("Coordena: Revisão aberta, Vistoria recorrente</p>");
+    const itens = [
+      { id: subtarefa.id, nome: "Revisão aberta" },
+      { id: atual.id, nome: "Vistoria recorrente" },
+      { id: futura.id, nome: "Vistoria recorrente" },
+    ];
+    const coordenadores = await contatos(externoDaSerie);
+    expect(coordenadores).toEqual([
+      { nome: "Coordenador A", telefone: "11912345678", itens: expect.arrayContaining(itens) },
+    ]);
+    expect(coordenadores[0].itens).toHaveLength(itens.length);
+  });
+
+  it("informa no aviso de privacidade os dados de cadastro e o registro do último acesso", async () => {
+    vi.mocked(exigirAcessoARota).mockResolvedValue(externoSemItens);
+    const html = renderToStaticMarkup(await InstrucoesPage());
+    expect(html).toContain("seus dados de cadastro (nome, e-mail e telefone), os arquivos que você envia, a data e a hora de cada envio e o momento do seu último acesso");
+    expect(html).not.toContain("telefone e setor");
   });
 
   it("entrega um modelo ativo apenas a ADMIN e externo e responde 404 indistinto nos demais casos", async () => {

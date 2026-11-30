@@ -19,7 +19,8 @@ vídeo, o contato geral, o link da política de privacidade e os modelos sem alt
 **Como funciona.** Abra **Configurações → Instruções do externo** para editar o vídeo do YouTube ou do Google Drive, o contato geral
 e o link HTTPS da política de privacidade. Os campos são opcionais. O externo vê as orientações, os títulos das perguntas frequentes
 e os contatos. O sumário acompanha as seções disponíveis. Sem vídeo ou modelos ativos, as respectivas seções ficam ocultas.
-Sem URL da política, a seção de privacidade apresenta só o texto de orientação.
+Sem URL da política, a seção de privacidade apresenta só o texto de orientação. O nome do contato geral aceita até 120
+caracteres. Se preenchido, o telefone precisa estar no padrão brasileiro com DDD para gerar o link de WhatsApp.
 
 **Detalhes técnicos.** A configuração usa a linha `id = 1` de `configuracoes_instrucoes`. A página e as Server Actions verificam o
 perfil no servidor, e o banco limita a gravação à administração. O servidor constrói o endereço do iframe a partir do identificador
@@ -41,8 +42,9 @@ e documento são sempre baixados.
 
 ## Contatos
 
-**Como funciona.** Aparecem os internos ativos atribuídos aos projetos das tarefas e subtarefas ativas do externo. Cada coordenador
-é exibido com os itens que acompanha. O botão de WhatsApp aparece para números no padrão brasileiro. Para itens sem coordenador,
+**Como funciona.** Aparecem os internos ativos atribuídos aos projetos das tarefas e subtarefas abertas e ativas do externo.
+A lista de cada coordenador mostra cada nome de item uma vez, inclusive em séries recorrentes. O botão de WhatsApp aparece para
+números no padrão brasileiro. Para itens sem coordenador,
 o externo pode usar o contato geral. Quando não há telefone nem e-mail geral cadastrado, aparece a orientação de usar o e-mail do aviso.
 
 **Detalhes técnicos.** `contatos_do_externo()` devolve apenas nome, telefone e IDs e nomes dos itens. A função verifica o usuário logado
@@ -53,6 +55,7 @@ Outros perfis recebem uma lista vazia. O botão abre um link `wa.me`.
 
 - A Talita ainda precisa validar o uso do telefone cadastrado do coordenador e as afirmações do protótipo sobre a visibilidade de atrasos
   e dados de comprovantes para a diretoria da empresa.
+- O texto de privacidade, que informa o registro do último acesso, precisa de revisão jurídica com a Talita.
 - As orientações acompanham os avisos e contatos disponíveis. As mensagens por item e a régua de avisos têm entregas próprias.
 
 ## Histórico

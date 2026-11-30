@@ -151,7 +151,7 @@ export default async function InstrucoesPage() {
 
         <Secao id="privacidade" titulo="Privacidade">
           <ul className={LISTA}>
-            <li><strong>O que guardamos:</strong> seu nome, e-mail, telefone e setor, os arquivos que você envia e a data e a hora de cada envio.</li>
+            <li><strong>O que guardamos:</strong> seus dados de cadastro (nome, e-mail e telefone), os arquivos que você envia, a data e a hora de cada envio e o momento do seu último acesso.</li>
             <li><strong>Para quê:</strong> comprovar o cumprimento das obrigações ambientais da empresa em que você trabalha.</li>
             <li><strong>Quem vê:</strong> a equipe da Múltiplus.</li>
             <li><strong>Cuidados nas fotos:</strong> evite fotografar pessoas, placas de veículos e documentos pessoais. Se aparecerem, refaça a foto com outro enquadramento.</li>
@@ -175,7 +175,7 @@ export default async function InstrucoesPage() {
                 <Avatar nome={nome} tamanho={44} />
                 <div className="min-w-0 wrap-anywhere">
                   <h3 className="font-semibold">{nome}</h3>
-                  <p className="mt-0.5 text-[13px] text-cinza">Coordena: {itens.map((item) => item.nome).join(", ")}</p>
+                  <p className="mt-0.5 text-[13px] text-cinza">Coordena: {[...new Set(itens.map((item) => item.nome))].join(", ")}</p>
                 </div>
                 <BotaoWhatsApp nome={nome} telefone={telefone} />
               </li>
