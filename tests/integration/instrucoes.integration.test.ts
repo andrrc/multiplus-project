@@ -1,6 +1,18 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Perfil } from "@prisma/client";
 import { comoUsuario, fecharConexoes, limparFixtures, ownerDb, type ContextoUsuario } from "./setup/helpers";
+import { GET } from "@/app/api/instrucoes/modelos/[id]/route";
+import { cadastrarModeloInstrucao } from "@/lib/instrucoes";
+import { obterContexto } from "@/server/auth/contexto";
+import { lerObjeto, removerObjeto } from "@/lib/storage";
+
+vi.mock("@/server/auth/contexto", () => ({ obterContexto: vi.fn() }));
+vi.mock("@/lib/storage", () => ({
+  armazenarModeloInstrucao: vi.fn(async (_dados: Buffer, _tipo: string, extensao: string) =>
+    `modelos/00000000-0000-4000-8000-000000000001.${extensao}`),
+  lerObjeto: vi.fn(),
+  removerObjeto: vi.fn(async () => undefined),
+}));
 
 let admin: ContextoUsuario;
 let interno: ContextoUsuario;
@@ -62,6 +74,7 @@ beforeAll(async () => {
 });
 
 afterEach(async () => {
+  vi.clearAllMocks();
   await ownerDb.modeloInstrucao.deleteMany();
   await ownerDb.configuracaoInstrucao.update({ where: { id: 1 }, data: { contatoGeralNome: null } });
 });
@@ -131,5 +144,57 @@ describe("Instruções com a role restrita", () => {
       nome: "Coordenador alheio", telefone: "31912345678", itens: [{ id: tarefaAlheiaId, nome: "Tarefa alheia" }],
     });
     for (const ctx of [externoSemItens, admin, interno, cliente]) await expect(contatos(ctx)).resolves.toEqual([]);
+  });
+
+  it("entrega um modelo ativo apenas a ADMIN e externo e responde 404 indistinto nos demais casos", async () => {
+    const conteudo = Buffer.from("%PDF-1.7");
+    await cadastrarModeloInstrucao(admin, "Laudo de referência", new File([new Uint8Array(conteudo)], "Referência.pdf"));
+    const { id } = await ownerDb.modeloInstrucao.findFirstOrThrow();
+    vi.mocked(lerObjeto).mockResolvedValue(conteudo);
+    const baixar = (idModelo: string, sufixo = "?download=1") => GET(
+      new Request(`http://localhost/api/instrucoes/modelos/${idModelo}${sufixo}`),
+      { params: Promise.resolve({ id: idModelo }) },
+    );
+    for (const ctx of [admin, externo]) {
+      vi.mocked(obterContexto).mockResolvedValue(ctx);
+      const resposta = await baixar(id);
+      expect(resposta.status).toBe(200);
+      expect(resposta.headers.get("Content-Type")).toBe("application/pdf");
+      expect(resposta.headers.get("Content-Disposition")).toBe("attachment; filename*=UTF-8''Refer%C3%AAncia.pdf");
+      expect(resposta.headers.get("Cache-Control")).toBe("private, no-store");
+      expect(resposta.headers.get("X-Content-Type-Options")).toBe("nosniff");
+      expect(await resposta.text()).toBe(conteudo.toString());
+    }
+    const pdfInline = await baixar(id, "");
+    expect(pdfInline.status).toBe(200);
+    expect(pdfInline.headers.get("Content-Disposition")).toBeNull();
+
+    vi.mocked(lerObjeto).mockClear();
+    const semArquivo = await baixar("inexistente");
+    const corpo404 = await semArquivo.text();
+    expect(semArquivo.status).toBe(404);
+    for (const ctx of [interno, cliente, null]) {
+      if (ctx) vi.mocked(obterContexto).mockResolvedValue(ctx);
+      else vi.mocked(obterContexto).mockRejectedValue(new Error("Sem sessão"));
+      const resposta = await baixar(id);
+      expect(resposta.status).toBe(404);
+      expect(await resposta.text()).toBe(corpo404);
+    }
+    await comoUsuario(admin, (tx) => tx.modeloInstrucao.updateMany({ where: { id }, data: { ativo: false } }));
+    for (const ctx of [admin, externo]) {
+      vi.mocked(obterContexto).mockResolvedValue(ctx);
+      const resposta = await baixar(id);
+      expect(resposta.status).toBe(404);
+      expect(await resposta.text()).toBe(corpo404);
+    }
+    expect(lerObjeto).not.toHaveBeenCalled();
+    expect(removerObjeto).not.toHaveBeenCalled();
+  });
+
+  it("remove o objeto recém-enviado se o banco rejeitar o cadastro pelo limite de modelos", async () => {
+    for (let numero = 0; numero < 10; numero += 1) await cadastrar(admin, `modelo-${numero}`);
+    await expect(cadastrarModeloInstrucao(admin, "Além do limite", new File(["coluna\nlinha"], "modelo.csv")))
+      .rejects.toThrow(/no máximo 10 modelos ativos/);
+    expect(removerObjeto).toHaveBeenCalledWith("modelos/00000000-0000-4000-8000-000000000001.csv");
   });
 });

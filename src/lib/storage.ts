@@ -95,3 +95,11 @@ export async function removerObjeto(chave: string): Promise<void> {
 export async function lerObjeto(chave: string): Promise<Buffer> {
   return lerImagemComentario(chave);
 }
+
+/** Guarda um modelo no bucket privado com chave independente do nome original. */
+export async function armazenarModeloInstrucao(dados: Buffer, tipo: string, extensao: string): Promise<string> {
+  await garantirBucketPrivado();
+  const chave = `modelos/${randomUUID()}.${extensao}`;
+  await storage.putObject(bucket, chave, dados, dados.length, { "Content-Type": tipo });
+  return chave;
+}
