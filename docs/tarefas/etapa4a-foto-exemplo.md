@@ -11,7 +11,7 @@
 | **Agente responsável** | codex |
 | **Branch** | `codex/etapa4a-foto-exemplo` (criada a partir de `origin/staging`) |
 | **Worktree** | `~/multiplus-worktrees/codex-etapa4a-foto-exemplo` |
-| **Estado** | aprovada (pode começar) |
+| **Estado** | integrada em 2026-11-30 (revisão cruzada em [revisao-etapa4a-foto-exemplo.md](revisao-etapa4a-foto-exemplo.md)) |
 | **Quem aprovou o escopo** | o usuário, em 2026-11-24 (análise aprovada com as recomendações) |
 | **Revisor** | claude |
 | **Criada em** | 2026-11-24 |

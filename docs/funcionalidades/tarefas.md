@@ -176,6 +176,7 @@ A listagem administrativa de tarefas está em adaptação visual aos modelos da 
 - **Criação da ocorrência:** a função SQL `concluir_tarefa` cria a próxima ocorrência na
   mesma transação da conclusão, sem duplicar se já existir uma com a mesma série e o mesmo
   prazo. A versão vigente está em `20261124150000_concluir_tarefa_data_da_serie`.
+- **Foto de exemplo:** o objeto vai para o bucket antes de o restante do formulário ser validado; se a validação falhar depois, sobra um objeto sem referência (limite aceito, porque o sistema nunca apaga objetos do bucket).
 - **Subtarefas copiadas:** o prazo de cada cópia é o da próxima ocorrência mais a distância da
   subtarefa até a **data da série** da ocorrência atual (`dataDaSerieDaOcorrencia`, passada a
   `concluir_tarefa` em `p_prazo_serie`), e não até o prazo vigente. Assim, prorrogar a tarefa
