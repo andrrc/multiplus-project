@@ -15,6 +15,7 @@ import { botaoPrimario } from "@/ui/botoes";
 import { Cartao } from "@/ui/cartao";
 import { atualizarPreferenciaAction, atualizarSemaforoAction } from "../notificacoes/actions";
 import { ROTULO_EVENTO } from "../notificacoes/lista-avisos";
+import { AbaInstrucoes } from "./instrucoes-aba";
 
 const perfilLabel = { ADMIN: "Administração", ADMIN_INTERNO: "Colaborador interno", ADMIN_EXTERNO: "Colaborador externo", CLIENTE: "Cliente" } as const;
 const perfis = Object.keys(perfilLabel) as (keyof typeof perfilLabel)[];
@@ -28,15 +29,18 @@ const ABAS = [
   { valor: "prazos", rotulo: "Prazos e avisos", href: "/configuracoes" },
   { valor: "notificacoes", rotulo: "Notificações por perfil", href: "/configuracoes?aba=notificacoes" },
   { valor: "etiquetas", rotulo: "Etiquetas", href: "/etiquetas" },
+  { valor: "instrucoes", rotulo: "Instruções do externo", href: "/configuracoes?aba=instrucoes" },
 ] as const;
 
 export default async function ConfiguracoesPage({ searchParams }: { searchParams: Promise<{ aba?: string }> }) {
   const ctx = await exigirAcessoARota("/configuracoes");
   const { aba } = await searchParams;
-  const abaAtual = aba === "notificacoes" ? "notificacoes" : "prazos";
-  const [limites, statusJob, preferencias] = await Promise.all([buscarLimitesSemaforo(ctx), buscarStatusJobPrazo(), listarPreferenciasNotificacao(ctx)]);
+  const abaAtual = aba === "notificacoes" || aba === "instrucoes" ? aba : "prazos";
+  const prazos = abaAtual === "prazos" ? await Promise.all([buscarLimitesSemaforo(ctx), buscarStatusJobPrazo()]) : null;
+  const preferencias = abaAtual === "notificacoes" ? await listarPreferenciasNotificacao(ctx) : [];
   const mapa = new Map(preferencias.map((preferencia) => [`${preferencia.perfil}:${preferencia.evento}`, preferencia]));
-  const dias = limites.diasAmareloAte;
+  const dias = prazos?.[0].diasAmareloAte;
+  const statusJob = prazos?.[1];
 
   return (
     <div className="w-full max-w-[1080px]">
@@ -59,7 +63,7 @@ export default async function ConfiguracoesPage({ searchParams }: { searchParams
         })}
       </nav>
 
-      {abaAtual === "prazos" && (
+      {dias !== undefined && (
         <div className="flex flex-col gap-6">
           <Cartao titulo="Semáforo de prazos">
             <p className="text-[13px] text-cinza">Cor usada em projetos, tarefas e subtarefas, em todas as telas. Contagem em dias corridos, incluindo fins de semana e feriados.</p>
@@ -126,6 +130,7 @@ export default async function ConfiguracoesPage({ searchParams }: { searchParams
           </div>
         </Cartao>
       )}
+      {abaAtual === "instrucoes" && <AbaInstrucoes ctx={ctx} />}
     </div>
   );
 }

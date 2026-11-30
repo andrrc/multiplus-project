@@ -1,6 +1,7 @@
 import { comContextoDeUsuario, type ContextoUsuario } from "@/lib/prisma-app";
 import { armazenarModeloInstrucao, lerObjeto, removerObjeto } from "@/lib/storage";
 import { detectarTipoComprovante } from "@/lib/comprovantes-arquivos";
+import { validarEmail } from "@/lib/validacao";
 import {
   ERRO_LIMITE_MODELOS,
   ErroValidacaoInstrucoes,
@@ -20,7 +21,7 @@ const camposConfiguracao = {
 
 const camposModelo = { id: true, titulo: true, tipo: true, nomeOriginal: true } as const;
 
-type Configuracao = { [Campo in keyof typeof camposConfiguracao]: string | null };
+export type ConfiguracaoInstrucoes = { [Campo in keyof typeof camposConfiguracao]: string | null };
 export type ContatoCoordenador = { nome: string; telefone: string | null; itens: { id: string; nome: string }[] };
 
 function exigirAdministrador(ctx: ContextoUsuario): void {
@@ -50,7 +51,7 @@ export async function buscarConfiguracaoInstrucoes(ctx: ContextoUsuario) {
   });
 }
 
-export async function atualizarConfiguracaoInstrucoes(ctx: ContextoUsuario, valores: Configuracao): Promise<void> {
+export async function atualizarConfiguracaoInstrucoes(ctx: ContextoUsuario, valores: ConfiguracaoInstrucoes): Promise<void> {
   exigirAdministrador(ctx);
   const videoUrl = valores.videoUrl?.trim() || null;
   const politicaPrivacidadeUrl = valores.politicaPrivacidadeUrl?.trim() || null;
@@ -61,7 +62,7 @@ export async function atualizarConfiguracaoInstrucoes(ctx: ContextoUsuario, valo
   if (politicaPrivacidadeUrl && !urlHttps(politicaPrivacidadeUrl)) {
     throw new ErroValidacaoInstrucoes("Informe um link HTTPS para a política de privacidade.");
   }
-  if (contatoGeralEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contatoGeralEmail)) {
+  if (contatoGeralEmail && !validarEmail(contatoGeralEmail)) {
     throw new ErroValidacaoInstrucoes("Informe um e-mail de contato válido.");
   }
   await comContextoDeUsuario(ctx, (tx) => tx.configuracaoInstrucao.update({
