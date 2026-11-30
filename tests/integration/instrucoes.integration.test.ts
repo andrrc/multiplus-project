@@ -195,10 +195,10 @@ describe("Instruções com a role restrita", () => {
     expect(coordenadores[0].itens).toHaveLength(itens.length);
   });
 
-  it("informa no aviso de privacidade os dados de cadastro e o registro do último acesso", async () => {
+  it("informa no aviso de privacidade os dados de cadastro, as mensagens e o registro do último acesso", async () => {
     vi.mocked(exigirAcessoARota).mockResolvedValue(externoSemItens);
     const html = renderToStaticMarkup(await InstrucoesPage());
-    expect(html).toContain("seus dados de cadastro (nome, e-mail e telefone), os arquivos que você envia, a data e a hora de cada envio e o momento do seu último acesso");
+    expect(html).toContain("seus dados de cadastro (nome, e-mail e telefone), os arquivos que você envia, a data e a hora de cada envio, as mensagens que você escreve nas tarefas e o momento do seu último acesso");
     expect(html).not.toContain("telefone e setor");
   });
 
