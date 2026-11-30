@@ -11,6 +11,8 @@ import { proximaOcorrenciaDaTarefa } from "@/lib/regras-projetos-tarefas";
 import { EnviosComprovantes } from "@/app/(painel)/projetos/envios-comprovantes";
 import { CartaoPedidosPrazo } from "@/app/(painel)/minhas-tarefas/[id]/pedido-prazo/cartao";
 import { carregarPedidosPrazo } from "@/lib/pedidos-prazo";
+import { carregarMensagens } from "@/lib/mensagens-item";
+import { CartaoMensagens } from "@/app/(painel)/minhas-tarefas/[id]/mensagens/cartao";
 import { descricaoDaExigencia } from "@/lib/comprovantes-arquivos";
 import {
   concluirTarefaAction,
@@ -58,12 +60,13 @@ export default async function TarefaDetalhePage({ params, searchParams }: { para
   const { subtarefa: subtarefaSelecionada } = await searchParams;
   const t = await buscarTarefa(ctx, id, true);
   if (!t) notFound();
-  const [{ pessoas, usuarios }, catalogoEtiquetas, limites, envios, pedidosPrazo] = await Promise.all([
+  const [{ pessoas, usuarios }, catalogoEtiquetas, limites, envios, pedidosPrazo, mensagens] = await Promise.all([
     listarPessoasParaProjeto(ctx, t.projeto.clienteId),
     listarEtiquetas(ctx),
     buscarLimitesSemaforo(ctx),
     listarEnviosDaTarefa(ctx, id),
     carregarPedidosPrazo(ctx, id, t.subtarefas.map((s) => s.id)),
+    carregarMensagens(ctx, id, t.subtarefas.map((s) => s.id)),
   ]);
   const subtarefasSemResponsavel = t.subtarefas.filter(s => s.ativo && s.status !== StatusSubtarefa.CANCELADO && !s.atribuidoAId && !s.atribuidoAUsuarioId);
   const proximaOcorrencia = proximaOcorrenciaDaTarefa(t);
@@ -148,6 +151,10 @@ export default async function TarefaDetalhePage({ params, searchParams }: { para
           previsaoDoProjeto={pedidosPrazo.previsaoDoProjeto} pedidos={pedidosPrazo.porItem.get(id) ?? []} podeDecidir podeRetirar={false} />
       </div>
 
+      <div className="mb-6 empty:hidden">
+        <CartaoMensagens tarefaId={id} alvo={{ tipo: "TAREFA", id }} tituloDoItem={t.nome} conversas={mensagens.get(id) ?? []} perfil={ctx.perfil} />
+      </div>
+
       {subtarefasSemResponsavel.length > 0 && <div role="status" className="mb-6 rounded-cartao border border-ambar/25 bg-ambar-cl px-5 py-3.5 text-sm text-ambar">
         <strong className="font-semibold">Atribuição pendente:</strong> {subtarefasSemResponsavel.length} {subtarefasSemResponsavel.length === 1 ? "subtarefa está" : "subtarefas estão"} sem responsável.
         <Link href={`/tarefas/${id}?subtarefa=${subtarefasSemResponsavel[0].id}#subtarefa-${subtarefasSemResponsavel[0].id}`} className="ml-1 font-semibold underline underline-offset-2">Atribuir agora</Link>
@@ -185,6 +192,9 @@ export default async function TarefaDetalhePage({ params, searchParams }: { para
                     <CartaoPedidosPrazo tarefaId={id} alvo={{ tipo: "SUBTAREFA", id: s.id }} prazoVigente={s.prazo}
                       prazoDaTarefa={t.prazo} previsaoDoProjeto={pedidosPrazo.previsaoDoProjeto}
                       pedidos={pedidosPrazo.porItem.get(s.id) ?? []} podeDecidir podeRetirar={false} />
+                  </div>
+                  <div className="my-3 empty:hidden">
+                    <CartaoMensagens tarefaId={id} alvo={{ tipo: "SUBTAREFA", id: s.id }} tituloDoItem={s.titulo} conversas={mensagens.get(s.id) ?? []} perfil={ctx.perfil} />
                   </div>
                   <EnviosComprovantes envios={envios.filter((envio) => envio.subtarefaId === s.id)} />
                   {t.ativo && s.ativo && <Link href={`/tarefas/${id}/subtarefas/${s.id}/editar`} className={`mt-3 ${botaoSecundario}`}>Editar subtarefa</Link>}
