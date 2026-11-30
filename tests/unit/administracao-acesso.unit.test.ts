@@ -168,7 +168,7 @@ describe("RF-043 — guarda de rota", () => {
     for (const rota of ["/meus-projetos", "/meus-projetos/p-1", "/meus-clientes", "/meus-clientes/c-1", "/minha-agenda", "/agenda"]) {
       expect(perfilPodeAcessar("ADMIN_EXTERNO", rota), rota).toBe(false);
     }
-    expect(menuDoPerfil("ADMIN_EXTERNO").map((item) => item.href)).toEqual(["/minhas-notificacoes", "/minhas-tarefas", "/meu-perfil"]);
+    expect(menuDoPerfil("ADMIN_EXTERNO").map((item) => item.href)).toEqual(["/minhas-notificacoes", "/minhas-tarefas", "/instrucoes", "/meu-perfil"]);
   });
 
   it("a agenda do colaborador interno é só dele; a da administração continua só da administração", () => {
