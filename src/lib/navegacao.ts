@@ -38,6 +38,7 @@ export const MENU: ItemMenu[] = [
   { href: "/meus-projetos", rotulo: "Meus projetos", perfis: ["ADMIN_INTERNO"] },
   { href: "/minha-agenda", rotulo: "Agenda", perfis: ["ADMIN_INTERNO"] },
   { href: "/minhas-tarefas", rotulo: "Minhas tarefas", perfis: ["ADMIN_INTERNO", "ADMIN_EXTERNO"] },
+  { href: "/instrucoes", rotulo: "Instruções", perfis: ["ADMIN_EXTERNO"] },
   {
     href: "/meu-perfil",
     rotulo: "Meu perfil",

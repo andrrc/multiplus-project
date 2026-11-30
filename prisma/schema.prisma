@@ -181,6 +181,7 @@ model Usuario {
   decisoesPrazo         PedidoPrazo[]          @relation("PedidoPrazoDecisor")
   arquivosComprovante   ArquivoComprovante[]   @relation("ArquivoComprovanteAutor")
   notificacoes          Notificacao[]
+  modelosInstrucao      ModeloInstrucao[]
   tokensAcesso          TokenAcesso[]
 
   criadoEm     DateTime @default(now())
@@ -701,6 +702,35 @@ model ConfiguracaoSemaforo {
   atualizadoEm          DateTime @updatedAt
 
   @@map("configuracoes_semaforo")
+}
+
+/// Conteúdo administrável da página de Instruções do colaborador externo.
+model ConfiguracaoInstrucao {
+  id                     Int      @id @default(1)
+  videoUrl               String?
+  contatoGeralNome       String?
+  contatoGeralTelefone   String?
+  contatoGeralEmail      String?
+  politicaPrivacidadeUrl String?
+  atualizadoEm          DateTime @updatedAt
+
+  @@map("configuracoes_instrucoes")
+}
+
+model ModeloInstrucao {
+  id           String   @id @default(cuid())
+  titulo       String
+  chave        String   @unique
+  nomeOriginal String
+  tipo         String
+  tamanhoBytes Int
+  ativo        Boolean  @default(true)
+  criadoEm     DateTime @default(now())
+  criadoPorId  String
+  criadoPor    Usuario  @relation(fields: [criadoPorId], references: [id], onDelete: Restrict)
+
+  @@index([criadoPorId])
+  @@map("modelos_instrucao")
 }
 
 /// RF-023 — caixa in-app individual; não há exclusão permanente.

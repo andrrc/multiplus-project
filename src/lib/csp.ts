@@ -7,6 +7,7 @@ export function montarCsp(nonce: string, desenvolvimento: boolean): string {
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
     "connect-src 'self'",
+    "frame-src https://www.youtube-nocookie.com https://drive.google.com",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

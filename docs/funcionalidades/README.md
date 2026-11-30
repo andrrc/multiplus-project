@@ -28,6 +28,7 @@ mesmo commit da alteração.
 | Comentários e menções | [`comentarios-mencoes.md`](comentarios-mencoes.md) | Documentado |
 | Agenda | [`agenda.md`](agenda.md) | Documentado |
 | Notificações | [`notificacoes.md`](notificacoes.md) | Documentado |
+| Instruções do colaborador externo | [`instrucoes.md`](instrucoes.md) | Documentado |
 | Usuários e atribuições | [`usuarios.md`](usuarios.md) | Documentado |
 | Autenticação e acesso | [`autenticacao-acesso.md`](autenticacao-acesso.md) | Documentado |
 | Área Exclusiva do Cliente | [`area-exclusiva-cliente.md`](area-exclusiva-cliente.md) | Documentado |
