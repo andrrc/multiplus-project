@@ -46,6 +46,7 @@ enum EventoNotificacao {
   ATRIBUICAO_RECEBIDA
   PEDIDO_PRAZO_RECEBIDO
   PEDIDO_PRAZO_RESPONDIDO
+  MENSAGEM_ITEM
 }
 
 enum TipoPedidoPrazo {
@@ -179,6 +180,8 @@ model Usuario {
   decisoesConclusao     SolicitacaoConclusao[] @relation("SolicitacaoConclusaoDecisor")
   pedidosPrazo          PedidoPrazo[]          @relation("PedidoPrazoSolicitante")
   decisoesPrazo         PedidoPrazo[]          @relation("PedidoPrazoDecisor")
+  conversasComoExterno  MensagemItem[]         @relation("MensagemItemExterno")
+  mensagensEscritas     MensagemItem[]         @relation("MensagemItemAutor")
   arquivosComprovante   ArquivoComprovante[]   @relation("ArquivoComprovanteAutor")
   notificacoes          Notificacao[]
   modelosInstrucao      ModeloInstrucao[]
@@ -477,6 +480,7 @@ model Tarefa {
   solicitacoesConclusao SolicitacaoConclusao[]
   arquivosComprovante   ArquivoComprovante[]
   pedidosPrazo          PedidoPrazo[]
+  mensagensItem         MensagemItem[]
 
   criadoEm     DateTime @default(now())
   atualizadoEm DateTime @updatedAt
@@ -524,6 +528,7 @@ model Subtarefa {
   solicitacoesConclusao SolicitacaoConclusao[]
   arquivosComprovante   ArquivoComprovante[]
   pedidosPrazo          PedidoPrazo[]
+  mensagensItem         MensagemItem[]
 
   criadoEm     DateTime @default(now())
   atualizadoEm DateTime @updatedAt
@@ -598,6 +603,28 @@ model SolicitacaoConclusao {
   @@index([tarefaId, solicitadoEm])
   @@index([subtarefaId, solicitadoEm])
   @@map("solicitacoes_conclusao")
+}
+
+/// Conversa do colaborador externo com a equipe, por item. Cada conversa pertence a um externo (`externoId`);
+/// a escrita é só por enviar_mensagem_item e a mensagem é imutável. Separada dos comentários internos.
+model MensagemItem {
+  id          String     @id @default(cuid())
+  tarefaId    String?
+  tarefa      Tarefa?    @relation(fields: [tarefaId], references: [id], onDelete: Cascade)
+  subtarefaId String?
+  subtarefa   Subtarefa? @relation(fields: [subtarefaId], references: [id], onDelete: Cascade)
+  externoId   String
+  externo     Usuario    @relation("MensagemItemExterno", fields: [externoId], references: [id], onDelete: Restrict)
+  autorId     String?
+  autor       Usuario?   @relation("MensagemItemAutor", fields: [autorId], references: [id], onDelete: SetNull)
+  autorNome   String
+  texto       String
+  criadoEm    DateTime   @default(now())
+
+  @@index([tarefaId, externoId, criadoEm])
+  @@index([subtarefaId, externoId, criadoEm])
+  @@index([externoId])
+  @@map("mensagens_item")
 }
 
 /// Histórico de prorrogações e impedimentos, escrito pelas funções do banco.

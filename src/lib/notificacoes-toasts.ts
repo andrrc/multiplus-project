@@ -61,6 +61,7 @@ export function tipoToastDoEvento(evento: EventoNotificacao): TipoToast {
     case "NOVO_COMENTARIO":
     case "ATRIBUICAO_RECEBIDA":
     case "PEDIDO_PRAZO_RESPONDIDO":
+    case "MENSAGEM_ITEM":
       return "informacao";
   }
 }
