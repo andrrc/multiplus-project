@@ -93,6 +93,7 @@ Este checklist reúne o que precisa ser resolvido antes de disponibilizar o sist
 - [ ] Testar comportamento quando o storage estiver indisponível.
 - [ ] Informar no aviso de privacidade que o sistema registra a data e a hora do último acesso de cada usuário (só o último momento, sem IP nem aparelho, visível só à administração).
 - [ ] Atualizar o Next.js: o servidor de desenvolvimento avisa de uma vulnerabilidade conhecida a cada execução (o aviso sugere `next upgrade --agent=security`). Tratar como tarefa à parte, depois da Fase 1, lendo antes o guia em `node_modules/next/dist/docs/` e a [análise anterior](analises/atualizacao-seguranca-nextjs.md).
+- [ ] Estabilizar as jornadas de navegador (`npm run test:browser`): sob carga, 1 a 3 das 11 oscilam por tempo (30 s em `colaborador.spec.ts`, 5 s ao esperar o título da tela inicial depois do login ou a URL depois de filtrar uma lista), porque o servidor de desenvolvimento compila a página no primeiro acesso. Aparece também em `staging`, em etapas diferentes a cada rodada, e passa na repetição com o servidor aquecido. A correção certa é aquecer o servidor antes das jornadas (ou rodá-las sobre o build de produção, cuidando da jornada de notificações, que depende do botão de demonstração do desenvolvimento), e não aumentar timeout. Mexe em configuração de testes, que é arquivo compartilhado: tarefa própria.
 
 ### 6. Job diário de notificações
 
