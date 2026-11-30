@@ -43,6 +43,14 @@
 
 - **Dois testes unitários meus estouravam o limite de 5 segundos sob carga.** Ao rodar a suíte unitária no worktree do Codex e no checkout principal, um ou dois dos testes de grade da recorrência (`acerta a próxima de qualquer prazo entre duas datas da série…` e `para todas as âncoras e periodicidades, é a data da série do ciclo…`) falhavam por tempo (5,1 a 7,5 s), porque faziam um `expect` com mensagem para cada dia, algumas centenas de milhares de vezes. Já falhava em `origin/staging`; no relato do Codex passou porque a máquina estava livre. Reproduz com `npm run test:unit` em máquina ocupada. **Corrigido no checkout principal** (as divergências viram uma lista e há uma só asserção: 130 ms e 325 ms, sem aumentar timeout), ainda sem commit; a branch do Codex herda a correção quando for integrada.
 
+## 4.1 Reconferência (2026-11-30, commit `980df97`)
+
+- **O Codex acrescentou os dois testes do achado 1** (só arquivos de teste, rebase sobre `origin/staging` em `cfc50a0`): a Server Action recusa anexar e remover a interno, externo e cliente; trocar e remover mantêm os dois objetos no bucket (o `minio` simulado implementa `removeObject`, então apagar derrubaria o teste); e a jornada ganhou o passo "Remover foto". Achado 1 **resolvido**. Os achados 2 e 3 (baixos) seguem como estão.
+- **Migration do zero:** apliquei as 63 migrations em banco descartável (já apagado): aplicam sem erro, há uma única `concluir_tarefa` de três argumentos com a chave da foto no corpo, e a coluna existe em `tarefas` e `subtarefas`.
+- **`verificar.sh --completo` (rodei eu, no worktree do Codex):** typecheck, lint, 402 unitários e 380 de integração e smoke passam. **3 das 11 jornadas falharam** depois da repetição do script (`colaborador.spec.ts:67`, `colaborador.spec.ts:129` e `foto-exemplo.spec.ts:47`), todas no mesmo ponto: o título da tela inicial não aparece em 5 s logo depois de "Definir senha e entrar".
+- **Causa: instabilidade do servidor de desenvolvimento, não da tarefa.** Repeti essas três jornadas com a trava de banco só para mim: na primeira rodada o servidor recusou subir (a recusa conhecida do Next) e na segunda **as quatro passaram** (`colaborador` ×3 e `foto-exemplo`). O Codex rodou a referência em `origin/staging` (`cfc50a0`) e viu falhas por tempo em **outras** jornadas (resumo da tarefa em 30 s e atualização de URL em 5 s), que passaram na rodada seguinte. Somando, as 11 jornadas passam entre as execuções e cada falha cai em uma etapa diferente, sempre por tempo, sem relação com a foto de exemplo. Isso vira falha preexistente de ambiente, a registrar nas pendências antes da produção.
+- **Veredito final:** **aprovar** a 4a para integração.
+
 ## 5. Perguntas para a pessoa responsável
 
 1. **Pedir os testes do achado 1 ao Codex antes de integrar, ou integrar e cobrir depois?** Recomendação: pedir antes. São dois testes pequenos, e a tarefa os lista como obrigatórios.
