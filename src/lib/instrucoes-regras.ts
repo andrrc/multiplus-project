@@ -8,6 +8,7 @@ import {
 
 export const LIMITE_MODELOS_ATIVOS = 10;
 export const LIMITE_TITULO_MODELO = 120;
+export const LIMITE_NOME_CONTATO_GERAL = 120;
 export const ERRO_LIMITE_MODELOS = "As Instruções aceitam no máximo 10 modelos ativos.";
 export const ACEITAR_MODELO = ".jpg,.jpeg,.png,.webp,.pdf,.xlsx,.xls,.csv,.doc,.docx";
 

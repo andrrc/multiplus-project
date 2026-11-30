@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import type { ConfiguracaoInstrucoes } from "@/lib/instrucoes";
-import { ACEITAR_MODELO, LIMITE_MODELOS_ATIVOS, LIMITE_TITULO_MODELO } from "@/lib/instrucoes-regras";
+import { ACEITAR_MODELO, LIMITE_MODELOS_ATIVOS, LIMITE_NOME_CONTATO_GERAL, LIMITE_TITULO_MODELO } from "@/lib/instrucoes-regras";
 import { botaoPrimario, botaoSecundarioPequeno } from "@/ui/botoes";
 import { Campo, inputClass } from "@/ui/campo";
 import { cadastrarModeloAction, desativarModeloAction, salvarInstrucoesAction, type EstadoInstrucoes } from "./instrucoes-actions";
@@ -34,6 +34,7 @@ export function FormularioConfiguracaoInstrucoes({ configuracao }: { configuraca
         {CAMPOS.map(({ nome, rotulo, tipo }) => (
           <Campo key={nome} label={rotulo}>
             <input name={nome} type={tipo} value={valores[nome] ?? ""}
+              maxLength={nome === "contatoGeralNome" ? LIMITE_NOME_CONTATO_GERAL : undefined}
               onChange={(evento) => definirValores((atual) => ({ ...atual, [nome]: evento.target.value }))}
               className={inputClass} />
           </Campo>

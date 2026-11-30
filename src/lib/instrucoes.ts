@@ -5,7 +5,9 @@ import { validarEmail } from "@/lib/validacao";
 import {
   ERRO_LIMITE_MODELOS,
   ErroValidacaoInstrucoes,
+  LIMITE_NOME_CONTATO_GERAL,
   lerModeloParaCadastro,
+  linkWhatsApp,
   urlDeIncorporacao,
   urlHttps,
   validarTituloModelo,
@@ -55,6 +57,8 @@ export async function atualizarConfiguracaoInstrucoes(ctx: ContextoUsuario, valo
   exigirAdministrador(ctx);
   const videoUrl = valores.videoUrl?.trim() || null;
   const politicaPrivacidadeUrl = valores.politicaPrivacidadeUrl?.trim() || null;
+  const contatoGeralNome = valores.contatoGeralNome?.trim() || null;
+  const contatoGeralTelefone = valores.contatoGeralTelefone?.trim() || null;
   const contatoGeralEmail = valores.contatoGeralEmail?.trim() || null;
   if (videoUrl && !urlDeIncorporacao(videoUrl)) {
     throw new ErroValidacaoInstrucoes("Informe um link HTTPS de vídeo do YouTube ou do Google Drive.");
@@ -65,14 +69,20 @@ export async function atualizarConfiguracaoInstrucoes(ctx: ContextoUsuario, valo
   if (contatoGeralEmail && !validarEmail(contatoGeralEmail)) {
     throw new ErroValidacaoInstrucoes("Informe um e-mail de contato válido.");
   }
+  if (contatoGeralNome && contatoGeralNome.length > LIMITE_NOME_CONTATO_GERAL) {
+    throw new ErroValidacaoInstrucoes(`O nome do contato geral deve ter até ${LIMITE_NOME_CONTATO_GERAL} caracteres.`);
+  }
+  if (contatoGeralTelefone && !linkWhatsApp(contatoGeralTelefone)) {
+    throw new ErroValidacaoInstrucoes("Informe um telefone brasileiro com DDD para usar o WhatsApp.");
+  }
   await comContextoDeUsuario(ctx, (tx) => tx.configuracaoInstrucao.update({
     where: { id: 1 },
     data: {
       videoUrl,
       politicaPrivacidadeUrl,
       contatoGeralEmail,
-      contatoGeralNome: valores.contatoGeralNome?.trim() || null,
-      contatoGeralTelefone: valores.contatoGeralTelefone?.trim() || null,
+      contatoGeralNome,
+      contatoGeralTelefone,
     },
   }));
 }
