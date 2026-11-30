@@ -11,7 +11,7 @@
 | **Agente responsável** | codex |
 | **Branch** | `codex/etapa4b-instrucoes` (criada a partir de `origin/staging`, depois da integração da 4a) |
 | **Worktree** | `~/multiplus-worktrees/codex-etapa4b-instrucoes` |
-| **Estado** | aprovada (na fila: aguarda a `etapa4a-foto-exemplo`) |
+| **Estado** | integrada em 2026-11-30 (revisão cruzada em [revisao-etapa4b-instrucoes.md](revisao-etapa4b-instrucoes.md)) |
 | **Quem aprovou o escopo** | o usuário, em 2026-11-24 (análise aprovada com as recomendações) |
 | **Revisor** | claude |
 | **Criada em** | 2026-11-24 |
