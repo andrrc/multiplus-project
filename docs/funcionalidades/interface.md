@@ -223,12 +223,14 @@ comprovante mostra quantas fotos ou arquivos são pedidos; no detalhe fica a tel
 da tarefa e do projeto, a data com o selo de prazo, o andamento das subtarefas e a recorrência. Tocar no cartão abre o detalhe da tarefa.
 
 **Detalhes técnicos.** `minhas-tarefas/page.tsx` escolhe a tela pelo perfil e `minhas-tarefas/tela-externo.tsx` a monta, com os mesmos
-dados de antes. O menu do externo tem só Minhas tarefas, Avisos e Meu perfil: Meus projetos, Clientes e Agenda saem do menu e da rota
+dados de antes. O menu do externo tem Minhas tarefas, Avisos, Instruções e Meu perfil. Meus projetos, Clientes e Agenda saem do menu e da rota
 (`src/lib/navegacao.ts`, restrição aprovada em 13/11/2026, [análise](../analises/restricao-externo-e-agenda-interno.md)). A tela mostra o
 nome do projeto de cada tarefa, mas não o cliente. O teste `tests/browser/colaborador.spec.ts` entra como externo, confere a saudação,
 o grupo e a ausência de rolagem lateral a 375 px.
 
-**Pendências desta área.** Dependem das etapas seguintes da [análise da etapa 4](../analises/comprovantes-etapa4-instrucoes-foto-mensagens.md): página de Instruções (4b) e mensagens com a Múltiplus (4c). As regras de prazo das etapas 2 e 3 e a foto de exemplo (4a) já foram implementadas.
+**Instruções de uso.** O externo abre [Instruções](instrucoes.md) pelo menu, com orientação para enviar comprovantes, atalhos para as seções,
+vídeo, modelos para baixar e os contatos dos coordenadores dos itens dele. Vídeo e modelos aparecem quando cadastrados.
+As mensagens com a Múltiplus seguem na etapa 4c da [análise da etapa 4](../analises/comprovantes-etapa4-instrucoes-foto-mensagens.md).
 
 ### Pedidos de prazo no detalhe do item
 
@@ -246,17 +248,17 @@ próximos 7 dias" agrupados por dia e "Projetos em andamento" com progresso. O *
 inicial dele) mostra a semana com as entregas de cada dia, as tarefas atrasadas e as que vencem, "Fazer agora" e "Meus projetos". O
 **Painel do cliente** (`/portal`) mostra o total de tarefas concluídas, os projetos em andamento e concluídos e a lista de projetos com
 progresso, prazo e última atualização. **Configurações** (`/configuracoes`, só administradora) reúne, em abas, o semáforo de prazos
-(com a escala visual) e o envio diário, as notificações por perfil e o atalho para Etiquetas. A caixa de avisos ficou só com os avisos e um
+(com a escala visual) e o envio diário, as notificações por perfil, o atalho para Etiquetas e a aba **Instruções do externo**. A caixa de avisos ficou só com os avisos e um
 link "Preferências".
 
 **Detalhes técnicos.** `painel/page.tsx` (administradora), `painel/painel-interno.tsx`, `portal/page.tsx` e `configuracoes/page.tsx`, com
-`src/lib/painel.ts` (separação de atrasados e vencimentos, com teste) e `TELA_INICIAL` e `MENU` em `src/lib/navegacao.ts`. Só usam consultas
-que já existiam e respeitam as mesmas permissões. As expectativas de tela inicial dos testes de navegador, de integração e de smoke foram
+`src/lib/painel.ts` (separação de atrasados e vencimentos, com teste) e `TELA_INICIAL` e `MENU` em `src/lib/navegacao.ts`. Os painéis
+reaproveitam as consultas e permissões anteriores. A aba de Instruções tem consultas e permissões [próprias](instrucoes.md).
+As expectativas de tela inicial dos testes de navegador, de integração e de smoke foram
 atualizadas de propósito. `tests/browser/colaborador.spec.ts` cobre o painel do interno e o do cliente.
 
-**Pendências desta área e telas não criadas.** *Instruções* do colaborador externo e *Relatórios* do cliente **não foram criadas**: a primeira
-ensina o envio de fotos e comprovantes e a segunda gera PDF e histórico, recursos que ainda não existem, e uma tela que descreve ou oferece o que
-o sistema não faz enganaria o usuário. Também ficaram de fora: "Novo" com mais opções para o colaborador interno, comprovantes para conferir,
+**Pendências desta área.** *Relatórios* do cliente, com geração de PDF e histórico, segue pendente. Também ficaram de fora:
+"Novo" com mais opções para o colaborador interno, comprovantes para conferir,
 obrigações por responsável, unidades e trilha de etapas no painel do cliente, e a régua de
 avisos, o escalonamento e o resumo mensal em Configurações. A agenda do colaborador interno foi aberta em `/minha-agenda` (veja [Agenda](agenda.md)).
 
@@ -330,7 +332,7 @@ exige mudanças incompatíveis e deve ser avaliada separadamente.
   permissão: parada do prazo durante a conferência e pedido de prazo (etapas 2 e 3 dos
   comprovantes; o envio e a conferência já existem), cobrança de responsável, histórico
   automático, régua de avisos, resumo mensal, PDF de relatório do cliente, unidades e Drive do
-  cliente, vídeo e contatos das Instruções, "Ver como cliente", último acesso, duplicar e
+  cliente, "Ver como cliente", último acesso, duplicar e
   exportar projeto, pausa de prazo, status "A iniciar" de subtarefa e pedidos de prazo do
   colaborador externo.
 - A restrição de menu e de dados do colaborador externo e a agenda do colaborador interno

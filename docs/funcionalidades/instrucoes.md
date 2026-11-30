@@ -1,0 +1,61 @@
+# Instruções do colaborador externo
+
+## Visão geral
+
+A página **Instruções de uso** reúne as orientações de envio de comprovantes e os contatos de apoio. A administração pode mudar o
+vídeo, o contato geral, o link da política de privacidade e os modelos sem alterar o código.
+
+## Quem pode fazer o quê
+
+| Ação | Administração | Colaborador interno | Colaborador externo | Cliente |
+|---|---|---|---|---|
+| Abrir `/instrucoes` | — | — | Sim | — |
+| Configurar conteúdo, cadastrar e desativar modelos | Sim | — | — | — |
+| Baixar um modelo ativo | Sim | — | Sim | — |
+| Consultar os coordenadores dos próprios itens nas Instruções | — | — | Sim | — |
+
+## Conteúdo e configuração
+
+**Como funciona.** Abra **Configurações → Instruções do externo** para editar o vídeo do YouTube ou do Google Drive, o contato geral
+e o link HTTPS da política de privacidade. Os campos são opcionais. O externo vê as orientações, os títulos das perguntas frequentes
+e os contatos. O sumário acompanha as seções disponíveis. Sem vídeo ou modelos ativos, as respectivas seções ficam ocultas.
+Sem URL da política, a seção de privacidade apresenta só o texto de orientação.
+
+**Detalhes técnicos.** A configuração usa a linha `id = 1` de `configuracoes_instrucoes`. A página e as Server Actions verificam o
+perfil no servidor, e o banco limita a gravação à administração. O servidor constrói o endereço do iframe a partir do identificador
+do vídeo. O CSP permite frames de `www.youtube-nocookie.com` e `drive.google.com`. O vídeo no serviço de origem precisa permitir
+incorporação e estar acessível aos colaboradores.
+
+## Modelos
+
+**Como funciona.** A administração cadastra até 10 modelos ativos, com título de até 120 caracteres e arquivo de até 10 MB.
+São aceitos os formatos dos comprovantes: JPEG, PNG, WebP, PDF, CSV, XLS, XLSX, DOC e DOCX. Desativar retira o arquivo da lista do
+externo e bloqueia o download. A administração vê o registro desativado no histórico.
+
+**Detalhes técnicos.** O tipo é conferido pelo conteúdo com o mesmo detector dos comprovantes. O bucket privado guarda os objetos
+com chaves próprias. O banco mantém metadados e autoria em `modelos_instrucao` e aplica o limite de ativos em cadastros concorrentes.
+A rota `/api/instrucoes/modelos/[id]` consulta o registro com RLS antes de ler o objeto e responde sem cache e com `nosniff`.
+Acessos recusados, IDs inexistentes e modelos desativados recebem 404. Os links da interface baixam o arquivo.
+O acesso direto pode abrir imagens e PDF, e os formatos de planilha
+e documento são sempre baixados.
+
+## Contatos
+
+**Como funciona.** Aparecem os internos ativos atribuídos aos projetos das tarefas e subtarefas ativas do externo. Cada coordenador
+é exibido com os itens que acompanha. O botão de WhatsApp aparece para números no padrão brasileiro. Para itens sem coordenador,
+o externo pode usar o contato geral. Quando não há telefone nem e-mail geral cadastrado, aparece a orientação de usar o e-mail do aviso.
+
+**Detalhes técnicos.** `contatos_do_externo()` devolve apenas nome, telefone e IDs e nomes dos itens. A função verifica o usuário logado
+e a atribuição ou responsabilidade de cada item, incluindo a distinção entre a subtarefa do externo e a tarefa pai visível por contexto.
+Outros perfis recebem uma lista vazia. O botão abre um link `wa.me`.
+
+## Limitações e pendências
+
+- A Talita ainda precisa validar o uso do telefone cadastrado do coordenador e as afirmações do protótipo sobre a visibilidade de atrasos
+  e dados de comprovantes para a diretoria da empresa.
+- As orientações acompanham os avisos e contatos disponíveis. As mensagens por item e a régua de avisos têm entregas próprias.
+
+## Histórico
+
+- 30/11/2026 — Etapa 4b dos comprovantes. Página de Instruções, aba de administração, RLS, modelos, vídeo incorporado e contatos.
+  [Análise aprovada](../analises/comprovantes-etapa4-instrucoes-foto-mensagens.md) e [tarefa](../tarefas/etapa4b-instrucoes.md).

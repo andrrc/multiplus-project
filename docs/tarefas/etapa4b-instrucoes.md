@@ -101,11 +101,38 @@ geral da Múltiplus). A administração cadastra o vídeo, os modelos e o contat
 
 Para quem integra, após a entrega, registrar a conclusão da parte 4b no planejamento e consolidar as decisões tomadas aqui, incluindo o destino da frase pendente de validação.
 
+- Em **Prazos e avisos**, descrever os avisos por e-mail e no sistema sem prometer a repetição a cada três dias de atraso. Revisar
+  esse trecho quando a régua da Fase 6 for entregue.
+- Em **Enviei a foto errada** e **Esta tarefa não é minha**, orientar o contato com o coordenador. Revisar os dois trechos após a entrega
+  das mensagens por item da 4c.
+- Em **Privacidade**, retirar também a referência ao armazenamento de mensagens. Em **Como funciona**, dizer que a foto de exemplo aparece quando cadastrada.
+- Retiradas as afirmações de que a diretoria da empresa vê os atrasos e de que vê os dados e arquivos do externo. As duas ficam
+  pendentes de validação com a Talita, assim como o uso do telefone cadastrado do coordenador para WhatsApp.
+- A aba administrativa permite editar a URL HTTPS opcional da política de privacidade. A página mostra o link quando a URL está preenchida.
+- A atualização da lista exata do menu externo em `tests/unit/administracao-acesso.unit.test.ts` recebeu autorização específica.
+
 ## 9. Resumo da implementação (preenchido ao terminar)
 
 - Commits e arquivos alterados (resumo):
-- Decisões tomadas durante o trabalho:
-- Verificações executadas e resultado (comando e saída resumida):
-- Falhas preexistentes encontradas (com o comando que as reproduz em `origin/staging`):
-- Pendências e riscos:
-- Pergunta em aberto para a pessoa responsável:
+  - `5b51bb5`: schema, migration e testes de RLS em `prisma/` e `tests/integration/`.
+  - `fbd2162`: validação, armazenamento e rota de modelos, com testes de regras e download.
+  - `bbe6ead`: página e menu do externo, diretiva de CSP e testes de permissão e CSP.
+  - `80db778`: aba de Configurações, formulários e Server Actions.
+  - Commit desta documentação: jornada em `tests/browser/instrucoes.spec.ts`, documentação do módulo e registro da tarefa.
+- Decisões tomadas durante o trabalho: a linha de configuração serializa cadastros concorrentes para preservar o limite de modelos ativos.
+  A leitura filtra itens e vínculos ativos. A interface usa links de download e a rota permite abertura direta só para imagens e PDF.
+  Os ajustes de conteúdo e a autorização do teste existente estão na seção 8.
+- Verificações executadas e resultado (Git Bash):
+  - `npx prisma validate` e `npx prisma generate` passaram com Prisma 6.19.3. A migration `20261130160000_instrucoes_externo` foi
+    aplicada em `multiplus_test` e `multiplus_test_e2e`, sem edição posterior.
+  - `bash scripts/agentes/verificar.sh --completo`: checagem de arquivos sensíveis, typecheck, lint, 430 unitários,
+    386 de integração e smoke e 12 jornadas passaram na execução final.
+  - A primeira execução da nova jornada falhou na leitura do texto acentuado no iframe simulado. Corrigida a resposta
+    para declarar UTF-8 e colocado o iframe na área visível. A jornada passou isoladamente e na suíte final, com os timeouts
+    originais. O vídeo usa uma resposta simulada no host aprovado para testar o CSP sem depender do provedor. O upload e
+    download do modelo usam o MinIO real. A jornada verificou as duas telas a 375 px e no desktop.
+- Falhas preexistentes encontradas (com o comando que as reproduz em `origin/staging`): `npm run test:browser` pode encerrar na
+  primeira subida do Next por causa do aviso documentado em `docs/pendencias-antes-producao.md`. A repetição do script iniciou o servidor.
+- Pendências e riscos: as validações com a Talita estão na seção 8. O download na jornada usa o MinIO real, assim como a jornada 4a.
+  O workflow atual declara apenas o serviço PostgreSQL. A verificação foi local, com PostgreSQL e MinIO.
+- Pergunta em aberto para a pessoa responsável: nenhuma para a implementação. Permanecem as validações de conteúdo e telefone com a Talita.
