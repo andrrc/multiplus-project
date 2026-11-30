@@ -36,8 +36,8 @@ const DICAS_FOTO = [
 
 const PERGUNTAS = [
   ["Esqueci minha senha", 'Na tela de entrada, toque em "Esqueci minha senha". Você recebe um e-mail para criar uma nova.'],
-  ["Enviei a foto errada", "Avise o coordenador pelo contato abaixo. Ele devolve o item para correção e você envia de novo."],
-  ["Esta tarefa não é minha", "Avise o coordenador pelo contato abaixo. Ele transfere para a pessoa certa."],
+  ["Enviei a foto errada", "Abra a tarefa e escreva em \"Mensagens com a Múltiplus\" o que aconteceu. A Múltiplus devolve o item para correção e você envia de novo. Se a tarefa já estiver concluída, use os contatos abaixo."],
+  ["Esta tarefa não é minha", "Abra a tarefa e escreva em \"Mensagens com a Múltiplus\". A Múltiplus transfere para a pessoa certa. Se a tarefa já estiver concluída, use os contatos abaixo."],
   ["Posso enviar pelo computador?", 'Sim. O sistema funciona no celular e no computador. No computador, use "Galeria ou arquivo".'],
   ["O arquivo não carrega", "Confira a conexão com a internet e tente de novo. Se continuar, fale com o coordenador."],
   ["Não recebo os e-mails de aviso", "Procure na caixa de spam e adicione o endereço da Múltiplus aos seus contatos. Os avisos também aparecem em Avisos, aqui no sistema."],
@@ -151,7 +151,7 @@ export default async function InstrucoesPage() {
 
         <Secao id="privacidade" titulo="Privacidade">
           <ul className={LISTA}>
-            <li><strong>O que guardamos:</strong> seus dados de cadastro (nome, e-mail e telefone), os arquivos que você envia, a data e a hora de cada envio e o momento do seu último acesso.</li>
+            <li><strong>O que guardamos:</strong> seus dados de cadastro (nome, e-mail e telefone), os arquivos que você envia, a data e a hora de cada envio, as mensagens que você escreve nas tarefas e o momento do seu último acesso.</li>
             <li><strong>Para quê:</strong> comprovar o cumprimento das obrigações ambientais da empresa em que você trabalha.</li>
             <li><strong>Quem vê:</strong> a equipe da Múltiplus.</li>
             <li><strong>Cuidados nas fotos:</strong> evite fotografar pessoas, placas de veículos e documentos pessoais. Se aparecerem, refaça a foto com outro enquadramento.</li>

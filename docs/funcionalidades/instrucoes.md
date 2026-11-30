@@ -55,8 +55,8 @@ Outros perfis recebem uma lista vazia. O botão abre um link `wa.me`.
 
 - A Talita ainda precisa validar o uso do telefone cadastrado do coordenador e as afirmações do protótipo sobre a visibilidade de atrasos
   e dados de comprovantes para a diretoria da empresa.
-- O texto de privacidade, que informa o registro do último acesso, precisa de revisão jurídica com a Talita.
-- As orientações acompanham os avisos e contatos disponíveis. As mensagens por item e a régua de avisos têm entregas próprias.
+- O texto de privacidade, que informa o registro do último acesso e as mensagens escritas nas tarefas, precisa de revisão jurídica com a Talita.
+- As orientações acompanham os avisos e contatos disponíveis. Em 30/11/2026, as perguntas "Enviei a foto errada" e "Esta tarefa não é minha" passaram a mandar o externo escrever em "Mensagens com a Múltiplus" (etapa 4c), e os contatos ficam para a tarefa já concluída. A régua de avisos tem entrega própria (Fase 6).
 
 ## Histórico
 
