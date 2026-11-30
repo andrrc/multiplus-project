@@ -23,7 +23,7 @@ confere antes, em `origin/staging`, se o arquivo compartilhado que precisa já n
 
 | ID | Título | Agente | Branch | Estado | Arquivos compartilhados reservados | Revisor | Atualizado em |
 |---|---|---|---|---|---|---|---|
-| [etapa4b-instrucoes](etapa4b-instrucoes.md) | Página de Instruções de uso do externo (etapa 4b) | codex | `codex/etapa4b-instrucoes` | aprovada (pode começar; piloto pelo Orca) | `prisma/schema.prisma`, `prisma/migrations/**`, `src/lib/navegacao.ts`, `src/lib/csp.ts` | claude | 2026-11-24 |
+| [etapa4b-instrucoes](etapa4b-instrucoes.md) | Página de Instruções de uso do externo (etapa 4b) | codex | `codex/etapa4b-instrucoes` | em revisão (aprovada pelo Claude, com correções feitas; aguarda o CI verde depois do `ci-minio`; veja a [revisão](revisao-etapa4b-instrucoes.md)) | `prisma/schema.prisma`, `prisma/migrations/**`, `src/lib/navegacao.ts`, `src/lib/csp.ts` | claude | 2026-11-24 |
 | [etapa4c-mensagens](etapa4c-mensagens.md) | Mensagens com a Múltiplus (etapa 4c) | claude | `claude/etapa4c-mensagens` | aprovada (na fila: aguarda a 4b) | `prisma/schema.prisma`, `prisma/migrations/**` | codex | 2026-11-24 |
 
 ## Tarefas encerradas
@@ -38,3 +38,4 @@ Depois do merge, a linha sai da tabela acima e vai para esta, só com ID, títul
 | [pausa-prazo-visibilidade](pausa-prazo-visibilidade.md) | A pausa do prazo para quem lê o pedido mas não lê os arquivos | claude | 2026-11-24 | sem PR (merge local em `staging`) |
 | [etapa3-pedido-prazo](etapa3-pedido-prazo.md) | Pedido de prazo e impedimento (etapa 3 dos comprovantes) | codex | 2026-11-24 | sem PR (merge local em `staging`); [revisão](revisao-etapa3-pedido-prazo.md) |
 | [etapa4a-foto-exemplo](etapa4a-foto-exemplo.md) | Foto de exemplo do comprovante (etapa 4a) | codex | 2026-11-30 | sem PR (merge local em `staging`); [revisão](revisao-etapa4a-foto-exemplo.md) |
+| [ci-minio](ci-minio.md) | MinIO no CI para as jornadas que gravam arquivo | claude | 2026-11-30 | sem PR (merge local em `staging`) |
