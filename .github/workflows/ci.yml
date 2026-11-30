@@ -45,6 +45,14 @@ jobs:
       TEST_APP_DATABASE_URL: postgresql://multiplus_app:senha-app-de-ci@localhost:5432/multiplus_test?schema=public
       AUTH_SECRET: segredo-de-ci-sem-uso-fora-do-runner
       AUTH_URL: http://localhost:3000
+      # MinIO de teste (passo "Subir o MinIO de teste"). As jornadas que anexam arquivo pela tela
+      # (foto de exemplo, modelos das Instruções) gravam nele de verdade; `src/lib/storage.ts` lê estas variáveis.
+      MINIO_ENDPOINT: localhost
+      MINIO_PORT: "9000"
+      MINIO_USE_SSL: "false"
+      MINIO_ROOT_USER: multiplus
+      MINIO_ROOT_PASSWORD: senha-minio-de-ci
+      MINIO_BUCKET: multiplus-uploads
 
     steps:
       - uses: actions/checkout@v4
@@ -76,6 +84,27 @@ jobs:
           psql -d postgres -c 'CREATE DATABASE "multiplus_test"'
           DATABASE_URL="$TEST_DATABASE_URL" npx prisma migrate deploy
           psql -d multiplus_test -c "ALTER ROLE multiplus_app WITH PASSWORD 'senha-app-de-ci'"
+
+      - name: Subir o MinIO de teste
+        # A imagem oficial (quay.io/minio/minio e minio/minio) deixou de ser baixável e o binário em dl.min.io
+        # responde 410, então o runner usa o repositório legado da Bitnami (MinIO 2025.4.22), fixado por digest.
+        # Serve só para teste: nasce e morre com o job, sem dado real, e não recebe atualizações. O bucket é criado
+        # pela própria aplicação (`garantirBucketPrivado`) na primeira gravação. Falha aqui, com mensagem clara,
+        # em vez de as jornadas quebrarem depois com erro de conexão.
+        run: |
+          docker run -d --name minio-ci -p 9000:9000 \
+            -e MINIO_ROOT_USER="$MINIO_ROOT_USER" -e MINIO_ROOT_PASSWORD="$MINIO_ROOT_PASSWORD" \
+            bitnamilegacy/minio@sha256:50cec18ac4184af4671a78aedd5554942c8ae105d51a465fa82037949046da01
+          for tentativa in $(seq 1 30); do
+            if curl -sf http://localhost:9000/minio/health/live > /dev/null; then
+              echo "MinIO de teste pronto (tentativa $tentativa)."
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::O MinIO de teste não respondeu em 30 segundos."
+          docker logs minio-ci || true
+          exit 1
 
       - name: Suíte completa
         run: npm test
