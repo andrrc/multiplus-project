@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { Readable } from "node:stream";
 import { comoUsuario, fecharConexoes, limparFixtures, ownerDb } from "./setup/helpers";
 
 const contextoSimulado = vi.hoisted(() => ({ atual: null as null | { usuarioId: string; perfil: "ADMIN" | "ADMIN_INTERNO" | "ADMIN_EXTERNO" | "CLIENTE" } }));
@@ -6,10 +7,37 @@ vi.mock("@/server/auth/contexto", () => ({ obterContexto: vi.fn(async () => {
   if (!contextoSimulado.atual) throw new Error("Sessão ausente");
   return contextoSimulado.atual;
 }) }));
-vi.mock("@/lib/storage", () => ({ lerFotoExemplo: vi.fn(async () => ({ dados: Buffer.from([0xff, 0xd8, 0xff]), tipo: "image/jpeg" })) }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+// O CI da integração só oferece PostgreSQL. O cliente simula as operações do bucket em memória.
+vi.mock("minio", () => ({
+  Client: class {
+    private objetos = new Map<string, Buffer>();
 
+    async bucketExists() { return true; }
+    async setBucketPolicy() {}
+    async putObject(bucket: string, chave: string, dados: Buffer) {
+      this.objetos.set(`${bucket}/${chave}`, Buffer.from(dados));
+    }
+    async getObject(bucket: string, chave: string) {
+      const dados = this.objetos.get(`${bucket}/${chave}`);
+      if (!dados) throw new Error(`Objeto ausente: ${chave}`);
+      return Readable.from([dados]);
+    }
+    async removeObject(bucket: string, chave: string) {
+      this.objetos.delete(`${bucket}/${chave}`);
+    }
+  },
+}));
+vi.mock("@/lib/storage", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/storage")>(),
+  lerFotoExemplo: vi.fn(async () => ({ dados: Buffer.from([0xff, 0xd8, 0xff]), tipo: "image/jpeg" })),
+}));
+
+import { atualizarTarefaAction } from "@/app/(painel)/projetos/actions";
 import { GET } from "@/app/api/comprovantes/exemplo/[tipo]/[id]/route";
 import { duplicarProjeto } from "@/lib/duplicar-projeto";
+import * as projetosTarefas from "@/lib/projetos-tarefas";
+import { lerObjeto } from "@/lib/storage";
 
 const chaveTarefa = "exemplos/tarefa-compartilhada.jpg";
 const chaveSubtarefa = "exemplos/subtarefa-compartilhada.webp";
@@ -93,6 +121,60 @@ describe("foto de exemplo", () => {
     for (const perfil of [ctx(interno.id, "ADMIN_INTERNO"), ctx(externo.id, "ADMIN_EXTERNO"), ctx(clienteUsuario.id, "CLIENTE")]) {
       await expect(comoUsuario(perfil, (tx) => tx.tarefa.update({ where: { id: tarefaId }, data: { comprovanteExemploChave: "exemplos/nao-autorizada.jpg" } }))).rejects.toThrow();
     }
+  });
+
+  it("a Server Action restringe a foto à administração e mantém os dois objetos após trocar e remover", async () => {
+    const tarefa = await ownerDb.tarefa.create({ data: { projetoId, nome: "Tarefa para trocar a foto" } });
+    const primeiraFoto = new Uint8Array([0xff, 0xd8, 0xff, 0x01]);
+    const segundaFoto = new Uint8Array([0xff, 0xd8, 0xff, 0x02]);
+    const formulario = (foto?: Uint8Array<ArrayBuffer>) => {
+      const dados = new FormData();
+      dados.set("nome", tarefa.nome);
+      dados.set("prazo", "2030-06-01");
+      dados.set("comprovanteCampos", "1");
+      dados.set("comprovanteExigido", "on");
+      dados.set("comprovanteQuantidade", "1");
+      if (foto) dados.set("comprovanteExemplo", new File([foto], "exemplo.jpg", { type: "image/jpeg" }));
+      else dados.set("comprovanteExemploRemover", "1");
+      return dados;
+    };
+    const lerChave = async () => (await ownerDb.tarefa.findUniqueOrThrow({
+      where: { id: tarefa.id }, select: { comprovanteExemploChave: true },
+    })).comprovanteExemploChave;
+
+    contextoSimulado.atual = ctx(admin.id, "ADMIN");
+    await atualizarTarefaAction(tarefa.id, formulario(primeiraFoto));
+    const primeiraChave = await lerChave();
+    expect(primeiraChave).toMatch(/^exemplos\/.+\.jpg$/);
+    await atualizarTarefaAction(tarefa.id, formulario(segundaFoto));
+    const segundaChave = await lerChave();
+    expect(segundaChave).toMatch(/^exemplos\/.+\.jpg$/);
+    expect(segundaChave).not.toBe(primeiraChave);
+
+    const conferirObjetos = async () => {
+      await expect(lerObjeto(primeiraChave!)).resolves.toEqual(Buffer.from(primeiraFoto));
+      await expect(lerObjeto(segundaChave!)).resolves.toEqual(Buffer.from(segundaFoto));
+    };
+    await conferirObjetos();
+
+    const atualizarTarefa = vi.spyOn(projetosTarefas, "atualizarTarefa");
+    try {
+      for (const perfil of [ctx(interno.id, "ADMIN_INTERNO"), ctx(externo.id, "ADMIN_EXTERNO"), ctx(clienteUsuario.id, "CLIENTE")]) {
+        contextoSimulado.atual = perfil;
+        await expect(atualizarTarefaAction(tarefa.id, formulario(primeiraFoto))).rejects.toThrow("Ação restrita ao Administrador.");
+        await expect(atualizarTarefaAction(tarefa.id, formulario())).rejects.toThrow("Ação restrita ao Administrador.");
+      }
+      // A camada de domínio também recusa esses perfis com a mesma mensagem.
+      expect(atualizarTarefa).not.toHaveBeenCalled();
+    } finally {
+      atualizarTarefa.mockRestore();
+    }
+    expect(await lerChave()).toBe(segundaChave);
+
+    contextoSimulado.atual = ctx(admin.id, "ADMIN");
+    await atualizarTarefaAction(tarefa.id, formulario());
+    expect(await lerChave()).toBeNull();
+    await conferirObjetos();
   });
 
   it("copia a mesma chave ao duplicar o projeto", async () => {

@@ -44,7 +44,7 @@ test.afterAll(async () => {
   await db.$disconnect();
 });
 
-test("a administração anexa a foto e o externo a vê no envio, no celular e no desktop", async ({ page, browser }) => {
+test("a administração anexa e remove a foto, que o externo vê no envio antes da remoção", async ({ page, browser }) => {
   await page.goto(`/definir-senha?token=${tokenAdmin}`);
   await page.getByLabel("Nova senha").fill(senha);
   await page.getByLabel("Confirmar senha").fill(senha);
@@ -88,4 +88,17 @@ test("a administração anexa a foto e o externo a vê no envio, no celular e no
   await paginaExterna.setViewportSize({ width: 1280, height: 800 });
   expect(await semRolagemLateral(paginaExterna)).toBe(true);
   await navegadorExterno.close();
+
+  await test.step("Remover foto no formulário da administração", async () => {
+    await page.goto(`/tarefas/${tarefaId}/editar`);
+    const previa = page.getByAltText("Prévia da foto de exemplo");
+    await expect(previa).toBeVisible();
+    await page.getByRole("button", { name: "Remover foto" }).click();
+    await expect(previa).toHaveCount(0);
+    await expect(page.getByText("A foto atual será removida ao salvar.")).toBeVisible();
+    await page.getByRole("button", { name: "Salvar alterações" }).click();
+    await expect(page).toHaveURL(new RegExp(`/tarefas/${tarefaId}$`));
+    const aposRemocao = await db.tarefa.findUniqueOrThrow({ where: { id: tarefaId }, select: { comprovanteExemploChave: true } });
+    expect(aposRemocao.comprovanteExemploChave).toBeNull();
+  });
 });
