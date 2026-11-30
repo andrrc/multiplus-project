@@ -23,7 +23,7 @@ confere antes, em `origin/staging`, se o arquivo compartilhado que precisa já n
 
 | ID | Título | Agente | Branch | Estado | Arquivos compartilhados reservados | Revisor | Atualizado em |
 |---|---|---|---|---|---|---|---|
-| [etapa4c-mensagens](etapa4c-mensagens.md) | Mensagens com a Múltiplus (etapa 4c) | claude | `claude/etapa4c-mensagens` | aprovada (pode começar) | `prisma/schema.prisma`, `prisma/migrations/**` | codex | 2026-11-24 |
+| _Nenhuma tarefa em andamento._ | | | | | | | |
 
 ## Tarefas encerradas
 
@@ -39,3 +39,4 @@ Depois do merge, a linha sai da tabela acima e vai para esta, só com ID, títul
 | [etapa4a-foto-exemplo](etapa4a-foto-exemplo.md) | Foto de exemplo do comprovante (etapa 4a) | codex | 2026-11-30 | sem PR (merge local em `staging`); [revisão](revisao-etapa4a-foto-exemplo.md) |
 | [ci-minio](ci-minio.md) | MinIO no CI para as jornadas que gravam arquivo | claude | 2026-11-30 | sem PR (merge local em `staging`) |
 | [etapa4b-instrucoes](etapa4b-instrucoes.md) | Página de Instruções de uso do externo (etapa 4b) | codex | 2026-11-30 | sem PR (merge local em `staging`); [revisão](revisao-etapa4b-instrucoes.md) |
+| [etapa4c-mensagens](etapa4c-mensagens.md) | Mensagens do externo com a Múltiplus (etapa 4c) | claude | 2026-11-30 | sem PR (merge local em `staging`); [revisão](revisao-etapa4c-mensagens.md) |

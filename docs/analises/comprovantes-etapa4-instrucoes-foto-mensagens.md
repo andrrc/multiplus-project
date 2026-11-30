@@ -100,7 +100,8 @@ Uma migration por parte, com RLS e `GRANT` para `multiplus_app`, e timestamp pos
 ## 7. Casos-limite e estados
 
 - **Troca de responsável:** o novo responsável não vê a conversa do anterior; o anterior perde o acesso ao item e, com ele, à conversa. A equipe continua vendo tudo.
-- **Item concluído, cancelado ou desativado:** o externo lê, mas não escreve; a equipe pode escrever.
+- **Item concluído ou cancelado:** o externo lê, mas não escreve; a equipe pode escrever.
+- **Item desativado (decidido em 30/11/2026, na revisão cruzada da 4c):** segue a ocultação padrão (RF-039 / ADR-008). Não aparece nas telas do externo nem do interno, e só a administração o alcança, lendo e respondendo. Isto **substitui** o texto original, que previa o externo lendo a conversa de um item desativado.
 - **Item sem interno atribuído ao projeto:** o contato mostrado é o geral. Sem contato geral cadastrado, a seção mostra "Fale com a Múltiplus pelo e-mail do seu aviso" (texto fixo) e nenhum botão.
 - **Vários internos no projeto:** todos aparecem como coordenadores, cada um com a lista dos itens.
 - **Sem vídeo ou sem modelos cadastrados:** a seção some, sem selo vazio (regra do padrão visual).

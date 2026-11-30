@@ -11,7 +11,7 @@
 | **Agente responsável** | claude |
 | **Branch** | `claude/etapa4c-mensagens` (criada a partir de `origin/staging`, depois da integração da 4b) |
 | **Worktree** | `~/multiplus-worktrees/claude-etapa4c-mensagens` |
-| **Estado** | em revisão (implementada; falta a revisão cruzada) |
+| **Estado** | integrada em `staging` em 30/11/2026 |
 | **Quem aprovou o escopo** | o usuário, em 2026-11-24 (análise aprovada com as recomendações) |
 | **Revisor** | codex |
 | **Criada em** | 2026-11-24 |

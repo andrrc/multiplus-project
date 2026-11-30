@@ -9,13 +9,13 @@
 
 **Concluído.** Fase 1 inteira; da Fase 2, as etapas 2 e 3 (a etapa 3 saiu com a correção da conta da recorrência e com os três achados da revisão tratados). As respostas da Talita de 23/11 estão na seção 4.
 
-**Em andamento: etapa 4 da Fase 2** ([análise aprovada](comprovantes-etapa4-instrucoes-foto-mensagens.md)). As três entregas seguem em fila, porque cada uma reserva o schema e as migrations e só uma reserva por vez:
+**Concluída em 30/11/2026: etapa 4 da Fase 2** ([análise aprovada](comprovantes-etapa4-instrucoes-foto-mensagens.md)). As três entregas saíram em fila, porque cada uma reserva o schema e as migrations e só uma reserva por vez:
 
 | Ordem | Tarefa | Agente | Situação |
 |---|---|---|---|
 | 1 | [4a, foto de exemplo](../tarefas/etapa4a-foto-exemplo.md) | Codex | **Integrada em 30/11/2026.** [Revisão cruzada](../tarefas/revisao-etapa4a-foto-exemplo.md): aprovada depois de dois testes acrescentados pelo Codex e da conferência em banco descartável (migration do zero). As jornadas de navegador oscilam por tempo no servidor de desenvolvimento, também em `staging` (veja `pendencias-antes-producao.md`). |
 | 2 | [4b, página de Instruções](../tarefas/etapa4b-instrucoes.md) | Codex | **Integrada em 30/11/2026**, depois de [revisão cruzada](../tarefas/revisao-etapa4b-instrucoes.md) (quatro correções feitas pelo Codex) e do conserto do CI ([ci-minio](../tarefas/ci-minio.md)). Pendentes de validação com a Talita: o telefone do coordenador no WhatsApp, as duas afirmações sobre a diretoria (retiradas do texto) e a revisão jurídica do aviso de privacidade. |
-| 3 | [4c, mensagens com a Múltiplus](../tarefas/etapa4c-mensagens.md) | Claude | **Pode começar.** Fecha a leitura de comentários internos pelo externo. Ao entregar, rever dois trechos das Instruções que hoje mandam falar com o coordenador, e o da régua de avisos, na Fase 6. |
+| 3 | [4c, mensagens com a Múltiplus](../tarefas/etapa4c-mensagens.md) | Claude | **Integrada em 30/11/2026**, depois de [revisão cruzada](../tarefas/revisao-etapa4c-mensagens.md) em três rodadas (seis achados: cinco corrigidos e um decidido pelo usuário). Conversa imutável do externo com a Múltiplus por item, com RLS e função de envio; fechou a leitura de comentários (projeto, tarefa e subtarefa) pelo externo. **Pendente:** rever dois trechos das Instruções ("Esta tarefa não é minha" e "Enviei a foto errada") que ainda mandam falar com o coordenador, para apontarem para as mensagens; o da régua de avisos fica na Fase 6. |
 
 **Ainda não iniciadas, na ordem recomendada.** Cada uma começa por análise aprovada, antes do código:
 1. **Fase 3**, permissões do colaborador interno (aba "Da equipe", PDF do colaborador, "Novo", comentários da tarefa). Já tem as respostas da Talita; falta a análise de permissão.
