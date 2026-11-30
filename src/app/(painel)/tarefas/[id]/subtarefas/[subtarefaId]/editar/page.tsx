@@ -54,7 +54,7 @@ export default async function EditarSubtarefaPage({ params }: { params: Promise<
         <optgroup label="Pessoas envolvidas">{pessoas.map((pessoa) => <option key={pessoa.id} value={pessoa.id}>{pessoa.nome}</option>)}</optgroup>
       </select></label>
       <SeletorEtiquetas disponiveis={catalogo} selecionadasIniciais={selecionadasIniciais} />
-      <CamposComprovante exigidoInicial={subtarefa.comprovanteExigido} quantidadeInicial={subtarefa.comprovanteQuantidade} instrucoesIniciais={subtarefa.comprovanteInstrucoes} />
+      <CamposComprovante exigidoInicial={subtarefa.comprovanteExigido} quantidadeInicial={subtarefa.comprovanteQuantidade} instrucoesIniciais={subtarefa.comprovanteInstrucoes} fotoExemploUrl={subtarefa.comprovanteExemploChave ? `/api/comprovantes/exemplo/subtarefa/${subtarefa.id}` : null} />
       <div className="flex flex-wrap justify-end gap-2"><Link href={`/tarefas/${id}?subtarefa=${subtarefa.id}#subtarefa-${subtarefa.id}`} className="rounded-controle border border-linha px-4 py-2.5 text-[13px]">Cancelar</Link><button className="rounded-controle bg-tinta px-4 py-2.5 font-[family-name:var(--font-interface)] text-[13px] font-semibold text-branco hover:bg-azul-esc">Salvar alterações</button></div>
     </form>
   </div>;

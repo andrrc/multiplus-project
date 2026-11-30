@@ -1,5 +1,7 @@
 import { Client } from "minio";
 import { randomUUID } from "node:crypto";
+import { gerarChaveFotoExemplo } from "@/lib/foto-exemplo";
+import { LIMITE_FOTO_EXEMPLO_BYTES, validarFotoExemplo } from "@/lib/foto-exemplo-formatos";
 
 const bucket = process.env.MINIO_BUCKET ?? "multiplus-uploads";
 
@@ -63,6 +65,25 @@ export async function armazenarComprovante(dados: Buffer, tipo: string, extensao
   const chave = `comprovantes/${randomUUID()}.${extensao}`;
   await storage.putObject(bucket, chave, dados, dados.length, { "Content-Type": tipo });
   return chave;
+}
+
+/** Guarda uma foto de exemplo no bucket privado com chave independente do nome enviado. */
+export async function armazenarFotoExemplo(file: File): Promise<string> {
+  if (!Number.isFinite(file.size) || file.size <= 0) throw new Error("A foto está vazia.");
+  if (file.size > LIMITE_FOTO_EXEMPLO_BYTES) throw new Error("A foto deve ter no máximo 10 MB.");
+  const dados = Buffer.from(await file.arrayBuffer());
+  const tipo = validarFotoExemplo(dados.length, dados);
+  const chave = gerarChaveFotoExemplo(tipo);
+  await garantirBucketPrivado();
+  await storage.putObject(bucket, chave, dados, dados.length, { "Content-Type": tipo });
+  return chave;
+}
+
+/** Lê a foto de exemplo do bucket privado; a rota autenticada confere o acesso ao item antes de chamar. */
+export async function lerFotoExemplo(chave: string): Promise<{ dados: Buffer; tipo: "image/jpeg" | "image/png" | "image/webp" } | null> {
+  const dados = await lerObjeto(chave);
+  const tipo = detectarTipoImagem(dados);
+  return tipo ? { dados, tipo } : null;
 }
 
 /** Remove um objeto do bucket (rascunho de comprovante descartado ou envio que falhou no banco). */

@@ -51,6 +51,7 @@ export type DadosTarefa = {
   comprovanteExigido?: boolean;
   comprovanteQuantidade?: number | null;
   comprovanteInstrucoes?: string[];
+  comprovanteExemploChave?: string | null;
 };
 
 export type DadosSubtarefa = {
@@ -67,6 +68,7 @@ export type DadosSubtarefa = {
   comprovanteExigido?: boolean;
   comprovanteQuantidade?: number | null;
   comprovanteInstrucoes?: string[];
+  comprovanteExemploChave?: string | null;
 };
 
 export type DadosDocumentoProjeto = {
@@ -753,13 +755,13 @@ export async function buscarTarefaParaColaborador(ctx: ContextoUsuario, tarefaId
       where: { id: tarefaId, ativo: true },
       select: {
         id: true, numeroLocal: true, projetoId: true, nome: true, descricao: true, prazo: true, status: true, periodicidade: true, responsavelId: true, responsavelUsuarioId: true, colaboradorPodeCriarSubtarefas: true, criadoEm: true, criadoPorNome: true,
-        comprovanteExigido: true, comprovanteQuantidade: true, comprovanteInstrucoes: true,
+        comprovanteExigido: true, comprovanteQuantidade: true, comprovanteInstrucoes: true, comprovanteExemploChave: true,
         projeto: { select: { id: true, nome: true, numeroLocal: true, cliente: { select: { razaoSocial: true, numeroIdentificacao: true } } } },
         subtarefas: {
           where: { ativo: true },
           select: {
             id: true, numeroLocal: true, titulo: true, descricao: true, prazo: true, status: true, etiquetas: true,
-            comprovanteExigido: true, comprovanteQuantidade: true, comprovanteInstrucoes: true,
+            comprovanteExigido: true, comprovanteQuantidade: true, comprovanteInstrucoes: true, comprovanteExemploChave: true,
             atribuidoAId: true, atribuidoAUsuarioId: true,
             atribuidoA: { select: { nome: true } },
             atribuidoAUsuario: { select: { nome: true } },
@@ -1075,6 +1077,12 @@ function camposDoComprovante(dados: { comprovanteExigido?: boolean; comprovanteQ
   return { comprovanteExigido: true, comprovanteQuantidade: quantidade, comprovanteInstrucoes: dados.comprovanteInstrucoes ?? [] };
 }
 
+function campoDaFotoDeExemplo(dados: { comprovanteExigido?: boolean; comprovanteExemploChave?: string | null }) {
+  // Ao desligar a exigência, a foto atual é preservada. A remoção só é aceita quando a exigência continua ligada.
+  if (dados.comprovanteExigido !== true || dados.comprovanteExemploChave === undefined) return {};
+  return { comprovanteExemploChave: dados.comprovanteExemploChave };
+}
+
 /** Cria tarefa, série recorrente, vínculos de responsável e notificações de atribuição. */
 export async function criarTarefa(ctx: ContextoUsuario, dados: DadosTarefa) {
   exigirAdministrador(ctx);
@@ -1107,6 +1115,7 @@ export async function criarTarefa(ctx: ContextoUsuario, dados: DadosTarefa) {
         responsavelUsuarioId: dados.responsavelUsuarioId ?? null,
         colaboradorPodeCriarSubtarefas: dados.colaboradorPodeCriarSubtarefas ?? false,
         ...camposDoComprovante(dados),
+        ...campoDaFotoDeExemplo(dados),
         criadoPorId: ctx.usuarioId,
       },
     });
@@ -1161,6 +1170,7 @@ export async function atualizarTarefa(
         responsavelId: dados.responsavelId ?? null,
         responsavelUsuarioId: dados.responsavelUsuarioId ?? null,
         ...camposDoComprovante(dados),
+        ...campoDaFotoDeExemplo(dados),
       },
     });
 
@@ -1244,6 +1254,7 @@ export async function criarSubtarefa(ctx: ContextoUsuario, dados: DadosSubtarefa
         etiquetas,
         // Só a administração define a exigência de comprovante; a subtarefa criada por colaborador não exige.
         ...(ehAdministrador ? camposDoComprovante(dados) : {}),
+        ...(ehAdministrador ? campoDaFotoDeExemplo(dados) : {}),
         atribuidoAId: responsavelId ?? null,
         atribuidoAUsuarioId: responsavelUsuarioId ?? null,
         criadoPorId: ctx.usuarioId,
@@ -1284,6 +1295,7 @@ export async function atualizarSubtarefa(
         atribuidoAId: dados.atribuidoAId ?? null,
         atribuidoAUsuarioId: dados.atribuidoAUsuarioId ?? null,
         ...camposDoComprovante(dados),
+        ...campoDaFotoDeExemplo(dados),
       },
     });
     const usuarioResponsavelNovo = await usuarioDaResponsabilidadeSubtarefa(tx, subtarefa.atribuidoAId, subtarefa.atribuidoAUsuarioId);

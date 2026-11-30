@@ -114,6 +114,8 @@ em `/tarefas/[id]`. O interno atribuído ao projeto passou a enxergar também os
 subtarefa do projeto (antes só os das subtarefas atribuídas a ele). Detalhes em
 [Tarefas](tarefas.md) (T6b) e na [análise](../analises/comprovantes-colaborador-externo.md).
 
+Na etapa 4a, a administração também pode anexar, trocar ou remover uma foto de exemplo JPEG, PNG ou WebP de até 10 MB. A foto aparece ao responsável na tela de envio e é copiada para a subtarefa da próxima ocorrência e para a cópia do projeto. Desmarcar a exigência mantém a foto atual; substituição ou remoção não apaga o objeto anterior. A rota de leitura consulta a subtarefa sob RLS e recusa CLIENTE.
+
 ### Pedido de prazo e impedimento
 
 O responsável externo abre a subtarefa no detalhe da tarefa para pedir mais prazo ou informar
@@ -249,6 +251,7 @@ prazo prorrogado.
 | 2026-11-23 | este commit | O prazo da subtarefa para de contar durante a conferência de um envio com comprovante (etapa 2) |
 | 2026-11-18 | este commit | Etiquetas na lista de subtarefas e situação do prazo no PDF |
 | 2026-11-17 | este commit | Comprovante exigido na subtarefa: envio, conferência e devolução com motivo (etapa 1) |
+| 2026-11-24 | este commit | Foto de exemplo no comprovante da subtarefa, copiada na recorrência e na duplicação (etapa 4a) |
 | 2026-11-16 | este commit | Busca de texto e ordenação pelos cabeçalhos na lista; o PDF leva a mesma busca e ordem |
 | 2026-11-10 | este commit | Iniciar adaptação visual da listagem e da fila de confirmações |
 | 2026-11-03 | este commit | Compactar os filtros, mantendo os nomes acessíveis |

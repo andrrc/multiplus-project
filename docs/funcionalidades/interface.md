@@ -218,8 +218,8 @@ por pessoa em Meus projetos; o painel, a agenda e a busca já existem.
 **Como funciona.** Quem entra como colaborador externo vê, em Minhas tarefas, uma tela própria feita para o celular: saudação com o
 primeiro nome, pílulas de resumo (atrasadas, vencem em breve, devolvidas, para fazer e aguardando conferência) e as tarefas em cartões
 grandes, agrupadas em "Devolvidas para correção" (com o motivo), "Para fazer", "Aguardando conferência" e "Concluídas". O cartão do item que exige
-comprovante mostra quantas fotos ou arquivos são pedidos; no detalhe fica a tela de envio (lista "o que enviar", aviso de privacidade, "Tirar foto",
-"Galeria ou arquivo", contador, observação e "Enviar comprovante"), descrita em [Tarefas](tarefas.md) (T6b). Cada cartão tem uma barra lateral na cor do prazo (vermelho vencido, âmbar próximo, verde no prazo, roxo visita), o nome
+comprovante mostra quantas fotos ou arquivos são pedidos; no detalhe fica a tela de envio (lista "o que enviar", foto de exemplo quando cadastrada, aviso de privacidade, "Tirar foto",
+"Galeria ou arquivo", contador, observação e "Enviar comprovante"), descrita em [Tarefas](tarefas.md) (T6b). A foto é apresentada em tamanho contido e a leitura segue o acesso ao item, sem acesso para CLIENTE. Cada cartão tem uma barra lateral na cor do prazo (vermelho vencido, âmbar próximo, verde no prazo, roxo visita), o nome
 da tarefa e do projeto, a data com o selo de prazo, o andamento das subtarefas e a recorrência. Tocar no cartão abre o detalhe da tarefa.
 
 **Detalhes técnicos.** `minhas-tarefas/page.tsx` escolhe a tela pelo perfil e `minhas-tarefas/tela-externo.tsx` a monta, com os mesmos
@@ -228,8 +228,7 @@ dados de antes. O menu do externo tem só Minhas tarefas, Avisos e Meu perfil: M
 nome do projeto de cada tarefa, mas não o cliente. O teste `tests/browser/colaborador.spec.ts` entra como externo, confere a saudação,
 o grupo e a ausência de rolagem lateral a 375 px.
 
-**Pendências desta área.** Dependem de etapas seguintes da [análise dos comprovantes](../analises/comprovantes-colaborador-externo.md): parar o
-prazo durante a conferência (etapa 2), pedido de prazo e impedimento (etapa 3), mensagens e a página de Instruções com foto de exemplo (etapa 4).
+**Pendências desta área.** Dependem das etapas seguintes da [análise da etapa 4](../analises/comprovantes-etapa4-instrucoes-foto-mensagens.md): página de Instruções (4b) e mensagens com a Múltiplus (4c). As regras de prazo das etapas 2 e 3 e a foto de exemplo (4a) já foram implementadas.
 
 ### Pedidos de prazo no detalhe do item
 

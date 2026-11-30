@@ -29,6 +29,7 @@ import {
 import { criarComentario, listarUsuariosMencionaveis } from "@/lib/comentarios";
 import { buscarProjetoAtivoDaTarefa, dispararNotificacoesMencaoComentario, dispararEventoNotificacao, listarAdministradoresAtivos, listarClientesAtivosDoProjeto, listarInternosAtribuidosAoProjeto } from "@/lib/notificacoes";
 import { lerExigenciaDoComprovante } from "@/lib/comprovantes-arquivos";
+import { armazenarFotoExemplo } from "@/lib/storage";
 import { montarNumeroProposta } from "@/lib/numero-proposta";
 import type { EtiquetaSelecionada } from "@/lib/etiqueta-colors";
 
@@ -43,6 +44,19 @@ function texto(formData: FormData, campo: string): string {
 function comprovanteDoFormulario(formData: FormData) {
   if (texto(formData, "comprovanteCampos") !== "1") return {};
   return lerExigenciaDoComprovante(formData.get("comprovanteExigido") === "on", texto(formData, "comprovanteQuantidade"), String(formData.get("comprovanteInstrucoes") ?? ""));
+}
+
+/** Só a administração pode anexar ou remover a foto. Sem comprovante ativo, os campos da foto são ignorados. */
+async function fotoDeExemploDoFormulario(ctx: Awaited<ReturnType<typeof obterContexto>>, formData: FormData) {
+  if (texto(formData, "comprovanteCampos") !== "1") return {};
+  const foto = formData.get("comprovanteExemplo");
+  const remover = texto(formData, "comprovanteExemploRemover") === "1";
+  const enviada = foto instanceof File && foto.size > 0;
+  if ((enviada || remover) && ctx.perfil !== "ADMIN") throw new Error("Ação restrita ao Administrador.");
+  if (formData.get("comprovanteExigido") !== "on") return {};
+  if (remover) return { comprovanteExemploChave: null };
+  if (enviada) return { comprovanteExemploChave: await armazenarFotoExemplo(foto) };
+  return {};
 }
 
 function dataOpcional(valor: string): Date | null {
@@ -171,6 +185,8 @@ export async function atualizarProjetoERedirecionarAction(projetoId: string, for
 
 export async function criarTarefaAction(formData: FormData) {
   const ctx = await obterContexto();
+  const camposComprovante = comprovanteDoFormulario(formData);
+  const fotoDeExemplo = await fotoDeExemploDoFormulario(ctx, formData);
   const dadosResponsavel = responsavel(texto(formData, "responsavelId"));
   const tarefa = await criarTarefa(ctx, {
     projetoId: texto(formData, "projetoId"),
@@ -183,7 +199,8 @@ export async function criarTarefaAction(formData: FormData) {
     diasAntecedencia: texto(formData, "diasAntecedencia") ? Number(texto(formData, "diasAntecedencia")) : null,
     status: statusTarefa(texto(formData, "status")),
     colaboradorPodeCriarSubtarefas: formData.get("colaboradorPodeCriarSubtarefas") === "on",
-    ...comprovanteDoFormulario(formData),
+    ...camposComprovante,
+    ...fotoDeExemplo,
   });
   revalidatePath(`/projetos/${tarefa.projetoId}`);
   revalidatePath("/subtarefas");
@@ -197,6 +214,8 @@ export async function criarTarefaERedirecionarAction(formData: FormData) {
 
 export async function atualizarTarefaAction(tarefaId: string, formData: FormData) {
   const ctx = await obterContexto();
+  const camposComprovante = comprovanteDoFormulario(formData);
+  const fotoDeExemplo = await fotoDeExemploDoFormulario(ctx, formData);
   const dadosResponsavel = responsavel(texto(formData, "responsavelId"));
   const statusSolicitado = statusTarefa(texto(formData, "status"));
   const pedidoPendente = statusSolicitado === StatusTarefa.CONCLUIDO
@@ -211,7 +230,8 @@ export async function atualizarTarefaAction(tarefaId: string, formData: FormData
       diaSemana: texto(formData, "diaSemana") ? Number(texto(formData, "diaSemana")) : null,
     diasAntecedencia: texto(formData, "diasAntecedencia") ? Number(texto(formData, "diasAntecedencia")) : null,
     status: pedidoPendente ? undefined : statusSolicitado,
-    ...comprovanteDoFormulario(formData),
+    ...camposComprovante,
+    ...fotoDeExemplo,
   });
   if (pedidoPendente) {
     const decisao = await decidirSolicitacaoConclusao(ctx, pedidoPendente.id, true);
@@ -265,6 +285,8 @@ export async function atualizarTarefaERedirecionarAction(tarefaId: string, formD
 
 export async function criarSubtarefaAction(formData: FormData) {
   const ctx = await obterContexto();
+  const camposComprovante = comprovanteDoFormulario(formData);
+  const fotoDeExemplo = await fotoDeExemploDoFormulario(ctx, formData);
   const dadosResponsavel = responsavelSubtarefa(texto(formData, "responsavelId"));
   const subtarefa = await criarSubtarefa(ctx, {
     tarefaId: texto(formData, "tarefaId"),
@@ -275,7 +297,8 @@ export async function criarSubtarefaAction(formData: FormData) {
     etiquetas: formData.getAll("etiquetaNome").map(String),
     novasEtiquetas: lerNovasEtiquetas(formData),
     ...dadosResponsavel,
-    ...comprovanteDoFormulario(formData),
+    ...camposComprovante,
+    ...fotoDeExemplo,
   });
   revalidatePath(`/tarefas/${subtarefa.tarefaId}`);
   revalidatePath(`/minhas-tarefas/${subtarefa.tarefaId}`);
@@ -336,6 +359,8 @@ export async function criarComentarioAction(formData: FormData): Promise<void> {
 
 export async function atualizarSubtarefaAction(subtarefaId: string, formData: FormData) {
   const ctx = await obterContexto();
+  const camposComprovante = comprovanteDoFormulario(formData);
+  const fotoDeExemplo = await fotoDeExemploDoFormulario(ctx, formData);
   const dadosResponsavel = responsavelSubtarefa(texto(formData, "responsavelId"));
   const statusSolicitado = statusSubtarefa(texto(formData, "status"));
   const pedidoPendente = statusSolicitado === StatusSubtarefa.CONCLUIDO
@@ -349,7 +374,8 @@ export async function atualizarSubtarefaAction(subtarefaId: string, formData: Fo
     etiquetas: formData.getAll("etiquetaNome").map(String),
     novasEtiquetas: lerNovasEtiquetas(formData),
     ...dadosResponsavel,
-    ...comprovanteDoFormulario(formData),
+    ...camposComprovante,
+    ...fotoDeExemplo,
   });
   if (pedidoPendente) {
     const decisao = await decidirSolicitacaoConclusao(ctx, pedidoPendente.id, true);

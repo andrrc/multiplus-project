@@ -9,6 +9,7 @@ it("seleciona somente os campos aprovados e registra o autor da cópia", () => {
     comprovanteExigido: true,
     comprovanteQuantidade: 1,
     comprovanteInstrucoes: ["Foto da placa"],
+    comprovanteExemploChave: "exemplos/mesma-foto.jpg",
   };
   const origem = {
     clienteId: "cliente",

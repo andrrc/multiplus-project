@@ -253,8 +253,10 @@ A listagem administrativa de tarefas está em adaptação visual aos modelos da 
   não lê os arquivos (RLS) vê a mesma pausa que a administração
   ([análise](../analises/pausa-prazo-visibilidade-pedido.md)).
 
+**Foto de exemplo (etapa 4a, 24/11/2026).** A administração pode anexar, trocar ou remover uma imagem JPEG, PNG ou WebP de até 10 MB no formulário da tarefa. O colaborador vê a imagem na tela de envio; a rota autenticada consulta a tarefa com RLS, recusa CLIENTE explicitamente e responde 404 indistinto, sem cache e com `nosniff`. Ao desmarcar a exigência, o envio de foto é ignorado e a foto atual é mantida. A chave não usa o nome do arquivo. Trocar ou remover não apaga o objeto anterior; recorrências, subtarefas copiadas e projetos duplicados apontam para a mesma chave. A implementação fica em `foto-exemplo.ts`, `storage.ts`, `api/comprovantes/exemplo/[tipo]/[id]`, `CamposComprovante`, `duplicar-projeto.ts` e na migration `20261124160000_foto_exemplo_comprovante`.
+
 **Detalhes técnicos.**
-- **Dados:** colunas `comprovanteExigido`, `comprovanteQuantidade` e `comprovanteInstrucoes` em
+- **Dados:** colunas `comprovanteExigido`, `comprovanteQuantidade`, `comprovanteInstrucoes` e `comprovanteExemploChave` em
   `tarefas` e `subtarefas`; `observacaoEnvio` em `solicitacoes_conclusao`; tabela
   `arquivos_comprovante` (rascunho sem pedido; depois do envio, imutável e nunca apagada);
   `quantidadeArquivos` em `solicitacoes_conclusao` (24/11/2026), atualizada por um gatilho quando um
@@ -271,6 +273,8 @@ A listagem administrativa de tarefas está em adaptação visual aos modelos da 
 - **Testes:** `comprovantes.integration.test.ts` (permissão, RLS, quantidade, devolução com
   motivo, recorrência), `comprovantes-arquivos.unit.test.ts`, `comprovantes-rotas.unit.test.ts`
   e a jornada `tests/browser/comprovantes.spec.ts`.
+
+**Testes da foto de exemplo:** `foto-exemplo.integration.test.ts` cobre leitura por perfil e item, bloqueio do CLIENTE, escrita por ADMIN e cópia na recorrência e duplicação; `foto-exemplo.unit.test.ts` cobre bytes, limite de tamanho, chave gerada no servidor e a decisão de manter a foto quando a exigência é desmarcada; `tests/browser/foto-exemplo.spec.ts` cobre o envio pela administração e a visualização pelo externo em 375 px e desktop.
 
 ### T6c. Lista e resumo da tarefa (18/11/2026)
 
@@ -413,6 +417,7 @@ registro de quem criou e quando.
 |---|---|---|
 | 2026-11-24 | este commit | A pausa do prazo passa a valer também para quem lê o pedido mas não lê os arquivos (`quantidadeArquivos` no pedido) |
 | 2026-11-23 | este commit | O prazo para de contar durante a conferência de um envio com comprovante (etapa 2) |
+| 2026-11-24 | este commit | Foto de exemplo em tarefas e subtarefas, visível ao colaborador do item e copiada na recorrência e na duplicação (etapa 4a) |
 | 2026-11-23 | este commit | Minhas tarefas do colaborador interno com subtarefas, filtro de tipo e "Concluir" na linha |
 | 2026-11-18 | este commit | Papel do responsável na lista, "Próxima ocorrência" no resumo e situação do prazo no PDF |
 | 2026-11-17 | este commit | Comprovante exigido, envio pelo colaborador, conferência e devolução com motivo (etapa 1) |
