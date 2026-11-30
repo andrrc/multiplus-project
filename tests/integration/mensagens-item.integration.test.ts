@@ -177,13 +177,26 @@ describe("mensagens com a Múltiplus pela role restrita", () => {
     const subInexistente: Destino = { tipo: "SUBTAREFA", id: "subtarefa-que-nao-existe" };
     for (const ctx of [externoAlheio, internoAlheio, cliente, externoDaSubtarefa]) {
       for (const destino of [inexistente, subInexistente, naTarefa()]) {
-        if (ctx === externoDaSubtarefa && destino === naTarefa()) continue;
         await expect(enviar(ctx, destino, null, "Oi"), `${ctx.perfil} em ${destino.id}`)
           .rejects.toThrow("Sem permissão para enviar mensagem neste item.");
       }
     }
     // Os avisos de estado só aparecem para quem já tem acesso ao item.
     await expect(enviar(admin, inexistente, externo, "Oi")).rejects.toThrow("Sem permissão para enviar mensagem neste item.");
+  });
+
+  it("o texto inválido só é apontado a quem tem acesso; para os demais o erro é o mesmo de sempre", async () => {
+    const semPermissao = "Sem permissão para enviar mensagem neste item.";
+    const textoInvalido = ["", "   ", "x".repeat(2001)];
+    for (const texto of textoInvalido) {
+      for (const ctx of [externoAlheio, internoAlheio, cliente]) {
+        await expect(enviar(ctx, naTarefa(), null, texto), `${ctx.perfil} com texto de ${texto.length} caracteres`)
+          .rejects.toThrow(semPermissao);
+      }
+      // Quem tem acesso (a administração tem a todos os itens) recebe o erro do texto; o texto é conferido antes de existir item.
+      await expect(enviar(externo, naTarefa(), null, texto)).rejects.toThrow("Escreva uma mensagem de até 2.000 caracteres.");
+      await expect(enviar(admin, naTarefa(), externo, texto)).rejects.toThrow("Escreva uma mensagem de até 2.000 caracteres.");
+    }
   });
 
   it("a equipe descobre o externo responsável; os outros perfis não recebem nada", async () => {

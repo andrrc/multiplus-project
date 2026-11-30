@@ -110,19 +110,27 @@ BEGIN
   ELSE RAISE EXCEPTION 'Informe um item válido.';
   END IF;
 
-  -- Com a trava (a mesma da etapa 3), o fechamento e a troca de responsável concorrentes esperam este envio.
-  -- Item inexistente e item sem acesso dão o mesmo erro, para a resposta não revelar se o item existe.
-  SELECT * INTO item FROM item_do_pedido_prazo(p_tipo, p_id, true);
-  IF NOT FOUND THEN RAISE EXCEPTION 'Sem permissão para enviar mensagem neste item.'; END IF;
+  -- 1) Acesso, sem travar nada: quem não tem acesso (ou pede um item que não existe) recebe sempre o mesmo erro, antes de
+  --    qualquer outra resposta (texto, estado do item), e não consegue segurar a trava de um item alheio.
+  IF autor."perfil" = 'ADMIN_EXTERNO' THEN
+    IF (p_externo_id IS NOT NULL AND p_externo_id <> autor."id")
+      OR NOT externo_responsavel_pelo_item(p_tipo, p_id, autor."id")
+    THEN RAISE EXCEPTION 'Sem permissão para enviar mensagem neste item.'; END IF;
+  ELSIF autor."perfil" = 'ADMIN_INTERNO' AND NOT interno_atribuido_ao_item_do_comprovante(id_tarefa, id_subtarefa) THEN
+    RAISE EXCEPTION 'Sem permissão para enviar mensagem neste item.';
+  END IF;
+
+  -- 2) O texto, só para quem tem acesso.
   IF char_length(texto) NOT BETWEEN 1 AND 2000 THEN
     RAISE EXCEPTION 'Escreva uma mensagem de até 2.000 caracteres.';
   END IF;
 
+  -- 3) Trava o item (a mesma da etapa 3): o fechamento e a troca de responsável concorrentes esperam este envio.
+  SELECT * INTO item FROM item_do_pedido_prazo(p_tipo, p_id, true);
+  IF NOT FOUND THEN RAISE EXCEPTION 'Sem permissão para enviar mensagem neste item.'; END IF;
+
+  -- 4) Revalida o vínculo já com o item travado e aplica as regras de estado.
   IF autor."perfil" = 'ADMIN_EXTERNO' THEN
-    -- O externo só escreve a própria conversa, no item dele e enquanto o item estiver aberto.
-    IF p_externo_id IS NOT NULL AND p_externo_id <> autor."id" THEN
-      RAISE EXCEPTION 'Sem permissão para enviar mensagem neste item.';
-    END IF;
     IF NOT externo_responsavel_pelo_item(p_tipo, p_id, autor."id") THEN
       RAISE EXCEPTION 'Sem permissão para enviar mensagem neste item.';
     END IF;
