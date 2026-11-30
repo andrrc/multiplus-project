@@ -1,9 +1,36 @@
 # Planejamento: diferenças restantes entre os protótipos e o sistema
 
 - **Data:** 2026-11-17
-- **Status:** em andamento (atualizado em 2026-11-23). Os itens marcados "Feito" já foram implementados; o resto segue como proposta.
+- **Status:** em andamento (atualizado em 2026-11-30). Os itens marcados "Feito" já foram implementados; o resto segue como proposta.
 - **Origem:** lista de diferenças que sobraram depois da migração visual de `telas-novas/` e da etapa 1 dos comprovantes ([interface](../funcionalidades/interface.md), [mapeamento](../mapeamento-telas-talita.md)).
 - **Aviso:** a classificação de cada item é leitura da documentação e do schema, não de cada tela. Antes de começar um item, a análise dele confirma o que existe no código.
+
+## Estado e próximos passos (atualizado em 2026-11-30)
+
+**Concluído.** Fase 1 inteira; da Fase 2, as etapas 2 e 3 (a etapa 3 saiu com a correção da conta da recorrência e com os três achados da revisão tratados). As respostas da Talita de 23/11 estão na seção 4.
+
+**Em andamento: etapa 4 da Fase 2** ([análise aprovada](comprovantes-etapa4-instrucoes-foto-mensagens.md)). As três entregas esperam em fila, porque cada uma reserva o schema e as migrations e só uma reserva por vez:
+
+| Ordem | Tarefa | Agente | Situação |
+|---|---|---|---|
+| 1 | [4a, foto de exemplo](../tarefas/etapa4a-foto-exemplo.md) | Codex | Implementada. [Revisão cruzada](../tarefas/revisao-etapa4a-foto-exemplo.md): aprovar com ressalvas. Falta o Codex acrescentar dois testes exigidos pela tarefa, o Claude repetir a conferência em banco descartável (migration do zero e integração da 4a, com o Docker ligado) e integrar em `staging`. |
+| 2 | [4b, página de Instruções](../tarefas/etapa4b-instrucoes.md) | Codex | Na fila, começa quando a 4a for integrada. |
+| 3 | [4c, mensagens com a Múltiplus](../tarefas/etapa4c-mensagens.md) | Claude | Na fila, começa quando a 4b for integrada. Fecha a leitura de comentários internos pelo externo. |
+
+**Ainda não iniciadas, na ordem recomendada.** Cada uma começa por análise aprovada, antes do código:
+1. **Fase 3**, permissões do colaborador interno (aba "Da equipe", PDF do colaborador, "Novo", comentários da tarefa). Já tem as respostas da Talita; falta a análise de permissão.
+2. **Fase 4**, administração (histórico automático, cobrar responsável, avisos com contexto, empresa antes do perfil).
+3. **Fase 7**, status "A iniciar" de subtarefa (a Talita confirmou que precisa).
+4. **Fase 6**, avisos e preferências (régua, escalonamento, resumo mensal, telefone editável).
+5. **Fase 5**, portal do cliente. É a maior e a que mais depende da Talita; "Ver como cliente" fica por último, com análise de segurança própria.
+
+**Pendências que não são fase**
+- **Banco de desenvolvimento:** `npm run db:migrate` no `multiplus_dev` para as migrations `20261124140000` e `20261124150000` (e a da 4a, depois de integrada). O Prisma não reaplica migration alterada, então quem aplicou a versão antiga da `20261124130000` precisa recriar as funções `item_do_pedido_prazo` e `cancelar_pedido_prazo_item_fechado` ou refazer o banco.
+- **Docker Desktop** precisa estar ligado para qualquer teste de integração, de navegador e para as conferências em banco descartável.
+- **Perguntas abertas com a Talita:** o número de WhatsApp ser o telefone cadastrado do usuário interno, a frase "os atrasos aparecem para a diretoria da empresa" das Instruções, o contato geral da Múltiplus, e o efeito automático do impedimento aceito (fora da etapa 3 por pedido dela).
+- **Limpeza de ambiente:** worktrees e branches locais de tarefas já integradas (`codex/duplicar-projeto`, `codex/etapa3-pedido-prazo`, `codex/revisao-etapa2-prazo`, `claude/revisao-duplicar-projeto`, entre outras) e, se ainda existirem, as pastas deixadas no WSL (`wsl -d Ubuntu -- rm -rf /root/multiplus-worktrees`). Use `bash scripts/agentes/remover-worktree.sh` no Git Bash.
+- **Arquivos soltos fora dos commits, por decisão do usuário** (ignorar): `.claude/`, `docs/analises/id-laudo-tecnico.md` e `public/logo-multiplus-bimi.svg`.
+- **Antes de ir para produção:** [pendencias-antes-producao.md](../pendencias-antes-producao.md) (inclui a proteção de branch no GitHub, o backup das fotos, o aviso de privacidade e a atualização de segurança do Next).
 
 ## 1. Como organizar
 

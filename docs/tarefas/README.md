@@ -23,7 +23,7 @@ confere antes, em `origin/staging`, se o arquivo compartilhado que precisa já n
 
 | ID | Título | Agente | Branch | Estado | Arquivos compartilhados reservados | Revisor | Atualizado em |
 |---|---|---|---|---|---|---|---|
-| [etapa4a-foto-exemplo](etapa4a-foto-exemplo.md) | Foto de exemplo do comprovante (etapa 4a) | codex | `codex/etapa4a-foto-exemplo` | aprovada (pode começar) | `prisma/schema.prisma`, `prisma/migrations/**`, `src/lib/projetos-tarefas.ts`, `src/ui/campos-comprovante.tsx` | claude | 2026-11-24 |
+| [etapa4a-foto-exemplo](etapa4a-foto-exemplo.md) | Foto de exemplo do comprovante (etapa 4a) | codex | `codex/etapa4a-foto-exemplo` | em revisão (implementada pelo Codex; faltam 2 testes e a conferência em banco, veja a [revisão](revisao-etapa4a-foto-exemplo.md)) | `prisma/schema.prisma`, `prisma/migrations/**`, `src/lib/projetos-tarefas.ts`, `src/ui/campos-comprovante.tsx` | claude | 2026-11-30 |
 | [etapa4b-instrucoes](etapa4b-instrucoes.md) | Página de Instruções de uso do externo (etapa 4b) | codex | `codex/etapa4b-instrucoes` | aprovada (na fila: aguarda a 4a) | `prisma/schema.prisma`, `prisma/migrations/**`, `src/lib/navegacao.ts`, `src/lib/csp.ts` | claude | 2026-11-24 |
 | [etapa4c-mensagens](etapa4c-mensagens.md) | Mensagens com a Múltiplus (etapa 4c) | claude | `claude/etapa4c-mensagens` | aprovada (na fila: aguarda a 4b) | `prisma/schema.prisma`, `prisma/migrations/**` | codex | 2026-11-24 |
 
@@ -34,7 +34,7 @@ Depois do merge, a linha sai da tabela acima e vai para esta, só com ID, títul
 | ID | Título | Agente | Integrada em | Pull Request |
 |---|---|---|---|---|
 | [etapa2-analise](etapa2-analise.md) | Análise da etapa 2 dos comprovantes (o prazo para durante a conferência) | claude | 2026-11-23 | sem PR (merge local em `staging`) |
-| [duplicar-projeto](duplicar-projeto.md) | Duplicar projeto | codex | 2026-11-23 | sem PR (merge local em `staging`) |
+| [duplicar-projeto](duplicar-projeto.md) | Duplicar projeto | codex | 2026-11-23 | sem PR (merge local em `staging`); [revisão](duplicar-projeto-revisao.md) |
 | [etapa2-prazo](etapa2-prazo.md) | Etapa 2 dos comprovantes (o prazo para durante a conferência) | claude | 2026-11-23 | sem PR (merge local em `staging`) |
 | [pausa-prazo-visibilidade](pausa-prazo-visibilidade.md) | A pausa do prazo para quem lê o pedido mas não lê os arquivos | claude | 2026-11-24 | sem PR (merge local em `staging`) |
 | [etapa3-pedido-prazo](etapa3-pedido-prazo.md) | Pedido de prazo e impedimento (etapa 3 dos comprovantes) | codex | 2026-11-24 | sem PR (merge local em `staging`); [revisão](revisao-etapa3-pedido-prazo.md) |
