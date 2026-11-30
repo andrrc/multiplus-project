@@ -51,6 +51,10 @@
 - **Causa: instabilidade do servidor de desenvolvimento, não da tarefa.** Repeti essas três jornadas com a trava de banco só para mim: na primeira rodada o servidor recusou subir (a recusa conhecida do Next) e na segunda **as quatro passaram** (`colaborador` ×3 e `foto-exemplo`). O Codex rodou a referência em `origin/staging` (`cfc50a0`) e viu falhas por tempo em **outras** jornadas (resumo da tarefa em 30 s e atualização de URL em 5 s), que passaram na rodada seguinte. Somando, as 11 jornadas passam entre as execuções e cada falha cai em uma etapa diferente, sempre por tempo, sem relação com a foto de exemplo. Isso vira falha preexistente de ambiente, a registrar nas pendências antes da produção.
 - **Veredito final:** **aprovar** a 4a para integração.
 
+## 4.2 Correção do veredito (2026-11-30, depois da integração)
+
+**O veredito "aprovar" da seção 4.1 estava incompleto, e o erro foi do revisor.** A jornada nova da 4a (`tests/browser/foto-exemplo.spec.ts`) anexa a foto pela tela, o que grava no MinIO, e o CI só sobe o Postgres (o `comprovantes.spec.ts` já avisa que evita o storage "porque o CI não tem"). Eu repeti as jornadas só localmente, com o MinIO ligado, e tratei a falha como instabilidade de ambiente sem conferir essa dependência. Depois da integração, o CI da `staging` (execução do commit `493f02f`) falha nessa jornada com `connect ECONNREFUSED 127.0.0.1:9000`. O código da 4a está certo; o que falta é o CI ter um MinIO, ou a jornada não depender dele. A decisão está na pergunta 1 da [revisão da 4b](revisao-etapa4b-instrucoes.md), que repete o mesmo padrão.
+
 ## 5. Perguntas para a pessoa responsável
 
 1. **Pedir os testes do achado 1 ao Codex antes de integrar, ou integrar e cobrir depois?** Recomendação: pedir antes. São dois testes pequenos, e a tarefa os lista como obrigatórios.
