@@ -22,6 +22,7 @@ import { emConferenciaDesde, PEDIDO_PENDENTE_PARA_PRAZO, SEM_CONFERENCIA_EM_ANDA
 import { situacaoDaTarefaDoColaborador, situacaoDoEnvio } from "@/lib/comprovantes-arquivos";
 import { dispararNotificacaoAtribuicaoRecebida } from "@/lib/notificacoes";
 import { validarUrlHttp } from "@/lib/validacao-url";
+import { contaDaPessoaComAcesso, exigirResponsavelDoProjeto } from "@/lib/escrita-do-interno";
 
 export type DadosProjeto = {
   clienteId: string;
@@ -816,7 +817,12 @@ export async function buscarTarefaParaColaborador(ctx: ContextoUsuario, tarefaId
     return {
       ...tarefa,
       podeConcluirTarefa,
-      podeCriarSubtarefas: tarefa.colaboradorPodeCriarSubtarefas && responsavelDiretoDaTarefa,
+      /** O interno está atribuído ao projeto da tarefa (pode duplicar e, nas entregas seguintes, editar e cancelar). */
+      internoDoProjeto: ctx.perfil === "ADMIN_INTERNO" && atribuicoes.some((a) => a.entidadeTipo === "PROJETO"),
+      // O interno do projeto cria em qualquer tarefa aberta; o externo, só na dele e com a liberação da administração.
+      podeCriarSubtarefas: ctx.perfil === "ADMIN_INTERNO"
+        ? atribuicoes.some((a) => a.entidadeTipo === "PROJETO") && tarefa.status !== StatusTarefa.CONCLUIDO && tarefa.status !== StatusTarefa.CANCELADO
+        : tarefa.colaboradorPodeCriarSubtarefas && responsavelDiretoDaTarefa,
       solicitacaoConclusao: solicitacaoTarefa,
       enviosDaTarefa: envios.filter((envio) => envio.tarefaId === tarefa.id),
       rascunhosDaTarefa: rascunhos.filter((arquivo) => arquivo.tarefaId === tarefa.id),
@@ -1227,9 +1233,18 @@ export async function criarSubtarefa(ctx: ContextoUsuario, dados: DadosSubtarefa
   const subtarefa = await comContextoDeUsuario(ctx, async (tx) => {
     let responsavelId = dados.atribuidoAId;
     let responsavelUsuarioId = dados.atribuidoAUsuarioId;
-    if (!ehAdministrador) {
+    if (ctx.perfil === "ADMIN_INTERNO") {
+      // Interno do projeto (Fase 3b): cria em qualquer tarefa aberta dos projetos dele, sem a liberação por tarefa, e escolhe o
+      // responsável entre as pessoas do projeto. Sem escolha, o responsável é ele mesmo (formulário antigo).
+      const tarefa = await tx.tarefa.findFirst({ where: { id: dados.tarefaId, ativo: true }, select: { projetoId: true, status: true } });
+      const [{ ok }] = await tx.$queryRaw<{ ok: boolean }[]>`SELECT interno_atribuido_ao_item_do_comprovante(${dados.tarefaId}, NULL) AS ok`;
+      if (!tarefa || !ok) throw new Error("Você não tem permissão para criar subtarefas nesta tarefa.");
+      if (tarefa.status === StatusTarefa.CONCLUIDO || tarefa.status === StatusTarefa.CANCELADO) throw new Error("Não é possível criar subtarefa em tarefa concluída ou cancelada.");
+      if (!responsavelId && !responsavelUsuarioId) responsavelUsuarioId = ctx.usuarioId;
+      await exigirResponsavelDoProjeto(tx, tarefa.projetoId, responsavelUsuarioId ?? null, responsavelId ?? null);
+    } else if (!ehAdministrador) {
       // Colaboradores só podem criar subtarefas se a configuração da tarefa e o vínculo permitirem.
-      if (ctx.perfil !== "ADMIN_INTERNO" && ctx.perfil !== "ADMIN_EXTERNO") throw new Error("Ação não disponível para este perfil.");
+      if (ctx.perfil !== "ADMIN_EXTERNO") throw new Error("Ação não disponível para este perfil.");
       const [usuario, tarefa] = await Promise.all([
         tx.usuario.findUnique({ where: { id: ctx.usuarioId }, select: { pessoaEnvolvidaId: true } }),
         tx.tarefa.findFirst({ where: { id: dados.tarefaId, ativo: true }, select: { colaboradorPodeCriarSubtarefas: true, responsavelId: true, responsavelUsuarioId: true } }),
@@ -1243,7 +1258,9 @@ export async function criarSubtarefa(ctx: ContextoUsuario, dados: DadosSubtarefa
     }
     // Normaliza e cria etiquetas no mesmo contexto transacional da subtarefa.
     const etiquetas = await salvarEtiquetasSubtarefa(tx, dados.etiquetas ?? [], dados.novasEtiquetas ?? []);
-    await validarResponsavelSubtarefa(tx, dados.tarefaId, responsavelId, responsavelUsuarioId);
+    // O interno não lê a tabela de usuários: a função do banco acima já conferiu o responsável.
+    if (ctx.perfil !== "ADMIN_INTERNO") await validarResponsavelSubtarefa(tx, dados.tarefaId, responsavelId, responsavelUsuarioId);
+    else if (!responsavelId && !responsavelUsuarioId) throw new Error("Selecione o responsável pela subtarefa.");
     const subtarefa = await tx.subtarefa.create({
       data: {
         tarefaId: dados.tarefaId,
@@ -1261,7 +1278,11 @@ export async function criarSubtarefa(ctx: ContextoUsuario, dados: DadosSubtarefa
       },
     });
     // Resolve a conta destinatária para avisar somente se a atribuição não for do próprio autor.
-    const usuarioResponsavelId = await usuarioDaResponsabilidadeSubtarefa(tx, responsavelId, responsavelUsuarioId);
+    // O interno não lê `usuarios`, então a conta da pessoa envolvida com acesso é resolvida pelo servidor.
+    const usuarioResponsavelId = ctx.perfil === "ADMIN_INTERNO" && responsavelId
+      ? await contaDaPessoaComAcesso(responsavelId)
+      : await usuarioDaResponsabilidadeSubtarefa(tx, responsavelId, responsavelUsuarioId);
+    if (ctx.perfil === "ADMIN_INTERNO") await tx.$executeRaw`SELECT registrar_historico_item('SUBTAREFA', ${subtarefa.id}, 'CRIADO', NULL, ${subtarefa.titulo}, NULL)`;
     return { subtarefa, usuarioResponsavelId };
   });
   if (subtarefa.usuarioResponsavelId && subtarefa.usuarioResponsavelId !== ctx.usuarioId) {
