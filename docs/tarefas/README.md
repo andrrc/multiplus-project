@@ -23,7 +23,7 @@ confere antes, em `origin/staging`, se o arquivo compartilhado que precisa já n
 
 | ID | Título | Agente | Branch | Estado | Arquivos compartilhados reservados | Revisor | Atualizado em |
 |---|---|---|---|---|---|---|---|
-| _Nenhuma tarefa em andamento._ | | | | | | | |
+| [ci-cd-velocidade](ci-cd-velocidade.md) | Acelerar o CI e o deploy (cerca de 15 min por push) | claude | `claude/ci-cd-velocidade` | em andamento | `Dockerfile`, `.github/workflows/ci.yml`, `ops/deploy.sh`, `docker-compose.yml` | o usuário | 2026-12-02 |
 
 ## Tarefas encerradas
 

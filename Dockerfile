@@ -3,10 +3,12 @@
 FROM node:20-alpine AS base
 
 # --- deps: instala dependências com cache de layer isolado ---
+# Só os arquivos do npm entram aqui de propósito: não há `postinstall`, então o `npm ci` não precisa de `prisma/`, e copiar a
+# pasta antes dele fazia cada migration nova invalidar o cache e reinstalar tudo a cada deploy. Quem usa `prisma/` (migrator
+# e seeder) copia a pasta depois, sobre este estágio.
 FROM base AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
-COPY prisma ./prisma
 RUN npm ci
 
 # --- builder: gera o build de produção (standalone) ---
@@ -22,6 +24,7 @@ RUN npm run build
 # Imagem usada somente por `docker compose run --rm migrate`.
 FROM deps AS migrator
 WORKDIR /app
+COPY prisma ./prisma
 CMD ["npx", "prisma", "migrate", "deploy"]
 
 # Operação idempotente de criação do bucket privado, usando o SDK já fixado no
@@ -35,8 +38,8 @@ CMD ["node", "/app/ops/minio-init.mjs"]
 # qualquer sessão autenticada e só cria Talita quando o e-mail ainda não existe.
 FROM deps AS seeder
 WORKDIR /app
+COPY prisma ./prisma
 RUN npx prisma generate
-COPY prisma/seed.ts ./prisma/seed.ts
 CMD ["npx", "tsx", "prisma/seed.ts"]
 
 # --- runner: imagem final, mínima ---
