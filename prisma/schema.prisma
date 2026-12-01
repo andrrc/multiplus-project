@@ -182,6 +182,7 @@ model Usuario {
   decisoesPrazo         PedidoPrazo[]          @relation("PedidoPrazoDecisor")
   conversasComoExterno  MensagemItem[]         @relation("MensagemItemExterno")
   mensagensEscritas     MensagemItem[]         @relation("MensagemItemAutor")
+  historicoEscrito      HistoricoItem[]        @relation("HistoricoItemAutor")
   arquivosComprovante   ArquivoComprovante[]   @relation("ArquivoComprovanteAutor")
   notificacoes          Notificacao[]
   modelosInstrucao      ModeloInstrucao[]
@@ -481,6 +482,7 @@ model Tarefa {
   arquivosComprovante   ArquivoComprovante[]
   pedidosPrazo          PedidoPrazo[]
   mensagensItem         MensagemItem[]
+  historico             HistoricoItem[]
 
   criadoEm     DateTime @default(now())
   atualizadoEm DateTime @updatedAt
@@ -529,6 +531,7 @@ model Subtarefa {
   arquivosComprovante   ArquivoComprovante[]
   pedidosPrazo          PedidoPrazo[]
   mensagensItem         MensagemItem[]
+  historico             HistoricoItem[]
 
   criadoEm     DateTime @default(now())
   atualizadoEm DateTime @updatedAt
@@ -626,6 +629,29 @@ model MensagemItem {
   @@index([subtarefaId, externoId, criadoEm])
   @@index([externoId])
   @@map("mensagens_item")
+}
+
+/// Histórico de alterações de um item, só de inserção: a escrita é pelas funções do banco (registrar_historico_item e as
+/// funções de duplicar e de cancelar), com o autor sempre vindo da sessão. Leitura: administração e interno do projeto.
+model HistoricoItem {
+  id          String     @id @default(cuid())
+  tarefaId    String?
+  tarefa      Tarefa?    @relation(fields: [tarefaId], references: [id], onDelete: Cascade)
+  subtarefaId String?
+  subtarefa   Subtarefa? @relation(fields: [subtarefaId], references: [id], onDelete: Cascade)
+  /// CRIADO, DUPLICADO, EDITADO, STATUS, PRAZO, RESPONSAVEL ou CANCELADO (CHECK no banco).
+  evento      String
+  autorId     String?
+  autor       Usuario?   @relation("HistoricoItemAutor", fields: [autorId], references: [id], onDelete: SetNull)
+  autorNome   String
+  antes       String?
+  depois      String?
+  motivo      String?
+  criadoEm    DateTime   @default(now())
+
+  @@index([tarefaId, criadoEm])
+  @@index([subtarefaId, criadoEm])
+  @@map("historico_itens")
 }
 
 /// Histórico de prorrogações e impedimentos, escrito pelas funções do banco.
