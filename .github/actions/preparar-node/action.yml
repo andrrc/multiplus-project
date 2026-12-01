@@ -1,0 +1,17 @@
+name: Preparar Node e dependências
+description: Node 20 com cache do npm, `npm ci` e o cliente do Prisma. Usado por todos os jobs do CI.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        # Mesma major do runtime de produção (ver Dockerfile, node:20-alpine).
+        node-version: "20"
+        cache: npm
+
+    - run: npm ci
+      shell: bash
+
+    - run: npx prisma generate
+      shell: bash

@@ -1,9 +1,10 @@
 # Tarefas 0.2 e 0.3 — o gate que o Padrão de Testes § 5 pressupõe desde a Sprint 1 e que a
 # auditoria da Sprint 3 mostrou não existir.
 #
-# Os dois jobs vivem no mesmo arquivo de propósito: o `needs: verificacao` é o que faz a suíte
-# vermelha bloquear o deploy. Em arquivos separados o acoplamento viraria convenção, e
-# convenção não segura deploy.
+# Todos os jobs vivem no mesmo arquivo de propósito: o `needs` do job `deploy` é o que faz
+# qualquer verificação vermelha bloquear o deploy. Em arquivos separados o acoplamento viraria
+# convenção, e convenção não segura deploy. As verificações rodam em paralelo (qualidade,
+# integração e jornadas) e o deploy espera as três.
 
 name: CI
 
@@ -12,10 +13,51 @@ on:
   pull_request:
   workflow_dispatch:
 
+env:
+  # Senhas efêmeras do runner, não são segredo: o banco nasce e morre com o job, e nunca
+  # há dado real dentro dele. Deixá-las à vista poupa quatro secrets que não protegem nada.
+  PGHOST: localhost
+  PGPORT: "5432"
+  PGUSER: multiplus
+  PGPASSWORD: senha-de-ci
+  TEST_DATABASE_URL: postgresql://multiplus:senha-de-ci@localhost:5432/multiplus_test?schema=public
+  TEST_APP_DATABASE_URL: postgresql://multiplus_app:senha-app-de-ci@localhost:5432/multiplus_test?schema=public
+  AUTH_SECRET: segredo-de-ci-sem-uso-fora-do-runner
+  AUTH_URL: http://localhost:3000
+  # MinIO de teste (ação `preparar-servicos-de-teste`). As jornadas que anexam arquivo pela tela
+  # (foto de exemplo, modelos das Instruções) gravam nele de verdade; `src/lib/storage.ts` lê estas variáveis.
+  MINIO_ENDPOINT: localhost
+  MINIO_PORT: "9000"
+  MINIO_USE_SSL: "false"
+  MINIO_ROOT_USER: multiplus
+  MINIO_ROOT_PASSWORD: senha-minio-de-ci
+  MINIO_BUCKET: multiplus-uploads
+
 jobs:
-  verificacao:
-    name: Typecheck, lint e suíte completa
+  qualidade:
+    name: Typecheck, lint e unitários
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/preparar-node
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Testes unitários
+        # Não precisam de banco: é a metade de `npm test` que não usa o Postgres.
+        run: npm run test:unit
+
+  integracao:
+    name: Integração e smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     services:
       # Os testes de RLS precisam de Postgres de verdade: a metade que importa deles roda
@@ -34,90 +76,72 @@ jobs:
           --health-timeout 5s
           --health-retries 10
 
-    env:
-      # Senhas efêmeras do runner, não são segredo: o banco nasce e morre com o job, e nunca
-      # há dado real dentro dele. Deixá-las à vista poupa quatro secrets que não protegem nada.
-      PGHOST: localhost
-      PGPORT: "5432"
-      PGUSER: multiplus
-      PGPASSWORD: senha-de-ci
-      TEST_DATABASE_URL: postgresql://multiplus:senha-de-ci@localhost:5432/multiplus_test?schema=public
-      TEST_APP_DATABASE_URL: postgresql://multiplus_app:senha-app-de-ci@localhost:5432/multiplus_test?schema=public
-      AUTH_SECRET: segredo-de-ci-sem-uso-fora-do-runner
-      AUTH_URL: http://localhost:3000
-      # MinIO de teste (passo "Subir o MinIO de teste"). As jornadas que anexam arquivo pela tela
-      # (foto de exemplo, modelos das Instruções) gravam nele de verdade; `src/lib/storage.ts` lê estas variáveis.
-      MINIO_ENDPOINT: localhost
-      MINIO_PORT: "9000"
-      MINIO_USE_SSL: "false"
-      MINIO_ROOT_USER: multiplus
-      MINIO_ROOT_PASSWORD: senha-minio-de-ci
-      MINIO_BUCKET: multiplus-uploads
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/preparar-node
+
+      - uses: ./.github/actions/preparar-servicos-de-teste
+
+      - name: Integração e smoke
+        run: npx vitest run
+
+  jornadas:
+    name: Jornadas no navegador (parte ${{ matrix.parte }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    strategy:
+      # Cada parte tem o seu Postgres e o seu MinIO (jobs separados): as jornadas criam os próprios dados e
+      # não dependem da ordem, então dividir não muda o que é testado, só em quantas máquinas.
+      fail-fast: false
+      matrix:
+        parte: ["1/2", "2/2"]
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: multiplus
+          POSTGRES_PASSWORD: senha-de-ci
+          POSTGRES_DB: multiplus
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U multiplus"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
 
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
+      - uses: ./.github/actions/preparar-node
+
+      - uses: ./.github/actions/preparar-servicos-de-teste
+
+      - name: Guardar o navegador em cache
+        id: navegador
+        uses: actions/cache@v4
         with:
-          # Mesma major do runtime de produção (ver Dockerfile, node:20-alpine).
-          node-version: "20"
-          cache: npm
+          path: ~/.cache/ms-playwright
+          # A versão do Playwright vem do lock: navegador novo só quando ela muda.
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
 
-      - run: npm ci
-
-      - run: npx prisma generate
-
-      - name: Typecheck
-        run: npm run typecheck
-
-      - name: Lint
-        run: npm run lint
-
-      - name: Preparar o banco de teste
-        # O `globalSetup` da suíte já cria o banco e aplica as migrations, mas a role
-        # `multiplus_app` nasce **sem senha** (ver 20260903155236_rls_policies: a senha fica
-        # fora do controle de versão, por ALTER ROLE). Em máquina de dev isso foi feito uma
-        # vez, à mão; no runner o banco é novo a cada execução, então a senha precisa entrar
-        # aqui — depois do migrate, que é quem cria a role, e antes dos testes, que conectam
-        # com ela. Rodando agora, o `globalSetup` vira no-op.
-        run: |
-          psql -d postgres -c 'CREATE DATABASE "multiplus_test"'
-          DATABASE_URL="$TEST_DATABASE_URL" npx prisma migrate deploy
-          psql -d multiplus_test -c "ALTER ROLE multiplus_app WITH PASSWORD 'senha-app-de-ci'"
-
-      - name: Subir o MinIO de teste
-        # A imagem oficial (quay.io/minio/minio e minio/minio) deixou de ser baixável e o binário em dl.min.io
-        # responde 410, então o runner usa o repositório legado da Bitnami (MinIO 2025.4.22), fixado por digest.
-        # Serve só para teste: nasce e morre com o job, sem dado real, e não recebe atualizações. O bucket é criado
-        # pela própria aplicação (`garantirBucketPrivado`) na primeira gravação. Falha aqui, com mensagem clara,
-        # em vez de as jornadas quebrarem depois com erro de conexão.
-        run: |
-          docker run -d --name minio-ci -p 9000:9000 \
-            -e MINIO_ROOT_USER="$MINIO_ROOT_USER" -e MINIO_ROOT_PASSWORD="$MINIO_ROOT_PASSWORD" \
-            bitnamilegacy/minio@sha256:50cec18ac4184af4671a78aedd5554942c8ae105d51a465fa82037949046da01
-          for tentativa in $(seq 1 30); do
-            if curl -sf http://localhost:9000/minio/health/live > /dev/null; then
-              echo "MinIO de teste pronto (tentativa $tentativa)."
-              exit 0
-            fi
-            sleep 1
-          done
-          echo "::error::O MinIO de teste não respondeu em 30 segundos."
-          docker logs minio-ci || true
-          exit 1
-
-      - name: Suíte completa
-        run: npm test
-
-      - name: Instalar navegador para jornadas críticas
+      - name: Instalar o navegador (cache vazio)
+        if: steps.navegador.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
 
+      - name: Instalar só as dependências do sistema (navegador em cache)
+        if: steps.navegador.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+
       - name: Jornadas no navegador
-        run: npm run test:browser
+        run: npx playwright test --shard=${{ matrix.parte }}
 
   deploy:
     name: Deploy de ambiente, com verificação
-    needs: verificacao
+    needs: [qualidade, integracao, jornadas]
     if: >-
       github.event_name == 'push' &&
       (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging') &&

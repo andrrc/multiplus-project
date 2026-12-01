@@ -1,0 +1,42 @@
+name: Preparar o banco e o MinIO de teste
+description: >-
+  Cria o banco de teste, aplica as migrations, dá senha à role da aplicação e sobe o MinIO de teste.
+  Lê as variáveis `PG*`, `TEST_*` e `MINIO_*` do `env` do workflow. Exige o Postgres de serviço do job.
+
+runs:
+  using: composite
+  steps:
+    - name: Preparar o banco de teste
+      # O `globalSetup` da suíte já cria o banco e aplica as migrations, mas a role
+      # `multiplus_app` nasce **sem senha** (ver 20260903155236_rls_policies: a senha fica
+      # fora do controle de versão, por ALTER ROLE). Em máquina de dev isso foi feito uma
+      # vez, à mão; no runner o banco é novo a cada execução, então a senha precisa entrar
+      # aqui — depois do migrate, que é quem cria a role, e antes dos testes, que conectam
+      # com ela. Rodando agora, o `globalSetup` vira no-op.
+      shell: bash
+      run: |
+        psql -d postgres -c 'CREATE DATABASE "multiplus_test"'
+        DATABASE_URL="$TEST_DATABASE_URL" npx prisma migrate deploy
+        psql -d multiplus_test -c "ALTER ROLE multiplus_app WITH PASSWORD 'senha-app-de-ci'"
+
+    - name: Subir o MinIO de teste
+      # A imagem oficial (quay.io/minio/minio e minio/minio) deixou de ser baixável e o binário em dl.min.io
+      # responde 410, então o runner usa o repositório legado da Bitnami (MinIO 2025.4.22), fixado por digest.
+      # Serve só para teste: nasce e morre com o job, sem dado real, e não recebe atualizações. O bucket é criado
+      # pela própria aplicação (`garantirBucketPrivado`) na primeira gravação. Falha aqui, com mensagem clara,
+      # em vez de as jornadas quebrarem depois com erro de conexão.
+      shell: bash
+      run: |
+        docker run -d --name minio-ci -p 9000:9000 \
+          -e MINIO_ROOT_USER="$MINIO_ROOT_USER" -e MINIO_ROOT_PASSWORD="$MINIO_ROOT_PASSWORD" \
+          bitnamilegacy/minio@sha256:50cec18ac4184af4671a78aedd5554942c8ae105d51a465fa82037949046da01
+        for tentativa in $(seq 1 30); do
+          if curl -sf http://localhost:9000/minio/health/live > /dev/null; then
+            echo "MinIO de teste pronto (tentativa $tentativa)."
+            exit 0
+          fi
+          sleep 1
+        done
+        echo "::error::O MinIO de teste não respondeu em 30 segundos."
+        docker logs minio-ci || true
+        exit 1
