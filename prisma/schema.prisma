@@ -47,6 +47,7 @@ enum EventoNotificacao {
   PEDIDO_PRAZO_RECEBIDO
   PEDIDO_PRAZO_RESPONDIDO
   MENSAGEM_ITEM
+  TAREFA_CANCELADA
 }
 
 enum TipoPedidoPrazo {
