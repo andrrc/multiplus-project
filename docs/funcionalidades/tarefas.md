@@ -23,6 +23,7 @@ as tarefas ligadas a eles.
 | Ação | ADMIN | ADMIN_INTERNO | ADMIN_EXTERNO | CLIENTE |
 |---|---|---|---|---|
 | Editar (nome, descrição, prazo, responsável) e trocar o status entre os sete intermediários | Sim | **Sim**, nos projetos atribuídos, em item aberto (3b-2) | Não | Não |
+| Cancelar tarefa ou subtarefa, com motivo obrigatório | Sim | **Sim**, nos projetos atribuídos, em item aberto e não recorrente (3b-3) | Não | Não |
 | Ver o histórico de alterações do item | Sim | **Sim**, nos projetos atribuídos | Não | Não |
 | Ver a lista de todas as tarefas (`/tarefas`) | Sim | Não | Não | Não |
 | Exportar a lista de `/tarefas` em PDF | Sim | Não | Não | Não |
@@ -352,6 +353,16 @@ O botão **Exportar PDF** (Minhas tarefas, Meus projetos e a página do projeto)
 
 **Limitações.** Cancelar com motivo (3b-3) e o histórico das edições da administração ainda não existem. A etiqueta da subtarefa não é editável pelo interno.
 
+### Escrita do colaborador interno: cancelar com motivo (Fase 3b-3)
+
+**Como funciona.** Na página da tarefa o interno do projeto vê **Cancelar tarefa** e, em cada subtarefa em andamento, **Cancelar subtarefa**. As duas abrem uma página que pede o **motivo** (5 a 1.000 caracteres) e avisa o que acontece: cancelar a tarefa cancela também as subtarefas em andamento dela, com o mesmo motivo; as já concluídas ou canceladas ficam como estão. Não dá para desfazer. O motivo fica no **Histórico de alterações** (evento "Cancelada") e vai no aviso. Recusas do banco: item concluído ou cancelado; **pedido de conclusão aguardando decisão** no item (na tarefa, também em subtarefa dela), que precisa ser decidido antes; **tarefa recorrente** (e os itens dela), que só a administração cancela, porque cancelar uma ocorrência mexe na série. Os pedidos de prazo pendentes são cancelados junto, pelo gatilho que já existia.
+
+**Avisos.** Evento novo `TAREFA_CANCELADA` ("Item cancelado"): vai para a **administração** e para **quem respondia pelos itens cancelados** (a conta da pessoa envolvida, quando ela tem acesso), nunca para o autor nem para o cliente. O aviso leva o motivo (até 300 caracteres). E-mail e aviso no sistema vêm ligados para todos os perfis e podem ser ajustados em Configurações.
+
+**Detalhes técnicos.** Migration `20261202160000_interno_cancela_itens` (valor novo do enum em transação própria, preferências do evento e a função `contas_do_responsavel`). `cancelar_item_pelo_interno(tipo, id, motivo)` é `SECURITY DEFINER`, a **única via do interno até "Cancelado"**: nenhuma política de UPDATE foi aberta, e ela usa a mesma passagem dos gatilhos RN-007 e RN-004 da 3b-2. Confere perfil, atribuição ao projeto, item aberto, pedido pendente, recorrência e motivo; trava a tarefa antes das subtarefas; grava o histórico de cada item e devolve as contas a avisar. Código em `src/lib/escrita-do-interno.ts` (`cancelarItemDoInterno`), actions em `minhas-tarefas/escrita-actions.ts` e páginas `/minhas-tarefas/[id]/cancelar` e `.../subtarefas/[subtarefaId]/cancelar`. Testes: `escrita-interno-cancelar.integration.test.ts` e a jornada `colaborador-cancelamento.spec.ts`.
+
+**Limitações.** O cancelamento da administração continua sendo só a troca de status, sem motivo nem aviso (fora desta fase). Tarefa recorrente: só a administração.
+
 ### T7. Desativar e reativar (RF-039)
 
 **Como funciona.**
@@ -512,6 +523,7 @@ registro de quem criou e quando.
 | 2026-09-29 | `d731f79` | O botão de desativação e as tarefas atrasadas na agenda voltam a aparecer em vermelho terra (correção de cores inexistentes) |
 | 2026-10-20 | este commit | Padronizar horários e referência de dia em Brasília ([análise](../analises/padronizacao-horarios-brasilia.md)) |
 | 2026-11-13 | este commit | Detalhe da tarefa no padrão do protótipo `05-tarefa`: trilha, resumo, subtarefas expansíveis em cartão, coluna lateral com descrição, configuração e registro; "Excluir tarefa" passa a "Desativar" com confirmação, resolvendo a L3 |
+| 2026-12-02 | este commit | Fase 3b-3: o interno cancela tarefa e subtarefa com motivo obrigatório, em cascata nas subtarefas em andamento, com aviso à administração e a quem respondia pelos itens (evento `TAREFA_CANCELADA`) |
 | 2026-12-02 | este commit | Fase 3b-2: o interno edita tarefa e subtarefa, troca o status entre os sete intermediários e vê o histórico de alterações; nenhuma política de UPDATE aberta, escrita só por funções do banco |
 | 2026-12-02 | este commit | Fase 3b-1: o interno cria tarefa e subtarefa (pelo Novo) nos projetos atribuídos e duplica tarefa; histórico imutável do item ([análise](../analises/fase3b-escrita-do-colaborador-interno.md)) |
 | 2026-11-13 | este commit | Minhas tarefas em tabela com filtro de situação do prazo e detalhe da tarefa do colaborador no padrão do protótipo `05-tarefa`, mantendo o pedido e a retirada de conclusão |

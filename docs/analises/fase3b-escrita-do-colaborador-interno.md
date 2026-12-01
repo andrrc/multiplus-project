@@ -2,7 +2,7 @@
 
 - **Data:** 2026-12-01
 - **Pedido original:** item D da [análise da Fase 3](fase3-permissoes-colaborador-interno.md): o "Novo" do colaborador interno e a escrita dele em tarefas, como descreve a seção 3.2 da especificação.
-- **Status:** **aprovada em 2026-12-02**, com as cinco decisões da seção 8 como estão. Entregas 3b-1 (banco e criar) e 3b-2 (editar e trocar status) feitas em 2026-12-02; falta a 3b-3. A Talita respondeu em 2026-12-01 que segue as recomendações feitas a ela (seção 1).
+- **Status:** **aprovada em 2026-12-02**, com as cinco decisões da seção 8 como estão. Entregas 3b-1 (banco e criar), 3b-2 (editar e trocar status) e 3b-3 (cancelar com motivo) feitas em 2026-12-02; a análise está concluída. A Talita respondeu em 2026-12-01 que segue as recomendações feitas a ela (seção 1).
 - **Referências:** `telas-novas/colaborador-interno/00-especificacao-colaborador-interno.md` (seções 3.2, 3.3 e 4), [planejamento](planejamento-diferencas-prototipos.md) (Fase 3b) e [pedidos de prazo e impedimento](comprovantes-etapa3-pedido-prazo-impedimento.md) (decisão delegada ao interno).
 
 ## 1. O que a Talita decidiu (2026-12-01)
@@ -131,3 +131,11 @@ Desvios do que a análise descreve, todos no sentido de menor privilégio:
 - **Prazo de série:** vale a decisão 3 da seção 8, estendida aos itens da tarefa recorrente.
 - **Histórico:** `inserir_historico_item` passou a gravar a hora do relógio e um id que começa por ela. O cartão aparece na tarefa do interno e na da administração e registra só o que o interno faz; as edições da administração não entram.
 - O texto das regras do banco chega limpo à tela (a aplicação extrai a mensagem da exceção).
+
+## 13. Adendo da implementação da 3b-3 (02/12/2026)
+
+- **O cancelamento é a função `cancelar_item_pelo_interno`**, a única via do interno até "Cancelado", sem política de UPDATE e com a mesma passagem dos gatilhos da 3b-2. Faz tudo na mesma transação: cancela a tarefa e as subtarefas em andamento (com o mesmo motivo), grava o histórico de cada item e devolve as contas a avisar.
+- **Tarefa recorrente e os itens dela: só a administração cancela.** Acréscimo meu: a especificação não diz o que cancelar uma ocorrência faz com a série, então o interno fica de fora até a Talita decidir (mesma linha da decisão 3 da seção 8).
+- **Pedido de conclusão aguardando decisão** trava o cancelamento (do item e, na tarefa, de subtarefa dela), como a análise previa.
+- **O motivo vai no aviso** (até 300 caracteres), além do histórico: o externo responsável não lê o histórico e precisa saber por que o item foi cancelado.
+- **Evento `TAREFA_CANCELADA`** com e-mail e aviso no sistema ligados para todos os perfis; a aplicação só entrega à administração e a quem respondia pelos itens (nunca ao autor nem ao cliente). O valor do enum entra em transação própria na migration.
