@@ -22,7 +22,7 @@ as tarefas ligadas a eles.
 
 | Ação | ADMIN | ADMIN_INTERNO | ADMIN_EXTERNO | CLIENTE |
 |---|---|---|---|---|
-| Criar, editar e mudar o status | Sim | Não | Não | Não |
+| Editar e mudar o status | Sim | Não (3b-2) | Não | Não |
 | Ver a lista de todas as tarefas (`/tarefas`) | Sim | Não | Não | Não |
 | Exportar a lista de `/tarefas` em PDF | Sim | Não | Não | Não |
 | Ver as próprias tarefas (`/minhas-tarefas`) | — | Sim | Sim | Não |
@@ -30,7 +30,9 @@ as tarefas ligadas a eles.
 | Exportar PDF das próprias listas e do projeto atribuído | Sim (as listas da administração) | **Sim** (só o que a tela dele mostra) | Não | Não |
 | Solicitar conclusão da tarefa | Sim (conclui diretamente) | Se for responsável ou estiver atribuído ao **projeto** | Se for responsável ou estiver atribuído à **tarefa** | Não |
 | Confirmar ou rejeitar pedido | Sim | Não | Não | Não |
-| Criar subtarefa na tarefa | Sim | Se for o responsável **e** a Administradora tiver permitido | Idem | Não |
+| Criar tarefa (simples: sem recorrência nem comprovante exigido) nos projetos atribuídos | Sim | **Sim** (3b-1) | Não | Não |
+| Duplicar tarefa | Não existe | **Sim**, nos projetos atribuídos (3b-1) | Não | Não |
+| Criar subtarefa na tarefa | Sim | **Sim, em qualquer tarefa aberta dos projetos atribuídos**, escolhendo o responsável entre as pessoas do projeto (3b-1) | Se for o responsável **e** a Administradora tiver permitido | Não |
 | Desativar e reativar | Sim | Não | Não | Não |
 
 Com o cliente desativado, colaboradores perdem o acesso às tarefas dos projetos dele. A
@@ -327,7 +329,17 @@ O botão **Exportar PDF** (Minhas tarefas, Meus projetos e a página do projeto)
 
 **Detalhes técnicos.** Banco: a função `responsaveis_da_equipe(ids)` (`SECURITY DEFINER`, só `ADMIN` e `ADMIN_INTERNO`, refaz o escopo por projeto atribuído) devolve nome, se é externo e o vínculo com a pessoa envolvida, porque o interno só lê a própria linha de `usuarios`. A leitura dos itens é pela RLS que já existia (`tarefas_select` e `subtarefas_select`). Código: `src/lib/itens-da-equipe.ts` (consulta e seleção da aba), `src/lib/minhas-tarefas-selecao.ts` (seleção da aba "Minhas"), `src/lib/exportacao-pdf-colaborador.ts` e a rota `/api/exportacao-pdf/[listagem]`, que aceita `minhas-tarefas`, `meus-projetos` e `meu-projeto` só para `ADMIN_INTERNO`. Projeto fora do escopo dá o mesmo erro de projeto inexistente. Testes: `itens-da-equipe` (unitário e integração), `exportacao-pdf-colaborador` e `comentarios-colaborador-interno` (integração) e a jornada `colaborador-equipe.spec.ts`.
 
-**Limitações.** O "Novo" do interno e a escrita dele em tarefas (criar, editar, duplicar, cancelar com motivo) ficam para a Fase 3b, depois de a Talita confirmar a especificação. A agenda do interno não tem PDF.
+**Limitações.** A agenda do interno não tem PDF. A escrita do interno em tarefas está na seção seguinte e nas entregas 3b-2 e 3b-3.
+
+### Escrita do colaborador interno: criar e duplicar (Fase 3b-1)
+
+**Como funciona.** O botão **Novo** da barra superior do interno tem só **Nova tarefa** e **Nova subtarefa** (nada de projeto, cliente ou usuário). **Nova tarefa** abre em `/meus-projetos/nova-tarefa`: escolhe o projeto entre os atribuídos a ele (com um só, já abre nele; o projeto dele também tem o botão "Nova tarefa") e preenche nome, descrição, prazo, status (os sete intermediários) e responsável. A tarefa é **simples**: recorrência, antecedência, comprovante exigido e a liberação de subtarefa continuam só da administração. **Nova subtarefa** pelo Novo escolhe a tarefa aberta e leva ao mesmo formulário de "+ Nova subtarefa" da página da tarefa, que agora vale para o interno em **qualquer tarefa aberta dos projetos dele**, sem a liberação por tarefa (o externo continua preso a ela). **Duplicar tarefa** (botão na página da tarefa, `/minhas-tarefas/[id]/duplicar`) pede nome, novo prazo e responsável e copia descrição, comprovante exigido e instruções, a liberação de subtarefa e as subtarefas não canceladas, **sem** recorrência, datas, responsáveis das subtarefas nem envios de comprovante; a cópia nasce "A iniciar".
+
+**Quem pode ser responsável.** Só alguém do projeto: colega interno atribuído a ele, externo que já tem atribuição em tarefa ou subtarefa do projeto, ou pessoa envolvida do cliente. A administração e usuários de fora não entram. Colocar um externo novo no projeto continua sendo da administração.
+
+**Detalhes técnicos.** Migration `20261202120000_interno_cria_itens`. `tarefas_insert` e `subtarefas_insert` ganharam o ramo do interno atribuído ao projeto, que exige tarefa simples, subtarefa sem comprovante e responsável válido, e o histórico passa por funções do banco. Funções `SECURITY DEFINER` (todas com `search_path` fixo, `REVOKE` de `PUBLIC` e `GRANT` à role da aplicação): `interno_atribuido_ao_projeto`, `responsavel_valido_no_projeto` (a regra de quem pode ser responsável, usada na RLS e na aplicação), `listar_responsaveis_do_projeto` (só id, nome e se é externo, porque o interno lê só a própria linha de `usuarios`), `sincronizar_atribuicoes_da_tarefa` (dá o acesso TAREFA ao responsável a partir do que a tarefa já guarda; `atribuicoes_write` continua fechada ao interno), `duplicar_tarefa_pelo_interno` e `registrar_historico_item`. Tabela nova `historico_itens`, **só de inserção** (sem `GRANT` de escrita, gatilho contra `UPDATE`, leitura para a administração e para o interno atribuído); a 3b-1 grava os eventos `CRIADO` e `DUPLICADO`. O código fica em `src/lib/escrita-do-interno.ts`, nas actions `minhas-tarefas/escrita-actions.ts` e em `criarSubtarefa` (ramo do interno). A conta da pessoa envolvida com acesso, para o aviso de atribuição, é resolvida pelo servidor, porque o interno não lê `usuarios`. Testes: `escrita-interno-criar.integration.test.ts` (inclui tentativas diretas contra a RLS), `escrita-do-interno.unit.test.ts` e a jornada `colaborador-escrita.spec.ts`.
+
+**Limitações.** Editar, trocar status, cancelar com motivo e o cartão "Histórico" ficam para a 3b-2 e a 3b-3. Como o histórico é imutável, apagar à mão um usuário que já tenha histórico falha (a chave do autor tenta zerar o campo); a aplicação nunca apaga usuário (RF-039), então isso só importa para limpeza de testes, que apaga as tarefas antes.
 
 ### T7. Desativar e reativar (RF-039)
 
@@ -489,4 +501,5 @@ registro de quem criou e quando.
 | 2026-09-29 | `d731f79` | O botão de desativação e as tarefas atrasadas na agenda voltam a aparecer em vermelho terra (correção de cores inexistentes) |
 | 2026-10-20 | este commit | Padronizar horários e referência de dia em Brasília ([análise](../analises/padronizacao-horarios-brasilia.md)) |
 | 2026-11-13 | este commit | Detalhe da tarefa no padrão do protótipo `05-tarefa`: trilha, resumo, subtarefas expansíveis em cartão, coluna lateral com descrição, configuração e registro; "Excluir tarefa" passa a "Desativar" com confirmação, resolvendo a L3 |
+| 2026-12-02 | este commit | Fase 3b-1: o interno cria tarefa e subtarefa (pelo Novo) nos projetos atribuídos e duplica tarefa; histórico imutável do item ([análise](../analises/fase3b-escrita-do-colaborador-interno.md)) |
 | 2026-11-13 | este commit | Minhas tarefas em tabela com filtro de situação do prazo e detalhe da tarefa do colaborador no padrão do protótipo `05-tarefa`, mantendo o pedido e a retirada de conclusão |
