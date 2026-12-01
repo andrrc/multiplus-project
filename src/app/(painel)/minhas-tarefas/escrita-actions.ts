@@ -6,7 +6,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { obterContexto } from "@/server/auth/contexto";
-import { alterarStatusDoInterno, criarTarefaDoInterno, duplicarTarefaDoInterno, editarSubtarefaDoInterno, editarTarefaDoInterno } from "@/lib/escrita-do-interno";
+import { alterarStatusDoInterno, cancelarItemDoInterno, criarTarefaDoInterno, duplicarTarefaDoInterno, editarSubtarefaDoInterno, editarTarefaDoInterno } from "@/lib/escrita-do-interno";
 
 const texto = (formData: FormData, campo: string) => String(formData.get(campo) ?? "").trim();
 
@@ -89,4 +89,21 @@ export async function editarSubtarefaDoInternoAction(subtarefaId: string, formDa
   revalidatePath("/minhas-tarefas");
   revalidatePath(`/minhas-tarefas/${tarefaId}`);
   redirect(`/minhas-tarefas/${tarefaId}?subtarefa=${subtarefaId}`);
+}
+
+export async function cancelarTarefaDoInternoAction(tarefaId: string, formData: FormData): Promise<void> {
+  const ctx = await obterContexto();
+  await cancelarItemDoInterno(ctx, "TAREFA", tarefaId, texto(formData, "motivo"));
+  revalidatePath("/minhas-tarefas");
+  revalidatePath(`/minhas-tarefas/${tarefaId}`);
+  revalidatePath("/meus-projetos");
+  redirect(`/minhas-tarefas/${tarefaId}`);
+}
+
+export async function cancelarSubtarefaDoInternoAction(subtarefaId: string, formData: FormData): Promise<void> {
+  const ctx = await obterContexto();
+  const { tarefaId } = await cancelarItemDoInterno(ctx, "SUBTAREFA", subtarefaId, texto(formData, "motivo"));
+  revalidatePath("/minhas-tarefas");
+  revalidatePath(`/minhas-tarefas/${tarefaId}`);
+  redirect(`/minhas-tarefas/${tarefaId}`);
 }

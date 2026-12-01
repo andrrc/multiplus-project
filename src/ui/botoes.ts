@@ -25,3 +25,4 @@ const BASE_PEQUENO =
 export const botaoPrimarioPequeno = `${BASE_PEQUENO} border-transparent bg-tinta text-branco hover:bg-tinta2`;
 export const botaoSecundarioPequeno = `${BASE_PEQUENO} border-linha-forte bg-branco text-ink hover:bg-papel`;
 export const botaoDiscretoPequeno = `${BASE_PEQUENO} border-transparent bg-transparent text-cinza hover:bg-papel hover:text-ink`;
+export const botaoPerigoPequeno = `${BASE_PEQUENO} border-critico bg-branco text-critico hover:bg-critico-cl`;
