@@ -192,3 +192,100 @@ export async function listarTarefasParaSubtarefa(ctx: ContextoUsuario): Promise<
     return tarefas.map((tarefa) => ({ id: tarefa.id, nome: tarefa.nome, prazo: tarefa.prazo, projetoNome: tarefa.projeto.nome, clienteNome: tarefa.projeto.cliente.razaoSocial }));
   });
 }
+
+/** O que o formulário de edição manda: tudo o que o interno pode mudar na tarefa (status tem ação própria). */
+export type DadosEdicaoDaTarefa = {
+  nome: string;
+  descricao?: string | null;
+  prazo: Date;
+  responsavelId?: string | null;
+  responsavelUsuarioId?: string | null;
+};
+
+/**
+ * O banco devolve a regra violada como exceção (`RAISE EXCEPTION`); o Prisma a embrulha numa mensagem longa. Aqui sobra só o texto
+ * da regra, que é o que o colaborador precisa ler. Erro que não vem de uma regra do banco segue como estava.
+ */
+export function mensagemDaRegra(erro: unknown): Error {
+  const texto = erro instanceof Error ? erro.message : String(erro);
+  const regra = /ERROR:\s*([^\n`]+)/.exec(texto)?.[1]?.trim();
+  return new Error(regra ?? texto);
+}
+
+async function avisarNovosResponsaveis(ctx: ContextoUsuario, tipo: "TAREFA" | "SUBTAREFA", itemId: string, contas: { usuario_id: string }[]) {
+  for (const usuarioId of new Set(contas.map((conta) => conta.usuario_id))) {
+    if (usuarioId !== ctx.usuarioId) void dispararNotificacaoAtribuicaoRecebida(usuarioId, tipo, itemId);
+  }
+}
+
+/** Edita nome, descrição, prazo e responsável de uma tarefa aberta (função do banco: regras, acesso do responsável e histórico). */
+export async function editarTarefaDoInterno(ctx: ContextoUsuario, tarefaId: string, dados: DadosEdicaoDaTarefa) {
+  exigirInterno(ctx);
+  if (!dados.prazo || Number.isNaN(dados.prazo.getTime())) throw new Error("Informe um prazo válido.");
+  const nome = validarNomeDaTarefa(dados.nome);
+  const contas = await comContextoDeUsuario(ctx, (tx) => tx.$queryRaw<{ usuario_id: string }[]>`
+    SELECT usuario_id FROM editar_tarefa_pelo_interno(${tarefaId}, ${nome}, ${dados.descricao?.trim() || null}, ${dados.prazo}::timestamp, ${dados.responsavelUsuarioId || null}, ${dados.responsavelId || null})`,
+  ).catch((erro) => { throw mensagemDaRegra(erro); });
+  await avisarNovosResponsaveis(ctx, "TAREFA", tarefaId, contas);
+}
+
+/** Troca o status entre os sete intermediários. Concluir e cancelar têm fluxo próprio. */
+export async function alterarStatusDoInterno(ctx: ContextoUsuario, tarefaId: string, status: string) {
+  exigirInterno(ctx);
+  if (!status) throw new Error("Escolha um status válido para a tarefa.");
+  const valido = statusIntermediario(status);
+  await comContextoDeUsuario(ctx, (tx) => tx.$executeRaw`SELECT alterar_status_da_tarefa_pelo_interno(${tarefaId}, ${valido})`)
+    .catch((erro) => { throw mensagemDaRegra(erro); });
+}
+
+export type DadosEdicaoDaSubtarefa = {
+  titulo: string;
+  descricao?: string | null;
+  prazo?: Date | null;
+  atribuidoAId?: string | null;
+  atribuidoAUsuarioId?: string | null;
+};
+
+/** Edita título, descrição, prazo e responsável de uma subtarefa em andamento. */
+export async function editarSubtarefaDoInterno(ctx: ContextoUsuario, subtarefaId: string, dados: DadosEdicaoDaSubtarefa) {
+  exigirInterno(ctx);
+  if (dados.prazo && Number.isNaN(dados.prazo.getTime())) throw new Error("Informe um prazo válido para a subtarefa.");
+  const titulo = dados.titulo.trim();
+  if (!titulo) throw new Error("Informe o título da subtarefa.");
+  const resultado = await comContextoDeUsuario(ctx, async (tx) => {
+    const contas = await tx.$queryRaw<{ usuario_id: string }[]>`
+      SELECT usuario_id FROM editar_subtarefa_pelo_interno(${subtarefaId}, ${titulo}, ${dados.descricao?.trim() || null}, ${dados.prazo ?? null}::timestamp, ${dados.atribuidoAUsuarioId || null}, ${dados.atribuidoAId || null})`;
+    const subtarefa = await tx.subtarefa.findUniqueOrThrow({ where: { id: subtarefaId }, select: { tarefaId: true } });
+    return { contas, tarefaId: subtarefa.tarefaId };
+  }).catch((erro) => { throw mensagemDaRegra(erro); });
+  await avisarNovosResponsaveis(ctx, "SUBTAREFA", subtarefaId, resultado.contas);
+  return { tarefaId: resultado.tarefaId };
+}
+
+export type EventoDoHistorico = {
+  id: string;
+  evento: string;
+  autorNome: string;
+  antes: string | null;
+  depois: string | null;
+  motivo: string | null;
+  criadoEm: Date;
+  /** Título da subtarefa, quando o evento é de uma subtarefa da tarefa. */
+  subtarefaTitulo: string | null;
+};
+
+/** Histórico da tarefa e das subtarefas dela, do mais novo para o mais antigo. A RLS decide quem lê (administração e interno do projeto). */
+export async function listarHistoricoDaTarefa(ctx: ContextoUsuario, tarefaId: string): Promise<EventoDoHistorico[]> {
+  if (ctx.perfil !== "ADMIN" && ctx.perfil !== "ADMIN_INTERNO") return [];
+  return comContextoDeUsuario(ctx, async (tx) => {
+    const subtarefas = await tx.subtarefa.findMany({ where: { tarefaId }, select: { id: true, titulo: true } });
+    const eventos = await tx.historicoItem.findMany({
+      where: { OR: [{ tarefaId }, { subtarefaId: { in: subtarefas.map((subtarefa) => subtarefa.id) } }] },
+      orderBy: [{ criadoEm: "desc" }, { id: "desc" }],
+      select: { id: true, evento: true, autorNome: true, antes: true, depois: true, motivo: true, criadoEm: true, subtarefaId: true },
+      take: 100,
+    });
+    const titulos = new Map(subtarefas.map((subtarefa) => [subtarefa.id, subtarefa.titulo]));
+    return eventos.map(({ subtarefaId, ...evento }) => ({ ...evento, subtarefaTitulo: subtarefaId ? titulos.get(subtarefaId) ?? null : null }));
+  });
+}
