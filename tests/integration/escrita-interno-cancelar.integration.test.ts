@@ -26,16 +26,20 @@ const tarefa = async (nome: string, extra: Record<string, unknown> = {}) =>
   (await ownerDb.tarefa.create({ data: { projetoId: projetoA, nome, prazo: PRAZO, status: "EM_ANDAMENTO", ...extra } as never })).id;
 const subtarefa = async (tarefaId: string, titulo: string, extra: Record<string, unknown> = {}) =>
   (await ownerDb.subtarefa.create({ data: { tarefaId, titulo, atribuidoAUsuarioId: colega.usuarioId, ...extra } as never })).id;
-const avisosDe = (ctx: ContextoUsuario | string) =>
-  ownerDb.notificacao.findMany({ where: { evento: "TAREFA_CANCELADA", usuarioId: typeof ctx === "string" ? ctx : ctx.usuarioId } });
+/**
+ * Os avisos saem sem a ação esperar por eles, então os de um teste podem chegar durante o seguinte: cada conferência filtra
+ * pelo título do aviso do item que o próprio teste cancelou, e não depende de limpar a tabela entre os testes.
+ */
+const avisosDe = (ctx: ContextoUsuario | string, titulo: string) =>
+  ownerDb.notificacao.findMany({ where: { evento: "TAREFA_CANCELADA", titulo, usuarioId: typeof ctx === "string" ? ctx : ctx.usuarioId } });
 /** O aviso sai sem ser esperado pela ação: espera até aparecer (ou desiste). */
-async function esperarAviso(ctx: ContextoUsuario | string, quantidade = 1) {
+async function esperarAviso(ctx: ContextoUsuario | string, titulo: string, quantidade = 1) {
   for (let i = 0; i < 40; i += 1) {
-    const avisos = await avisosDe(ctx);
+    const avisos = await avisosDe(ctx, titulo);
     if (avisos.length >= quantidade) return avisos;
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
-  return avisosDe(ctx);
+  return avisosDe(ctx, titulo);
 }
 
 beforeAll(async () => {
@@ -89,21 +93,20 @@ describe("cancelar tarefa pelo interno", () => {
   });
 
   it("avisa a administração e quem respondia pelos itens, com o motivo, e não avisa o autor, o cliente nem quem não tem a ver", async () => {
-    await ownerDb.notificacao.deleteMany({ where: { evento: "TAREFA_CANCELADA" } });
     const id = await tarefa("Tarefa com avisos", { responsavelUsuarioId: externo.usuarioId });
     await subtarefa(id, "Sub do colega", { atribuidoAUsuarioId: colega.usuarioId });
     await subtarefa(id, "Sub da pessoa", { atribuidoAUsuarioId: null, atribuidoAId: pessoaComAcesso });
     await cancelarItemDoInterno(interno, "TAREFA", id, MOTIVO);
 
+    const titulo = "Tarefa cancelada: Tarefa com avisos";
     for (const ctx of [admin, externo, colega, contaDaPessoa]) {
-      const avisos = await esperarAviso(ctx);
+      const avisos = await esperarAviso(ctx, titulo);
       expect(avisos, typeof ctx === "string" ? ctx : ctx.perfil).toHaveLength(1);
-      expect(avisos[0].titulo).toBe("Tarefa cancelada: Tarefa com avisos");
       expect(avisos[0].mensagem).toBe(`interno cancelou a tarefa Tarefa com avisos. Motivo: ${MOTIVO}`);
     }
     // Dá tempo de qualquer aviso indevido aparecer antes de conferir.
     await new Promise((resolve) => setTimeout(resolve, 400));
-    for (const ctx of [interno, internoAlheio, cliente]) expect(await avisosDe(ctx), ctx.perfil).toHaveLength(0);
+    for (const ctx of [interno, internoAlheio, cliente]) expect(await avisosDe(ctx, titulo), ctx.perfil).toHaveLength(0);
   });
 
   it("recusa motivo vazio, curto ou longo, item fechado, tarefa recorrente e pedido de conclusão pendente, e nada muda", async () => {
@@ -153,7 +156,6 @@ describe("cancelar subtarefa pelo interno", () => {
     const id = await tarefa("Tarefa da subtarefa");
     const irma = await subtarefa(id, "Irmã", { atribuidoAUsuarioId: interno.usuarioId });
     const alvo = await subtarefa(id, "Subtarefa alvo", { atribuidoAUsuarioId: colega.usuarioId });
-    await ownerDb.notificacao.deleteMany({ where: { evento: "TAREFA_CANCELADA" } });
     const resultado = await cancelarItemDoInterno(interno, "SUBTAREFA", alvo, MOTIVO);
     expect(resultado.tarefaId).toBe(id);
     expect((await ownerDb.subtarefa.findUniqueOrThrow({ where: { id: alvo } })).status).toBe("CANCELADO");
@@ -163,9 +165,8 @@ describe("cancelar subtarefa pelo interno", () => {
     expect(historico).toHaveLength(1);
     expect(historico[0]).toMatchObject({ evento: "CANCELADO", antes: "Em andamento", depois: "Cancelado", motivo: MOTIVO });
     for (const ctx of [admin, colega]) {
-      const avisos = await esperarAviso(ctx);
+      const avisos = await esperarAviso(ctx, "Subtarefa cancelada: Subtarefa alvo");
       expect(avisos, ctx.perfil).toHaveLength(1);
-      expect(avisos[0].titulo).toBe("Subtarefa cancelada: Subtarefa alvo");
     }
   });
 
