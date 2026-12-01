@@ -5,7 +5,13 @@
  * da função `responsaveis_da_equipe`, que devolve só o nome, se é externo e o vínculo com a pessoa envolvida. Nenhum valor
  * financeiro, proposta, laudo, e-mail ou telefone entra aqui: os `select` abaixo são explícitos.
  */
+import { correspondeABusca } from "@/lib/busca-lista";
+import { interpretarResponsavel } from "@/lib/filtro-responsavel";
+import { codigoSubtarefa, codigoTarefa } from "@/lib/identificadores-hierarquicos";
+import { situacaoDoItem } from "@/lib/lista-tarefas";
+import { tipoNaLista, type TipoLista } from "@/lib/minhas-tarefas-lista";
 import { comContextoDeUsuario, type ContextoUsuario } from "@/lib/prisma-app";
+import { contarSituacoes, type FiltroSituacao } from "@/lib/situacao-prazo";
 import { emConferenciaDesde, PEDIDO_PENDENTE_PARA_PRAZO } from "@/lib/prazo-em-conferencia";
 
 export type ResponsavelDoItem = {
@@ -130,3 +136,63 @@ export async function listarItensDaEquipe(ctx: ContextoUsuario) {
 }
 
 export type ItemDaEquipe = Awaited<ReturnType<typeof listarItensDaEquipe>>[number];
+
+/** ID do item (tarefa ou subtarefa) no padrão hierárquico das listas. */
+export const codigoDoItem = (item: ItemDaEquipe) => item.tipo === "tarefa"
+  ? codigoTarefa(item.cliente.numeroIdentificacao, item.projeto.numeroLocal, item.numeroLocal)
+  : codigoSubtarefa(item.cliente.numeroIdentificacao, item.projeto.numeroLocal, item.tarefaNumeroLocal, item.numeroLocal);
+
+/** Quem responde pelo item, no texto da linha: "Você", o nome, e "(externo)" quando é colaborador externo. */
+export const textoDosResponsaveis = (item: ItemDaEquipe) => item.responsaveis.length === 0
+  ? "sem responsável"
+  : item.responsaveis.map((r) => (r.voce ? "Você" : r.externo ? `${r.nome} (externo)` : r.nome)).join(", ");
+
+export type ParametrosSelecaoEquipe = {
+  busca: string;
+  clienteId: string;
+  projetoId: string;
+  tipo: TipoLista;
+  /** Valor cru do parâmetro `responsavel` da URL (`usuario:<id>`, `pessoa:<id>`, `sem`). */
+  responsavel: string | string[] | undefined;
+  situacao: FiltroSituacao;
+  mostrarConcluidas: boolean;
+};
+
+/**
+ * Seleção da aba "Da equipe": busca, cliente, projeto, responsável, tipo e situação do prazo sobre os itens que a consulta já
+ * entregou. É lógica pura: a tela e o PDF chamam esta mesma função, então a exportação traz exatamente a lista que a tela mostra.
+ */
+export function selecionarItensDaEquipe(todos: readonly ItemDaEquipe[], parametros: ParametrosSelecaoEquipe, diasAmareloAte: number) {
+  const { busca, clienteId, projetoId, tipo, responsavel, situacao, mostrarConcluidas } = parametros;
+  const filtroResponsavel = interpretarResponsavel(responsavel);
+  const clientes = [...new Map(todos.map((i) => [i.cliente.id, i.cliente.razaoSocial])).entries()]
+    .map(([id, razaoSocial]) => ({ id, razaoSocial }))
+    .sort((a, b) => a.razaoSocial.localeCompare(b.razaoSocial, "pt-BR"));
+  const projetos = [...new Map(todos.map((i) => [i.projeto.id, { id: i.projeto.id, nome: i.projeto.nome, cliente: { id: i.cliente.id } }])).values()]
+    .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  const responsaveis = [...new Map(todos.flatMap((i) => i.responsaveis).map((r) => [r.valor, { valor: r.valor, nome: r.voce ? `${r.nome} (você)` : r.nome }])).values()]
+    .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+
+  const daSelecao = todos.filter((item) =>
+    (!clienteId || item.cliente.id === clienteId)
+    && (!projetoId || item.projeto.id === projetoId)
+    && correspondeABusca(busca, [item.titulo, item.tarefaNome ?? "", item.projeto.nome, item.cliente.razaoSocial, codigoDoItem(item)])
+    && (filtroResponsavel.tipo === "todos"
+      || (filtroResponsavel.tipo === "sem" ? item.responsaveis.length === 0
+        : filtroResponsavel.tipo === "invalido" ? false
+          : item.responsaveis.some((r) => r.valor === `${filtroResponsavel.tipo}:${filtroResponsavel.id}`))));
+  const contagemTipo = {
+    todos: daSelecao.length,
+    tarefas: daSelecao.filter((i) => i.tipo === "tarefa").length,
+    subtarefas: daSelecao.filter((i) => i.tipo === "subtarefa").length,
+  };
+  const comSituacao = daSelecao
+    .filter((item) => tipoNaLista(item.tipo, tipo))
+    .map((item) => ({ item, situacao: situacaoDoItem({ prazo: item.prazo, status: item.status, ativo: true, emConferenciaDesde: item.emConferenciaDesde }, diasAmareloAte) }))
+    // Concluídas e canceladas só aparecem com "Mostrar concluídas e canceladas".
+    .filter(({ situacao: situacaoDoItemAtual }) => mostrarConcluidas || situacaoDoItemAtual !== "fechado");
+  const contagens = contarSituacoes(comSituacao.map(({ situacao: s }) => s));
+  const visiveis = (situacao === "todos" ? comSituacao : comSituacao.filter(({ situacao: s }) => s === situacao))
+    .sort((a, b) => Number(a.situacao === "fechado") - Number(b.situacao === "fechado"));
+  return { clientes, projetos, responsaveis, contagemTipo, contagens, visiveis };
+}

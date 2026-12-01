@@ -136,4 +136,25 @@ test("o interno vê o que é da equipe, só para leitura, e comenta na tarefa e 
   await expect(page.getByRole("link", { name: nome("Tarefa minha") })).toBeVisible();
   expect(await semRolagemLateral(page), "aba Da equipe a 1280 px").toBe(true);
   expect(tarefaMinhaId).not.toBe("");
+
+  // PDF do colaborador: o botão leva a aba e os filtros, e os três arquivos saem de verdade (a sessão é a do navegador).
+  await expect(page.getByRole("link", { name: "Exportar PDF" })).toHaveAttribute("href", /\/api\/exportacao-pdf\/minhas-tarefas\?.*aba=equipe/);
+  for (const rota of [
+    "/api/exportacao-pdf/minhas-tarefas?aba=equipe",
+    "/api/exportacao-pdf/minhas-tarefas",
+    "/api/exportacao-pdf/meus-projetos",
+    `/api/exportacao-pdf/meu-projeto?id=${projetoId}`,
+  ]) {
+    const resposta = await page.request.get(rota);
+    expect(resposta.status(), rota).toBe(200);
+    expect(resposta.headers()["content-type"], rota).toBe("application/pdf");
+    expect((await resposta.body()).subarray(0, 4).toString(), rota).toBe("%PDF");
+  }
+  // As listas da administração seguem negadas ao colaborador.
+  expect((await page.request.get("/api/exportacao-pdf/tarefas")).status()).toBe(403);
+  await page.goto("/meus-projetos");
+  await expect(page.getByRole("link", { name: "Exportar PDF" })).toHaveAttribute("href", /\/api\/exportacao-pdf\/meus-projetos/);
+  await page.goto(`/meus-projetos/${projetoId}`);
+  await expect(page.getByRole("link", { name: "Exportar PDF" })).toHaveAttribute("href", `/api/exportacao-pdf/meu-projeto?id=${projetoId}`);
+  expect(await semRolagemLateral(page), "projeto com o botão a 1280 px").toBe(true);
 });

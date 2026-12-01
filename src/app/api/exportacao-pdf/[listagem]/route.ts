@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { gerarExportacaoColaboradorPdf, LISTAGENS_DO_COLABORADOR, type ListagemColaborador } from "@/lib/exportacao-pdf-colaborador";
 import { gerarExportacaoTarefasPdf } from "@/lib/exportacao-pdf-tarefas";
 import { obterContexto } from "@/server/auth/contexto";
 
@@ -10,7 +11,9 @@ export async function GET(
   { params }: { params: Promise<{ listagem: string }> },
 ) {
   const { listagem } = await params;
-  if (listagem !== "tarefas" && listagem !== "subtarefas" && listagem !== "projetos" && listagem !== "agenda" && listagem !== "projeto") {
+  const daAdministracao = listagem === "tarefas" || listagem === "subtarefas" || listagem === "projetos" || listagem === "agenda" || listagem === "projeto";
+  const doColaborador = LISTAGENS_DO_COLABORADOR.includes(listagem);
+  if (!daAdministracao && !doColaborador) {
     return Response.json({ erro: "Listagem inválida." }, { status: 404 });
   }
 
@@ -23,12 +26,15 @@ export async function GET(
     }
     throw erro;
   }
-  if (contexto.perfil !== "ADMIN") {
-    return Response.json({ erro: "Exportação disponível somente para a administração." }, { status: 403 });
+  // Cada listagem tem o seu perfil: a administração exporta as listas dela; o colaborador interno, só as próprias (com o escopo dele).
+  if (daAdministracao ? contexto.perfil !== "ADMIN" : contexto.perfil !== "ADMIN_INTERNO") {
+    return Response.json({ erro: daAdministracao ? "Exportação disponível somente para a administração." : "Exportação disponível somente para o colaborador interno." }, { status: 403 });
   }
 
   try {
-    const pdf = await gerarExportacaoTarefasPdf(contexto, request.nextUrl.searchParams, listagem);
+    const pdf = daAdministracao
+      ? await gerarExportacaoTarefasPdf(contexto, request.nextUrl.searchParams, listagem as "tarefas" | "subtarefas" | "projetos" | "agenda" | "projeto")
+      : await gerarExportacaoColaboradorPdf(contexto, request.nextUrl.searchParams, listagem as ListagemColaborador);
     return new Response(new Uint8Array(pdf), {
       headers: {
         "Content-Type": "application/pdf",

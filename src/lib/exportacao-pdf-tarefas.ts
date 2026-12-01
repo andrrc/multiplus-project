@@ -37,7 +37,7 @@ type Celula = {
   algarismos?: boolean;
   tom?: TomPrazo;
 };
-type Linha = Celula[];
+export type Linha = Celula[];
 type FiltrosExportacao = FiltrosPrazos & { incluirConcluidas: boolean; responsavel?: string | string[]; busca: string; ordem: OrdemLista; situacaoPrazo: FiltroSituacao };
 
 const CORES = {
@@ -55,7 +55,7 @@ const MARGEM = 40;
 const FONTES = path.join(process.cwd(), "src", "app", "fonts", "pdf-exportacao");
 const LOGO = path.join(process.cwd(), "public", "logo-multiplus.png");
 
-function validarIdParametro(params: URLSearchParams, nome: string): string | undefined {
+export function validarIdParametro(params: URLSearchParams, nome: string): string | undefined {
   const valores = params.getAll(nome);
   if (valores.length > 1) throw new Error(`O filtro ${nome} foi informado mais de uma vez.`);
   const valor = valores[0]?.trim();
@@ -146,7 +146,7 @@ export function indicadorPrazo(prazo: Date | null, status: string, limites: { di
   };
 }
 
-const STATUS_TAREFA: Record<string, string> = {
+export const STATUS_TAREFA: Record<string, string> = {
   A_INICIAR: "A iniciar",
   EM_ANDAMENTO: "Em andamento",
   AGUARDANDO_DOCUMENTO_CLIENTE: "Aguardando documento do cliente",
@@ -158,14 +158,14 @@ const STATUS_TAREFA: Record<string, string> = {
   CANCELADO: "Cancelada",
 };
 
-const STATUS_PROJETO: Record<string, string> = {
+export const STATUS_PROJETO: Record<string, string> = {
   A_INICIAR: "A iniciar",
   EM_ANDAMENTO: "Em andamento",
   CONCLUIDO: "Concluído",
   CANCELADO: "Cancelado",
 };
 
-const STATUS_SUBTAREFA: Record<string, string> = {
+export const STATUS_SUBTAREFA: Record<string, string> = {
   EM_ANDAMENTO: "Em andamento",
   CONCLUIDO: "Concluída",
   CANCELADO: "Cancelada",
@@ -348,7 +348,7 @@ function desenharRodape(doc: PDFKit.PDFDocument, pagina: number, total: number, 
   desenharTextoComAlgarismos(doc, rotulo, largura - MARGEM - 105, altura - 24, 105, 7, CORES.cinza, true);
 }
 
-function gerarBufferPdf(
+export function gerarBufferPdf(
   titulo: string,
   contagem: string,
   resumoFiltros: string,
@@ -411,7 +411,7 @@ function gerarBufferPdf(
 const COLUNAS_PROJETOS = ["Projeto", "Cliente", "Proposta", "ID", "Progresso", "Prazo", "Status"];
 const LARGURAS_PROJETOS = [170, 140, 70, 78, 70, 120, 114];
 
-function valorUnico(params: URLSearchParams, nome: string): string | undefined {
+export function valorUnico(params: URLSearchParams, nome: string): string | undefined {
   const valores = params.getAll(nome);
   if (valores.length > 1) throw new Error(`O filtro ${nome} foi informado mais de uma vez.`);
   return valores[0]?.trim() || undefined;

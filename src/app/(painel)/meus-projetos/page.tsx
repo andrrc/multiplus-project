@@ -9,6 +9,8 @@ import { AnelProgresso, StatusPonto, Vazio } from "@/ui/lista";
 import { interpretarBuscaLista } from "@/lib/busca-lista";
 import { interpretarOrdemMeusProjetos, interpretarSituacaoMeusProjetos, prepararMeusProjetos, proximaEntrega, tarefaEmAberto } from "@/lib/lista-meus-projetos";
 import { FiltrosMeusProjetos } from "./filtros-meus-projetos";
+import { botaoSecundario } from "@/ui/botoes";
+import { urlExportacaoPdf } from "@/lib/filtro-responsavel";
 
 const status: Record<string, string> = { A_INICIAR: "A iniciar", EM_ANDAMENTO: "Em andamento", CONCLUIDO: "Concluído", CANCELADO: "Cancelado" };
 const data = (v: Date | null) => v ? new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" }).format(v) : null;
@@ -30,7 +32,15 @@ export default async function MeusProjetosPage({ searchParams }: { searchParams:
 
   return (
     <div className="w-full max-w-[1280px]">
-      <h1 className="text-2xl">Meus projetos</h1>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <h1 className="text-2xl">Meus projetos</h1>
+        {/* A exportação leva os mesmos filtros da tela e só o que o colaborador enxerga (sem valor nem proposta). */}
+        <Link
+          href={urlExportacaoPdf("/api/exportacao-pdf/meus-projetos", { cliente: clienteId, busca, situacao: situacao === "ativos" ? undefined : situacao, ordem: ordem === "prazo" ? undefined : ordem })}
+          className={botaoSecundario}
+          title="Exporta a lista com os filtros aplicados"
+        >Exportar PDF</Link>
+      </div>
       <p className="mt-1 text-sm text-cinza">Projetos em que você tem uma tarefa ou subtarefa atribuída.</p>
       <FiltrosMeusProjetos
         key={`${clienteId}|${situacao}|${ordem}`}

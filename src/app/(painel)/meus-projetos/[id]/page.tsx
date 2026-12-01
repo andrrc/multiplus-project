@@ -9,6 +9,8 @@ import { calcularDiasRestantes } from "@/lib/datas";
 import { codigoProjeto } from "@/lib/identificadores-hierarquicos";
 import { BlocoLateral, Cartao, CartaoLateral, CelulaResumo, FaixaResumo, Trilha } from "@/ui/cartao";
 import { CelulaPrazo, StatusPonto } from "@/ui/lista";
+import { botaoSecundario } from "@/ui/botoes";
+import { urlExportacaoPdf } from "@/lib/filtro-responsavel";
 import { Comentarios } from "@/app/(painel)/projetos/comentarios";
 
 const status: Record<string, string> = { A_INICIAR: "A iniciar", EM_ANDAMENTO: "Em andamento", CONCLUIDO: "Concluído", CANCELADO: "Cancelado" };
@@ -37,7 +39,11 @@ export default async function MeuProjetoDetalhePage({ params }: { params: Promis
           <span className="tabular-nums">{codigoProjeto(p.cliente.numeroIdentificacao, p.numeroLocal)}</span>
         </div>
       </div>
-      <StatusPonto status={p.status}>{status[p.status] ?? p.status}</StatusPonto>
+      <div className="flex shrink-0 flex-wrap items-center gap-3">
+        <StatusPonto status={p.status}>{status[p.status] ?? p.status}</StatusPonto>
+        {/* Só o resumo e as tarefas do projeto: o colaborador não exporta valor nem proposta. */}
+        <Link href={urlExportacaoPdf("/api/exportacao-pdf/meu-projeto", { id })} className={botaoSecundario} title="Exporta o resumo do projeto e as tarefas ativas">Exportar PDF</Link>
+      </div>
     </div>
 
     <FaixaResumo rotulo="Resumo do projeto" colunas={3}>

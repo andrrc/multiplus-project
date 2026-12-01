@@ -5,17 +5,18 @@ import { auth } from "@/server/auth";
 import { exigirAcessoARota } from "@/server/auth/contexto";
 import { listarSubtarefasAtribuidas, listarTarefasAtribuidas } from "@/lib/projetos-tarefas";
 import { concluirSubtarefaFormAction, concluirTarefaFormAction } from "@/app/(painel)/projetos/actions";
-import { acaoDaLinha, interpretarAba, interpretarTipoLista, ROTULOS_STATUS_LISTA as status, tipoNaLista } from "@/lib/minhas-tarefas-lista";
+import { acaoDaLinha, interpretarAba, interpretarTipoLista, ROTULOS_STATUS_LISTA as status } from "@/lib/minhas-tarefas-lista";
 import { AbasMinhasTarefas } from "./abas";
 import { TelaEquipe, type ParametrosEquipe } from "./tela-equipe";
-import { botaoSecundarioPequeno } from "@/ui/botoes";
+import { selecionarMinhas, type SubtarefaMinha, type TarefaMinha } from "@/lib/minhas-tarefas-selecao";
+import { botaoSecundario, botaoSecundarioPequeno } from "@/ui/botoes";
+import { urlExportacaoPdf } from "@/lib/filtro-responsavel";
 import Link from "next/link";
 import { buscarLimitesSemaforo } from "@/lib/semaforo";
 import { codigoSubtarefa, codigoTarefa } from "@/lib/identificadores-hierarquicos";
-import { contarSituacoes, interpretarSituacao, rotulosSituacao } from "@/lib/situacao-prazo";
+import { interpretarSituacao, rotulosSituacao } from "@/lib/situacao-prazo";
 import { FiltrosListagens } from "../filtros-listagens";
-import { correspondeABusca, interpretarBuscaLista } from "@/lib/busca-lista";
-import { buscarEOrdenarTarefas, situacaoDoItem } from "@/lib/lista-tarefas";
+import { interpretarBuscaLista } from "@/lib/busca-lista";
 import { TelaTarefasExterno } from "./tela-externo";
 import { CelulaLista, CelulaPrazo, LinhaLista, StatusPonto, TabelaLista, TextoPrincipal, TextoSecundario, TituloLinha, Vazio } from "@/ui/lista";
 
@@ -49,6 +50,42 @@ type LinhaMinhas = {
   acao: ReturnType<typeof acaoDaLinha>;
 };
 
+/** Linha da lista para uma tarefa do colaborador. */
+const linhaDaTarefa = (t: TarefaMinha): LinhaMinhas => ({
+    chave: `tarefa:${t.id}`,
+    tipo: "tarefa",
+    id: t.id,
+    titulo: t.nome,
+    codigo: codigoTarefa(t.projeto.cliente.numeroIdentificacao, t.projeto.numeroLocal, t.numeroLocal),
+    complemento: t.subtarefas.length > 0 ? `${t.subtarefas.filter((s) => s.status === "CONCLUIDO").length}/${t.subtarefas.length} subtarefas` : undefined,
+    aguardam: t._count.subtarefas,
+    projeto: { nome: t.projeto.nome },
+    cliente: { razaoSocial: t.projeto.cliente.razaoSocial },
+    prazo: t.prazo,
+    status: t.status,
+    emConferenciaDesde: t.emConferenciaDesde,
+    aguardandoOutras: t.aguardandoOutras,
+    acao: acaoDaLinha({ tipo: "tarefa", meu: t.meu, status: t.status, ativo: t.ativo, comprovanteExigido: t.comprovanteExigido, pedidoPendente: t.solicitacoesConclusao.length > 0 }),
+});
+
+/** Linha da lista para uma subtarefa do colaborador. */
+const linhaDaSubtarefa = (s: SubtarefaMinha): LinhaMinhas => ({
+    chave: `subtarefa:${s.id}`,
+    tipo: "subtarefa",
+    id: s.id,
+    titulo: s.titulo,
+    codigo: codigoSubtarefa(s.tarefa.projeto.cliente.numeroIdentificacao, s.tarefa.projeto.numeroLocal, s.tarefa.numeroLocal, s.numeroLocal),
+    tarefaOrigem: { id: s.tarefa.id, nome: s.tarefa.nome },
+    aguardam: 0,
+    projeto: { nome: s.tarefa.projeto.nome },
+    cliente: { razaoSocial: s.tarefa.projeto.cliente.razaoSocial },
+    prazo: s.prazo,
+    status: s.status,
+    emConferenciaDesde: s.emConferenciaDesde,
+    aguardandoOutras: false,
+    acao: acaoDaLinha({ tipo: "subtarefa", meu: true, status: s.status, ativo: s.ativo, comprovanteExigido: s.comprovanteExigido, pedidoPendente: s.pedidoPendente }),
+});
+
 export default async function MinhasTarefasPage({ searchParams }: { searchParams: Promise<{ situacao?: string | string[]; busca?: string | string[]; cliente?: string; projeto?: string; aguardando?: string; tipo?: string | string[]; aba?: string | string[]; responsavel?: string | string[]; todos?: string }> }) {
   const ctx = await exigirAcessoARota("/minhas-tarefas");
   const parametros = await searchParams;
@@ -59,7 +96,24 @@ export default async function MinhasTarefasPage({ searchParams }: { searchParams
     const limitesEquipe = await buscarLimitesSemaforo(ctx);
     return (
       <div className="w-full max-w-[1280px]">
-        <h1 className="text-2xl">Minhas tarefas</h1>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <h1 className="text-2xl">Minhas tarefas</h1>
+          {/* A exportação leva a aba e os filtros da tela. */}
+          <Link
+            href={urlExportacaoPdf("/api/exportacao-pdf/minhas-tarefas", {
+              aba: "equipe",
+              cliente: typeof cliente === "string" ? cliente : undefined,
+              projeto: typeof projeto === "string" ? projeto : undefined,
+              responsavel: typeof parametros.responsavel === "string" ? parametros.responsavel : undefined,
+              busca: typeof buscaParametro === "string" ? buscaParametro : undefined,
+              situacao: typeof situacaoParametro === "string" ? situacaoParametro : undefined,
+              tipo: typeof tipoParametro === "string" ? tipoParametro : undefined,
+              todos: parametros.todos === "1" ? "1" : undefined,
+            })}
+            className={botaoSecundario}
+            title="Exporta a lista com os filtros aplicados"
+          >Exportar PDF</Link>
+        </div>
         <p className="mt-1 text-sm text-cinza">Tudo o que está aberto nos projetos atribuídos a você, de todos os responsáveis. Aqui você só consulta e confere.</p>
         <AbasMinhasTarefas atual="equipe" />
         <div className="mt-4"><TelaEquipe ctx={ctx} parametros={parametros as ParametrosEquipe} limites={limitesEquipe} /></div>
@@ -79,81 +133,36 @@ export default async function MinhasTarefasPage({ searchParams }: { searchParams
     return <TelaTarefasExterno nome={sessao?.user?.name ?? ""} tarefas={tarefas} limites={limites} />;
   }
 
-  // Busca, cliente e projeto valem sobre as tarefas e subtarefas que a consulta já entregou a este colaborador.
+  // Busca, cliente, projeto, tipo e situação valem sobre as tarefas e subtarefas que a consulta já entregou a este colaborador.
+  // A seleção é a mesma função que o PDF usa, então a exportação traz a lista que a tela mostra.
   const busca = interpretarBuscaLista(buscaParametro);
   const clienteId = typeof cliente === "string" ? cliente : "";
   const projetoId = typeof projeto === "string" ? projeto : "";
   const tipoFiltro = interpretarTipoLista(tipoParametro);
-  const projetosDoColaborador = [...tarefas.map((t) => t.projeto), ...subtarefasDoColaborador.map((s) => s.tarefa.projeto)];
-  const clientes = [...new Map(projetosDoColaborador.map((p) => [p.cliente.id, p.cliente.razaoSocial])).entries()]
-    .map(([id, razaoSocial]) => ({ id, razaoSocial }))
-    .sort((a, b) => a.razaoSocial.localeCompare(b.razaoSocial, "pt-BR"));
-  const projetos = [...new Map(projetosDoColaborador.map((p) => [p.id, { id: p.id, nome: p.nome, cliente: { id: p.cliente.id } }])).values()]
-    .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
-  const naSelecao = (p: { id: string; cliente: { id: string } }) => (!clienteId || p.cliente.id === clienteId) && (!projetoId || p.id === projetoId);
-  const tarefasDaSelecao = buscarEOrdenarTarefas(tarefas.filter((t) => naSelecao(t.projeto)), busca, null);
-  const subtarefasDaSelecao = subtarefasDoColaborador.filter((s) => naSelecao(s.tarefa.projeto) && correspondeABusca(busca, [
-    s.titulo, s.tarefa.nome, s.tarefa.projeto.nome, s.tarefa.projeto.cliente.razaoSocial,
-    codigoSubtarefa(s.tarefa.projeto.cliente.numeroIdentificacao, s.tarefa.projeto.numeroLocal, s.tarefa.numeroLocal, s.numeroLocal),
-  ]));
-
-  // "Aguardando outras pessoas" é um filtro à parte da situação do prazo e vale só para tarefas: o botão conta as da seleção atual.
   const soAguardando = aguardando === "1";
-  const totalAguardando = tarefasDaSelecao.filter((tarefa) => tarefa.aguardandoOutras).length;
-
-  const linhasTarefa: LinhaMinhas[] = (soAguardando ? tarefasDaSelecao.filter((tarefa) => tarefa.aguardandoOutras) : tarefasDaSelecao).map((t) => ({
-    chave: `tarefa:${t.id}`,
-    tipo: "tarefa",
-    id: t.id,
-    titulo: t.nome,
-    codigo: codigoTarefa(t.projeto.cliente.numeroIdentificacao, t.projeto.numeroLocal, t.numeroLocal),
-    complemento: t.subtarefas.length > 0 ? `${t.subtarefas.filter((s) => s.status === "CONCLUIDO").length}/${t.subtarefas.length} subtarefas` : undefined,
-    aguardam: t._count.subtarefas,
-    projeto: { nome: t.projeto.nome },
-    cliente: { razaoSocial: t.projeto.cliente.razaoSocial },
-    prazo: t.prazo,
-    status: t.status,
-    emConferenciaDesde: t.emConferenciaDesde,
-    aguardandoOutras: t.aguardandoOutras,
-    acao: acaoDaLinha({ tipo: "tarefa", meu: t.meu, status: t.status, ativo: t.ativo, comprovanteExigido: t.comprovanteExigido, pedidoPendente: t.solicitacoesConclusao.length > 0 }),
-  }));
-  const linhasSubtarefa: LinhaMinhas[] = soAguardando ? [] : subtarefasDaSelecao.map((s) => ({
-    chave: `subtarefa:${s.id}`,
-    tipo: "subtarefa",
-    id: s.id,
-    titulo: s.titulo,
-    codigo: codigoSubtarefa(s.tarefa.projeto.cliente.numeroIdentificacao, s.tarefa.projeto.numeroLocal, s.tarefa.numeroLocal, s.numeroLocal),
-    tarefaOrigem: { id: s.tarefa.id, nome: s.tarefa.nome },
-    aguardam: 0,
-    projeto: { nome: s.tarefa.projeto.nome },
-    cliente: { razaoSocial: s.tarefa.projeto.cliente.razaoSocial },
-    prazo: s.prazo,
-    status: s.status,
-    emConferenciaDesde: s.emConferenciaDesde,
-    aguardandoOutras: false,
-    acao: acaoDaLinha({ tipo: "subtarefa", meu: true, status: s.status, ativo: s.ativo, comprovanteExigido: s.comprovanteExigido, pedidoPendente: s.pedidoPendente }),
-  }));
-  const contagemTipo = { todos: linhasTarefa.length + linhasSubtarefa.length, tarefas: linhasTarefa.length, subtarefas: linhasSubtarefa.length };
-
-  // Cada item recebe sua situação de prazo; as contagens dos botões usam a lista antes desse filtro, já no tipo escolhido.
   const situacaoFiltro = interpretarSituacao(situacaoParametro);
-  const itens = [...linhasTarefa, ...linhasSubtarefa]
-    .filter((linha) => tipoNaLista(linha.tipo, tipoFiltro))
-    .map((linha) => ({
-      linha,
-      situacao: situacaoDoItem({ prazo: linha.prazo, status: linha.status, ativo: true, emConferenciaDesde: linha.emConferenciaDesde }, limites.diasAmareloAte),
-    }))
-    // Prazo mais próximo primeiro, sem prazo no fim; a ordenação é estável, então tarefa e subtarefa de mesmo prazo mantêm a ordem.
-    .sort((a, b) => (a.linha.prazo?.getTime() ?? Infinity) - (b.linha.prazo?.getTime() ?? Infinity));
-  const contagens = contarSituacoes(itens.map((item) => item.situacao));
-  // Itens abertos vêm antes dos concluídos e cancelados, mantendo a ordem de prazo dentro de cada grupo.
-  const visiveis = (situacaoFiltro === "todos" ? itens : itens.filter((item) => item.situacao === situacaoFiltro))
-    .sort((a, b) => Number(a.situacao === "fechado") - Number(b.situacao === "fechado"));
+  const selecao = selecionarMinhas(tarefas, subtarefasDoColaborador, { busca, clienteId, projetoId, tipo: tipoFiltro, situacao: situacaoFiltro, soAguardando }, limites.diasAmareloAte);
+  const { clientes, projetos, totalAguardando, contagemTipo, contagens } = selecao;
+  const visiveis = selecao.visiveis.map(({ item, situacao }) => ({ linha: item.tipo === "tarefa" ? linhaDaTarefa(item.tarefa) : linhaDaSubtarefa(item.subtarefa), situacao }));
   const semItens = tarefas.length === 0 && subtarefasDoColaborador.length === 0;
 
   return (
     <div className="w-full max-w-[1280px]">
-      <h1 className="text-2xl">Minhas tarefas</h1>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <h1 className="text-2xl">Minhas tarefas</h1>
+        {ctx.perfil === "ADMIN_INTERNO" && (
+          <Link
+            href={urlExportacaoPdf("/api/exportacao-pdf/minhas-tarefas", {
+              cliente: clienteId, projeto: projetoId, busca,
+              situacao: situacaoFiltro === "todos" ? undefined : situacaoFiltro,
+              tipo: tipoFiltro === "todos" ? undefined : tipoFiltro,
+              aguardando: soAguardando ? "1" : undefined,
+            })}
+            className={botaoSecundario}
+            title="Exporta a lista com os filtros aplicados"
+          >Exportar PDF</Link>
+        )}
+      </div>
       <p className="mt-1 text-sm text-cinza">Tarefas e subtarefas em que você é o responsável, em ordem de prazo.</p>
       {ctx.perfil === "ADMIN_INTERNO" && <AbasMinhasTarefas atual="minhas" />}
 
