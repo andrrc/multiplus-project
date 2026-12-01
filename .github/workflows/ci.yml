@@ -128,13 +128,19 @@ jobs:
           # A versão do Playwright vem do lock: navegador novo só quando ela muda.
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
 
-      - name: Instalar o navegador (cache vazio)
-        if: steps.navegador.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps chromium
+      - name: Instalar o navegador
+        # Com o cache cheio isto só confere; com o cache vazio baixa o Chromium.
+        run: npx playwright install chromium
 
-      - name: Instalar só as dependências do sistema (navegador em cache)
-        if: steps.navegador.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium
+      - name: Garantir as dependências do sistema do navegador
+        # O runner já traz o Chrome e quase todas as bibliotecas dele. O `install-deps` roda `apt-get update` e instala
+        # dezenas de pacotes (de 1 a 4 minutos, conforme o espelho do momento), então só roda se o Chromium não abrir.
+        run: |
+          if node -e "const { chromium } = require('@playwright/test'); chromium.launch().then((b) => b.close()).catch(() => process.exit(1))"; then
+            echo "O Chromium já abre: as dependências do sistema estão presentes."
+          else
+            npx playwright install-deps chromium
+          fi
 
       - name: Jornadas no navegador
         run: npx playwright test --shard=${{ matrix.parte }}
