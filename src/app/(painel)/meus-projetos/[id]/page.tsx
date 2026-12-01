@@ -9,6 +9,7 @@ import { calcularDiasRestantes } from "@/lib/datas";
 import { codigoProjeto } from "@/lib/identificadores-hierarquicos";
 import { BlocoLateral, Cartao, CartaoLateral, CelulaResumo, FaixaResumo, Trilha } from "@/ui/cartao";
 import { CelulaPrazo, StatusPonto } from "@/ui/lista";
+import { Comentarios } from "@/app/(painel)/projetos/comentarios";
 
 const status: Record<string, string> = { A_INICIAR: "A iniciar", EM_ANDAMENTO: "Em andamento", CONCLUIDO: "Concluído", CANCELADO: "Cancelado" };
 const taskStatus: Record<string, string> = { A_INICIAR: "A iniciar", EM_ANDAMENTO: "Em andamento", AGUARDANDO_DOCUMENTO_CLIENTE: "Aguardando documento", VISITA_REUNIAO_AGENDADA: "Visita/reunião agendada", PROTOCOLADO: "Protocolado", SOB_ANALISE_ORGAO_AMBIENTAL: "Sob análise do órgão", COM_EXIGENCIA_A_CUMPRIR: "Com exigência", CONCLUIDO: "Concluída", CANCELADO: "Cancelada" };
@@ -56,6 +57,7 @@ export default async function MeuProjetoDetalhePage({ params }: { params: Promis
     </FaixaResumo>
 
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+      <div className="flex min-w-0 flex-col gap-6">
       <Cartao titulo="Tarefas do projeto" semMargem>
         {p.tarefas.length === 0 ? <p className="px-5 py-8 text-center text-sm text-cinza">Nenhuma tarefa disponível.</p> : (
           <ul>
@@ -77,6 +79,9 @@ export default async function MeuProjetoDetalhePage({ params }: { params: Promis
           </ul>
         )}
       </Cartao>
+
+      <Comentarios alvo={{ projetoId: p.id }} nivel="projeto" entidadeId={p.id} />
+      </div>
 
       <CartaoLateral>
         <BlocoLateral titulo="Documentos">

@@ -124,6 +124,7 @@ export default async function MinhaTarefaDetalhePage({ params, searchParams }: {
     </FaixaResumo>
 
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+      <div className="flex min-w-0 flex-col gap-6">
       <Cartao
         titulo={<>Subtarefas <span className="rounded-full bg-papel px-2 py-px text-xs font-semibold tabular-nums text-ink">{subtarefasConcluidas}/{t.subtarefas.length}</span></>}
         semMargem
@@ -181,6 +182,10 @@ export default async function MinhaTarefaDetalhePage({ params, searchParams }: {
           </details>
         ))}
       </Cartao>
+
+      {/* Só a equipe comenta no nível da tarefa: o externo tem a conversa por item (mensagens) e não lê comentários. */}
+      {ctx.perfil === "ADMIN_INTERNO" && <Comentarios alvo={{ tarefaId: id }} nivel="tarefa" entidadeId={id} />}
+      </div>
 
       {t.descricao && (
         <CartaoLateral>

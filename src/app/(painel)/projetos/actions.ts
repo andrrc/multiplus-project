@@ -352,9 +352,10 @@ export async function criarComentarioAction(formData: FormData): Promise<void> {
     usuarioIds: destinatariosDeAviso.filter((usuarioId) => usuarioId !== ctx.usuarioId),
     urlCliente,
   });
-  if (nivel === "projeto") revalidatePath(`/projetos/${id}`);
-  if (nivel === "tarefa") revalidatePath(`/tarefas/${id}`);
-  if (nivel === "subtarefa") revalidatePath(`/tarefas/${texto(formData, "tarefaId")}`);
+  // A administração e o colaborador interno abrem o mesmo registro por rotas diferentes: atualiza as duas.
+  if (nivel === "projeto") { revalidatePath(`/projetos/${id}`); revalidatePath(`/meus-projetos/${id}`); }
+  if (nivel === "tarefa") { revalidatePath(`/tarefas/${id}`); revalidatePath(`/minhas-tarefas/${id}`); }
+  if (nivel === "subtarefa") { revalidatePath(`/tarefas/${texto(formData, "tarefaId")}`); revalidatePath(`/minhas-tarefas/${texto(formData, "tarefaId")}`); }
 }
 
 export async function atualizarSubtarefaAction(subtarefaId: string, formData: FormData) {

@@ -65,14 +65,15 @@ export async function listarUsuariosMencionaveis(ctx: ContextoUsuario, alvo: Alv
 }
 
 export async function listarComentarios(ctx: ContextoUsuario, alvo: AlvoComentario) {
-  // A RLS decide quais comentários do alvo o usuário atual pode consultar.
-  const comentarios = await comContextoDeUsuario(ctx, (tx) =>
-    tx.comentario.findMany({
-      where: alvo,
-      include: { autor: { select: { nome: true, perfil: true } } },
-      orderBy: { criadoEm: "asc" },
-    }),
-  );
+  // A RLS decide quais comentários do alvo o usuário atual pode consultar. O nome do autor vem de uma função do banco,
+  // porque quem não é administrador só lê a própria linha de usuários e a relação voltaria nula.
+  const { comentarios, nomesDosAutores } = await comContextoDeUsuario(ctx, async (tx) => {
+    const lidos = await tx.comentario.findMany({ where: alvo, orderBy: { criadoEm: "asc" } });
+    const autores = lidos.length
+      ? await tx.$queryRaw<{ comentario_id: string; nome: string }[]>`SELECT comentario_id, nome FROM nomes_dos_autores_de_comentarios(${lidos.map((c) => c.id)}::text[])`
+      : [];
+    return { comentarios: lidos, nomesDosAutores: new Map(autores.map((a) => [a.comentario_id, a.nome])) };
+  });
   // Busca nomes apenas para os ids citados e remove repetições antes da consulta.
   const usuarioIds = [...new Set(comentarios.flatMap((comentario) => comentario.mencoesUsuarioIds))];
   const usuarios = usuarioIds.length
@@ -82,6 +83,7 @@ export async function listarComentarios(ctx: ContextoUsuario, alvo: AlvoComentar
   // Converte os ids salvos em nomes atuais e omite usuários que já não existem.
   return comentarios.map((comentario) => ({
     ...comentario,
+    autor: { nome: nomesDosAutores.get(comentario.id) ?? "Colaborador" },
     nomesMencionados: comentario.mencoesUsuarioIds.map((id) => nomesPorId.get(id)).filter((nome): nome is string => Boolean(nome)),
   }));
 }
