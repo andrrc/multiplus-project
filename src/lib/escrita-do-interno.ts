@@ -7,7 +7,7 @@
 import { StatusTarefa, type Prisma } from "@prisma/client";
 import { comContextoDeUsuario, type ContextoUsuario } from "@/lib/prisma-app";
 import { prisma } from "@/lib/prisma";
-import { dispararNotificacaoAtribuicaoRecebida } from "@/lib/notificacoes";
+import { dispararEventoNotificacao, dispararNotificacaoAtribuicaoRecebida, listarAdministradoresAtivos } from "@/lib/notificacoes";
 
 /** Os sete status que o interno pode escolher; Concluído e Cancelado têm fluxo próprio. */
 export const STATUS_INTERMEDIARIOS_DO_INTERNO: readonly StatusTarefa[] = [
@@ -288,4 +288,39 @@ export async function listarHistoricoDaTarefa(ctx: ContextoUsuario, tarefaId: st
     const titulos = new Map(subtarefas.map((subtarefa) => [subtarefa.id, subtarefa.titulo]));
     return eventos.map(({ subtarefaId, ...evento }) => ({ ...evento, subtarefaTitulo: subtarefaId ? titulos.get(subtarefaId) ?? null : null }));
   });
+}
+
+/** Limite do motivo do cancelamento; o banco confere o mesmo intervalo. */
+export const MOTIVO_DO_CANCELAMENTO = { minimo: 5, maximo: 1000 } as const;
+
+/**
+ * Cancela a tarefa (e as subtarefas em andamento dela) ou a subtarefa, com motivo obrigatório, pela função do banco, que confere
+ * as regras (item aberto, sem pedido de conclusão pendente, tarefa recorrente só da administração) e grava o histórico.
+ * Depois avisa a administração e quem respondia pelos itens cancelados (menos o autor), com o motivo no aviso.
+ */
+export async function cancelarItemDoInterno(ctx: ContextoUsuario, tipo: "TAREFA" | "SUBTAREFA", itemId: string, motivo: string) {
+  exigirInterno(ctx);
+  const resultado = await comContextoDeUsuario(ctx, async (tx) => {
+    const contas = await tx.$queryRaw<{ usuario_id: string }[]>`SELECT usuario_id FROM cancelar_item_pelo_interno(${tipo}, ${itemId}, ${motivo})`;
+    if (tipo === "TAREFA") {
+      const tarefa = await tx.tarefa.findUniqueOrThrow({ where: { id: itemId }, select: { id: true, nome: true } });
+      return { contas, tarefaId: tarefa.id, titulo: tarefa.nome, subtarefa: false };
+    }
+    const subtarefa = await tx.subtarefa.findUniqueOrThrow({ where: { id: itemId }, select: { titulo: true, tarefaId: true } });
+    return { contas, tarefaId: subtarefa.tarefaId, titulo: subtarefa.titulo, subtarefa: true };
+  }).catch((erro) => { throw mensagemDaRegra(erro); });
+
+  const autor = await prisma.usuario.findUnique({ where: { id: ctx.usuarioId }, select: { nome: true } });
+  const administradores = await listarAdministradoresAtivos();
+  const destinatarios = [...new Set([...administradores, ...resultado.contas.map((conta) => conta.usuario_id)])].filter((id) => id !== ctx.usuarioId);
+  const objeto = resultado.subtarefa ? "a subtarefa" : "a tarefa";
+  const resumo = motivo.trim().length > 300 ? `${motivo.trim().slice(0, 297)}...` : motivo.trim();
+  void dispararEventoNotificacao("TAREFA_CANCELADA", {
+    titulo: `${resultado.subtarefa ? "Subtarefa" : "Tarefa"} cancelada: ${resultado.titulo}`,
+    mensagem: `${autor?.nome ?? "Um colaborador interno"} cancelou ${objeto} ${resultado.titulo}. Motivo: ${resumo}`,
+    url: resultado.subtarefa ? `/tarefas/${resultado.tarefaId}?subtarefa=${itemId}` : `/tarefas/${resultado.tarefaId}`,
+    entidadeId: itemId,
+    usuarioIds: destinatarios,
+  });
+  return { tarefaId: resultado.tarefaId };
 }

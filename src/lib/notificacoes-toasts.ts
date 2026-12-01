@@ -57,6 +57,7 @@ export function tipoToastDoEvento(evento: EventoNotificacao): TipoToast {
     case "PRAZO_PROXIMO":
     case "CONCLUSAO_SOLICITADA":
     case "PEDIDO_PRAZO_RECEBIDO":
+    case "TAREFA_CANCELADA":
       return "aviso";
     case "NOVO_COMENTARIO":
     case "ATRIBUICAO_RECEBIDA":

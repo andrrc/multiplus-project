@@ -40,6 +40,8 @@ async function listarDestinatarios(evento: EventoNotificacao, usuarioIds: string
     if (evento === EventoNotificacao.PEDIDO_PRAZO_RESPONDIDO) return perfil === "ADMIN_EXTERNO";
     // A conversa é entre o externo e a equipe: o cliente nunca recebe.
     if (evento === EventoNotificacao.MENSAGEM_ITEM) return perfil !== "CLIENTE";
+    // O cancelamento é assunto da equipe e de quem respondia pelo item: o cliente nunca recebe.
+    if (evento === EventoNotificacao.TAREFA_CANCELADA) return perfil !== "CLIENTE";
     return true;
   });
   // Deduplica ids e limita a consulta a contas ativas dos perfis com preferência configurada.
