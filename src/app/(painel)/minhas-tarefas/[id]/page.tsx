@@ -24,6 +24,11 @@ import { carregarPedidosPrazo } from "@/lib/pedidos-prazo";
 import { CartaoPedidosPrazo } from "./pedido-prazo/cartao";
 import { carregarMensagens } from "@/lib/mensagens-item";
 import { CartaoMensagens } from "./mensagens/cartao";
+import { listarHistoricoDaTarefa, STATUS_INTERMEDIARIOS_DO_INTERNO } from "@/lib/escrita-do-interno";
+import { alterarStatusDoInternoAction } from "../escrita-actions";
+import { CartaoHistorico } from "../../historico-item";
+import { ROTULOS_STATUS_LISTA } from "@/lib/minhas-tarefas-lista";
+import { inputClass } from "@/ui/campo";
 
 const status: Record<StatusSubtarefa, string> = { EM_ANDAMENTO: "Em andamento", CONCLUIDO: "Concluída", CANCELADO: "Cancelada" };
 const statusTarefa: Record<string, string> = { A_INICIAR: "A iniciar", EM_ANDAMENTO: "Em andamento", AGUARDANDO_DOCUMENTO_CLIENTE: "Aguardando documento", VISITA_REUNIAO_AGENDADA: "Visita/reunião agendada", PROTOCOLADO: "Protocolado", SOB_ANALISE_ORGAO_AMBIENTAL: "Sob análise do órgão", COM_EXIGENCIA_A_CUMPRIR: "Com exigência", CONCLUIDO: "Concluída", CANCELADO: "Cancelada" };
@@ -37,9 +42,11 @@ export default async function MinhaTarefaDetalhePage({ params, searchParams }: {
   const { id } = await params;
   const [t, limites] = await Promise.all([buscarTarefaParaColaborador(ctx, id), buscarLimitesSemaforo(ctx)]);
   if (!t) notFound();
-  const [catalogoEtiquetas, pedidosPrazo, mensagens, { subtarefa: subtarefaSelecionada }] = await Promise.all([
+  const [catalogoEtiquetas, pedidosPrazo, mensagens, { subtarefa: subtarefaSelecionada }, historico] = await Promise.all([
     listarEtiquetas(ctx), carregarPedidosPrazo(ctx, id, t.subtarefas.map((s) => s.id)),
     carregarMensagens(ctx, id, t.subtarefas.map((s) => s.id)), searchParams,
+    // O histórico é da equipe: o externo não o lê (a função devolve vazio para ele).
+    listarHistoricoDaTarefa(ctx, id),
   ]);
   const subtarefasSemResponsavel = t.subtarefas.filter(s => s.status !== StatusSubtarefa.CANCELADO && !s.atribuidoAId && !s.atribuidoAUsuarioId);
   const subtarefasConcluidas = t.subtarefas.filter(s => s.status === StatusSubtarefa.CONCLUIDO).length;
@@ -63,6 +70,7 @@ export default async function MinhaTarefaDetalhePage({ params, searchParams }: {
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-3">
         <StatusPonto status={t.status}>{statusTarefa[t.status] ?? t.status}</StatusPonto>
+        {t.internoDoProjeto && tarefaAberta && <Link href={`/minhas-tarefas/${t.id}/editar`} className={botaoSecundario}>Editar</Link>}
         {t.internoDoProjeto && <Link href={`/minhas-tarefas/${t.id}/duplicar`} className={botaoSecundario}>Duplicar tarefa</Link>}
         {podeSolicitar && !solicitacao && !t.comprovanteExigido && (
           <form action={concluirTarefaFormAction.bind(null, t.id)}>
@@ -149,6 +157,9 @@ export default async function MinhaTarefaDetalhePage({ params, searchParams }: {
             <div className="border-t border-linha bg-cabecalho px-5 py-4">
               <p className="text-sm leading-6 text-cinza">{s.descricao || "Sem descrição."}</p>
               <p className="mt-2 text-xs text-cinza">Criado por: {s.criadoPorNome ?? "Registro anterior"} · {dataHora(s.criadoEm)}</p>
+              {t.internoDoProjeto && tarefaAberta && s.status === StatusSubtarefa.EM_ANDAMENTO && (
+                <p className="mt-2"><Link href={`/minhas-tarefas/${t.id}/subtarefas/${s.id}/editar`} className={botaoSecundarioPequeno}>Editar subtarefa</Link></p>
+              )}
               <EtiquetasSubtarefa nomes={s.etiquetas} catalogo={catalogoEtiquetas} />
               {s.status === StatusSubtarefa.EM_ANDAMENTO && s.responsavelDaSessao && (s.solicitacaoConclusao
                 ? (s.solicitacaoConclusao.solicitadoPorId === ctx.usuarioId
@@ -186,7 +197,22 @@ export default async function MinhaTarefaDetalhePage({ params, searchParams }: {
 
       {/* Só a equipe comenta no nível da tarefa: o externo tem a conversa por item (mensagens) e não lê comentários. */}
       {ctx.perfil === "ADMIN_INTERNO" && <Comentarios alvo={{ tarefaId: id }} nivel="tarefa" entidadeId={id} />}
+      {ctx.perfil === "ADMIN_INTERNO" && <CartaoHistorico eventos={historico} />}
       </div>
+
+      {t.internoDoProjeto && tarefaAberta && (
+        <CartaoLateral>
+          <BlocoLateral titulo="Status da tarefa">
+            <form action={alterarStatusDoInternoAction.bind(null, t.id)} className="grid gap-2">
+              <select name="status" defaultValue={t.status} aria-label="Status da tarefa" className={inputClass}>
+                {STATUS_INTERMEDIARIOS_DO_INTERNO.map((opcao) => <option key={opcao} value={opcao}>{ROTULOS_STATUS_LISTA[opcao] ?? opcao}</option>)}
+              </select>
+              <button className={botaoSecundario}>Atualizar status</button>
+              <p className="text-[12.5px] leading-5 text-cinza">Concluir e cancelar têm fluxo próprio.</p>
+            </form>
+          </BlocoLateral>
+        </CartaoLateral>
+      )}
 
       {t.descricao && (
         <CartaoLateral>

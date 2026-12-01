@@ -24,6 +24,8 @@ import {
 } from "@/app/(painel)/projetos/actions";
 import { Etiqueta, inputClass } from "@/ui/campo";
 import { Comentarios } from "@/app/(painel)/projetos/comentarios";
+import { CartaoHistorico } from "@/app/(painel)/historico-item";
+import { listarHistoricoDaTarefa } from "@/lib/escrita-do-interno";
 import { StatusSubtarefa } from "@prisma/client";
 import { StatusCardInline, StatusInline } from "@/ui/status-inline";
 import { listarEtiquetas } from "@/lib/etiquetas";
@@ -60,13 +62,14 @@ export default async function TarefaDetalhePage({ params, searchParams }: { para
   const { subtarefa: subtarefaSelecionada } = await searchParams;
   const t = await buscarTarefa(ctx, id, true);
   if (!t) notFound();
-  const [{ pessoas, usuarios }, catalogoEtiquetas, limites, envios, pedidosPrazo, mensagens] = await Promise.all([
+  const [{ pessoas, usuarios }, catalogoEtiquetas, limites, envios, pedidosPrazo, mensagens, historico] = await Promise.all([
     listarPessoasParaProjeto(ctx, t.projeto.clienteId),
     listarEtiquetas(ctx),
     buscarLimitesSemaforo(ctx),
     listarEnviosDaTarefa(ctx, id),
     carregarPedidosPrazo(ctx, id, t.subtarefas.map((s) => s.id)),
     carregarMensagens(ctx, id, t.subtarefas.map((s) => s.id)),
+    listarHistoricoDaTarefa(ctx, id),
   ]);
   const subtarefasSemResponsavel = t.subtarefas.filter(s => s.ativo && s.status !== StatusSubtarefa.CANCELADO && !s.atribuidoAId && !s.atribuidoAUsuarioId);
   const proximaOcorrencia = proximaOcorrenciaDaTarefa(t);
@@ -209,6 +212,8 @@ export default async function TarefaDetalhePage({ params, searchParams }: { para
           <EnviosComprovantes envios={envios.filter((envio) => envio.tarefaId === t.id)} titulo="Comprovantes da tarefa" />
 
           <Comentarios alvo={{ tarefaId: t.id }} nivel="tarefa" entidadeId={t.id} />
+
+          <CartaoHistorico eventos={historico} />
         </div>
 
         <CartaoLateral>

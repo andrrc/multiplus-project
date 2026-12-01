@@ -6,7 +6,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { obterContexto } from "@/server/auth/contexto";
-import { criarTarefaDoInterno, duplicarTarefaDoInterno } from "@/lib/escrita-do-interno";
+import { alterarStatusDoInterno, criarTarefaDoInterno, duplicarTarefaDoInterno, editarSubtarefaDoInterno, editarTarefaDoInterno } from "@/lib/escrita-do-interno";
 
 const texto = (formData: FormData, campo: string) => String(formData.get(campo) ?? "").trim();
 
@@ -51,4 +51,42 @@ export async function duplicarTarefaDoInternoAction(tarefaId: string, formData: 
   revalidatePath("/meus-projetos");
   revalidatePath(`/meus-projetos/${tarefa.projetoId}`);
   redirect(`/minhas-tarefas/${tarefa.id}`);
+}
+
+export async function editarTarefaDoInternoAction(tarefaId: string, formData: FormData): Promise<void> {
+  const ctx = await obterContexto();
+  await editarTarefaDoInterno(ctx, tarefaId, {
+    nome: texto(formData, "nome"),
+    descricao: texto(formData, "descricao") || null,
+    prazo: prazoObrigatorio(formData),
+    ...responsavelDoFormulario(formData),
+  });
+  revalidatePath("/minhas-tarefas");
+  revalidatePath(`/minhas-tarefas/${tarefaId}`);
+  revalidatePath("/meus-projetos");
+  redirect(`/minhas-tarefas/${tarefaId}`);
+}
+
+export async function alterarStatusDoInternoAction(tarefaId: string, formData: FormData): Promise<void> {
+  const ctx = await obterContexto();
+  await alterarStatusDoInterno(ctx, tarefaId, texto(formData, "status"));
+  revalidatePath("/minhas-tarefas");
+  revalidatePath(`/minhas-tarefas/${tarefaId}`);
+  revalidatePath("/meus-projetos");
+}
+
+export async function editarSubtarefaDoInternoAction(subtarefaId: string, formData: FormData): Promise<void> {
+  const ctx = await obterContexto();
+  const prazo = texto(formData, "prazo");
+  const responsavel = responsavelDoFormulario(formData);
+  const { tarefaId } = await editarSubtarefaDoInterno(ctx, subtarefaId, {
+    titulo: texto(formData, "titulo"),
+    descricao: texto(formData, "descricao") || null,
+    prazo: prazo ? prazoObrigatorio(formData) : null,
+    atribuidoAId: responsavel.responsavelId,
+    atribuidoAUsuarioId: responsavel.responsavelUsuarioId,
+  });
+  revalidatePath("/minhas-tarefas");
+  revalidatePath(`/minhas-tarefas/${tarefaId}`);
+  redirect(`/minhas-tarefas/${tarefaId}?subtarefa=${subtarefaId}`);
 }
