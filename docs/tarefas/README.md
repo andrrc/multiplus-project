@@ -23,7 +23,7 @@ confere antes, em `origin/staging`, se o arquivo compartilhado que precisa já n
 
 | ID | Título | Agente | Branch | Estado | Arquivos compartilhados reservados | Revisor | Atualizado em |
 |---|---|---|---|---|---|---|---|
-| [ci-cd-velocidade](ci-cd-velocidade.md) | Acelerar o CI e o deploy (cerca de 15 min por push) | claude | `claude/ci-cd-velocidade` | em andamento | `Dockerfile`, `.github/workflows/ci.yml`, `ops/deploy.sh`, `docker-compose.yml` | o usuário | 2026-12-02 |
+| _Nenhuma tarefa em andamento._ | | | | | | | |
 
 ## Tarefas encerradas
 
@@ -40,3 +40,4 @@ Depois do merge, a linha sai da tabela acima e vai para esta, só com ID, títul
 | [ci-minio](ci-minio.md) | MinIO no CI para as jornadas que gravam arquivo | claude | 2026-11-30 | sem PR (merge local em `staging`) |
 | [etapa4b-instrucoes](etapa4b-instrucoes.md) | Página de Instruções de uso do externo (etapa 4b) | codex | 2026-11-30 | sem PR (merge local em `staging`); [revisão](revisao-etapa4b-instrucoes.md) |
 | [etapa4c-mensagens](etapa4c-mensagens.md) | Mensagens do externo com a Múltiplus (etapa 4c) | claude | 2026-11-30 | sem PR (merge local em `staging`); [revisão](revisao-etapa4c-mensagens.md) |
+| [ci-cd-velocidade](ci-cd-velocidade.md) | Acelerar o CI e o deploy (de ~15 para menos de 5 min por push) | claude | 2026-12-02 | sem PR (merge local em `staging`) |

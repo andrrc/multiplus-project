@@ -8,7 +8,7 @@
 | **Agente responsável** | claude |
 | **Branch** | `claude/ci-cd-velocidade` (criada a partir de `origin/staging`) |
 | **Worktree** | `C:\Users\andre\orca\workspaces\multiplus-project\ci-cd-velocidade` (criado pelo Orca) |
-| **Estado** | em andamento (entrega 1 commitada; entregas 2 e 3 implementadas, aguardando commit, push e a prova do CI) |
+| **Estado** | integrada em 2026-12-02 (merge em `staging`); ganho medido no CI |
 | **Quem aprovou o escopo** | o usuário, em 2026-12-02, as três entregas |
 | **Revisor** | o usuário (muda CI, Docker e deploy, arquivos reservados) |
 | **Criada em** | 2026-12-02 |
@@ -72,5 +72,16 @@ O `migrator` continua com `prisma/` (`migrations`, `schema.prisma` e `seed.ts`) 
 **Entrega 2 (implementada em 2026-12-02, ainda sem commit).** Job novo `build-imagem` (só roda quando o deploy roda): `docker/build-push-action` publica `ghcr.io/<repositório em minúsculas>:<commit>` com cache `type=gha`. No `deploy`: passo "Baixar a imagem pronta na VPS" (`continue-on-error`) faz `docker login` com o token do job por stdin, `docker pull` e `docker logout`; o passo "Executar deploy seguro" passa `APP_IMAGE_REF` (vazio se o pull falhou). `ops/deploy.sh`: com `APP_IMAGE_REF` presente e a imagem local, faz `docker tag` para `multiplus-app:latest` e sobe com `--no-build`; senão constrói como antes. O ponto de retorno (`rollback`) continua sendo gravado antes. `ops/README.md` descreve o fluxo.
 
 **Entrega 3 (implementada em 2026-12-02, ainda sem commit).** O job `verificacao` virou três: `qualidade` (typecheck, lint e unitários, sem banco), `integracao` (`npx vitest run` com Postgres e MinIO) e `jornadas` (Playwright em 2 partes, `--shard=1/2` e `2/2`, cada uma com o seu Postgres e MinIO, navegador em cache). Os passos repetidos viraram duas ações compostas (`preparar-node` e `preparar-servicos-de-teste`) e as variáveis de teste foram para o `env` do workflow. `deploy` passou a ter `needs: [qualidade, integracao, jornadas, build-imagem]`. **Os nomes dos jobs mudaram**: o antigo "Typecheck, lint e suíte completa" não existe mais, o que só importa se algum dia houver proteção de branch exigindo esse nome.
+
+**Prova no CI (2026-12-02).** O primeiro push (execução 46737808074) derrubou a jornada `colaborador.spec.ts`: o campo de busca é controlado e o que se digitava antes da hidratação era apagado, só se notava com a máquina lenta. Correção: `tests/browser/hidratacao.ts` espera a marca `__reactProps$` do React antes de digitar (sem mexer em asserção nem tempo limite). A execução seguinte (46739222231) expôs uma corrida do meu teste de avisos do 3b-3 (o externo recebeu dois avisos onde se esperava um), corrigida conferindo os avisos pelo título. Com isso o pipeline novo passou de ponta a ponta.
+
+| Execução | Total | Deploy (job) | Observação |
+|---|---|---|---|
+| 46711265903 (antes) | 15m39 | ~9 min | pipeline antigo, em série |
+| 46733385559 (antes) | 12m39 | ~9 min | pipeline antigo |
+| 46740448644 | 12m18 | 4m50 | pipeline novo; o deploy usou a imagem do CI e subiu o app em 18 s; o `npm ci` do Docker na VPS foi refeito uma vez (cache antigo) e uma parte das jornadas gastou 4m33 no `install-deps` |
+| **46742978483** | **4m44** | **1m03** | `install-deps` substituído por uma checagem (o Chromium já abre no runner: o passo levou 2 s); `migrate` em cache na VPS |
+
+Verificações em paralelo: qualidade 1m36, integração 2m46, jornadas 1m42 e 1m18 por parte, imagem do app 2m17. O deploy espera a mais lenta (as jornadas), mais 1 minuto.
 
 **Verificação local:** YAML dos três arquivos válido; `bash -n ops/deploy.sh`; o alvo final do Dockerfile (`runner`) construiu com o estágio `deps` novo. **Não dá para provar localmente** o workflow no GitHub, o login e o pull no GHCR a partir da VPS e o ganho de tempo: a prova é a execução do CI e do deploy depois do push (o usuário decide quando publicar).
