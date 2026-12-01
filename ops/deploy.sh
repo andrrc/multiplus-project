@@ -97,11 +97,20 @@ if docker image inspect "${IMAGEM_APP}:latest" >/dev/null 2>&1; then
   tinha_versao_anterior=1
 fi
 
-echo "Construindo e subindo app (commit ${GIT_SHA})..."
-if [[ "${PROXY_MODE:-standalone}" == "external" ]]; then
-  compose up -d --build app
+# Imagem já construída no CI e baixada nesta VPS (APP_IMAGE_REF): sobe sem construir. Sem ela (execução manual, ou o
+# CI não conseguiu entregá-la), constrói aqui como sempre.
+build_app=(--build)
+if [[ -n "${APP_IMAGE_REF:-}" ]] && docker image inspect "$APP_IMAGE_REF" >/dev/null 2>&1; then
+  echo "Usando a imagem pronta do CI: ${APP_IMAGE_REF} (commit ${GIT_SHA})..."
+  docker tag "$APP_IMAGE_REF" "${IMAGEM_APP}:latest"
+  build_app=(--no-build)
 else
-  compose up -d --build app caddy
+  echo "Construindo e subindo app (commit ${GIT_SHA})..."
+fi
+if [[ "${PROXY_MODE:-standalone}" == "external" ]]; then
+  compose up -d "${build_app[@]}" app
+else
+  compose up -d "${build_app[@]}" app caddy
 fi
 
 echo "Aguardando healthcheck da aplicação..."

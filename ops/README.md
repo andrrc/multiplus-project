@@ -51,6 +51,15 @@ Cada ambiente deve ter seus próprios secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEP
 repositório. O workflow envia o commit exato, executa `ops/deploy.sh`, aguarda `/api/health`
 e impede dois deploys simultâneos no mesmo ambiente.
 
+**Imagem pronta do CI.** O workflow roda as verificações (qualidade, integração e jornadas, em paralelo) e,
+ao mesmo tempo, constrói a imagem do app e a publica no GitHub Container Registry
+(`ghcr.io/<repositório>:<commit>`). No deploy, a VPS baixa a imagem com o token do próprio job (que vale só
+durante ele; nenhum secret novo) e o `ops/deploy.sh` a usa quando `APP_IMAGE_REF` está definida, sem rodar o
+`next build` na VPS. Se o registro falhar, o passo é só uma aceleração: o deploy segue e a VPS constrói a imagem
+como antes. Em execução manual (`bash ops/deploy.sh` sem `APP_IMAGE_REF`) nada muda. As imagens `migrate`,
+`seed` e `minio-init` continuam sendo construídas na VPS, agora com o `npm ci` em cache (uma migration nova não
+o invalida; só uma mudança no `package-lock.json`).
+
 ## Backup
 
 Agende, por exemplo, `ops/backup.sh` no cron diário. Ele cria um dump custom do PostgreSQL,

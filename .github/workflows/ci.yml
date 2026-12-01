@@ -4,7 +4,7 @@
 # Todos os jobs vivem no mesmo arquivo de propósito: o `needs` do job `deploy` é o que faz
 # qualquer verificação vermelha bloquear o deploy. Em arquivos separados o acoplamento viraria
 # convenção, e convenção não segura deploy. As verificações rodam em paralelo (qualidade,
-# integração e jornadas) e o deploy espera as três.
+# integração, jornadas e a imagem do app) e o deploy espera as quatro.
 
 name: CI
 
@@ -139,9 +139,10 @@ jobs:
       - name: Jornadas no navegador
         run: npx playwright test --shard=${{ matrix.parte }}
 
-  deploy:
-    name: Deploy de ambiente, com verificação
-    needs: [qualidade, integracao, jornadas]
+  build-imagem:
+    # A imagem do app é construída aqui, em paralelo com os testes, e a VPS só a baixa: o `next build` sai da VPS
+    # (compartilhada com outros projetos) e deixa de esperar a suíte. Só roda quando o deploy vai rodar.
+    name: Construir a imagem do app
     if: >-
       github.event_name == 'push' &&
       (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging') &&
@@ -149,6 +150,57 @@ jobs:
         (vars.DEPLOY_PRODUCTION_ATIVO == 'true' || vars.DEPLOY_ATIVO == 'true')) ||
        (github.ref == 'refs/heads/staging' && vars.DEPLOY_STAGING_ATIVO == 'true'))
     runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      imagem: ${{ steps.nome.outputs.imagem }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Nome da imagem
+        id: nome
+        # O GHCR exige nome em minúsculas. A etiqueta é o commit exato, o mesmo que o deploy envia à VPS.
+        run: echo "imagem=ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Construir e publicar
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          # Alvo final do Dockerfile (`runner`), o mesmo que `docker compose build app` produz.
+          push: true
+          tags: ${{ steps.nome.outputs.imagem }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    name: Deploy de ambiente, com verificação
+    needs: [qualidade, integracao, jornadas, build-imagem]
+    if: >-
+      github.event_name == 'push' &&
+      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging') &&
+      ((github.ref == 'refs/heads/main' &&
+        (vars.DEPLOY_PRODUCTION_ATIVO == 'true' || vars.DEPLOY_ATIVO == 'true')) ||
+       (github.ref == 'refs/heads/staging' && vars.DEPLOY_STAGING_ATIVO == 'true'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Só para a VPS baixar a imagem: o token vale enquanto este job durar.
+      packages: read
     environment:
       name: ${{ github.ref == 'refs/heads/main' && 'production' || 'staging' }}
     concurrency:
@@ -199,14 +251,32 @@ jobs:
           scp -i ~/.ssh/id_deploy "$arquivo" \
             "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}:/tmp/multiplus-${GITHUB_SHA}.tgz"
 
+      - name: Baixar a imagem pronta na VPS
+        id: imagem
+        # Se o registro falhar, o deploy segue e a VPS constrói a imagem como antes (`ops/deploy.sh`): este passo só acelera.
+        continue-on-error: true
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGEM: ${{ needs.build-imagem.outputs.imagem }}
+        run: |
+          # O token vai por stdin (nunca na linha de comando) e a sessão do registro é encerrada em seguida,
+          # com sucesso ou não: ele só serve para este deploy.
+          printf '%s' "$GHCR_TOKEN" | ssh -i ~/.ssh/id_deploy \
+            "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
+            "docker login ghcr.io -u '${{ github.actor }}' --password-stdin >/dev/null \
+             && docker pull '${IMAGEM}' >/dev/null; codigo=\$?; docker logout ghcr.io >/dev/null 2>&1; exit \$codigo"
+          echo "imagem=${IMAGEM}" >> "$GITHUB_OUTPUT"
+
       - name: Executar deploy seguro
+        env:
+          APP_IMAGE_REF: ${{ steps.imagem.outcome == 'success' && steps.imagem.outputs.imagem || '' }}
         run: |
           ssh -i ~/.ssh/id_deploy -o ServerAliveInterval=30 -o ServerAliveCountMax=20 \
             "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
             "mkdir -p '${{ secrets.DEPLOY_PATH }}' && \
              tar -xzf '/tmp/multiplus-${GITHUB_SHA}.tgz' -C '${{ secrets.DEPLOY_PATH }}' && \
              rm -f '/tmp/multiplus-${GITHUB_SHA}.tgz' && \
-             cd '${{ secrets.DEPLOY_PATH }}' && GIT_SHA='${GITHUB_SHA}' bash ops/deploy.sh"
+             cd '${{ secrets.DEPLOY_PATH }}' && GIT_SHA='${GITHUB_SHA}' APP_IMAGE_REF='${APP_IMAGE_REF}' bash ops/deploy.sh"
 
       - name: Verificar /api/health
         # É o passo que dá sentido ao job: sem ele, "deploy verde" significa apenas que o
