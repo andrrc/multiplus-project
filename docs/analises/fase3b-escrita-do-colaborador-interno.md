@@ -2,7 +2,7 @@
 
 - **Data:** 2026-12-01
 - **Pedido original:** item D da [análise da Fase 3](fase3-permissoes-colaborador-interno.md): o "Novo" do colaborador interno e a escrita dele em tarefas, como descreve a seção 3.2 da especificação.
-- **Status:** **aprovada em 2026-12-02**, com as cinco decisões da seção 8 como estão. Entrega 3b-1 (banco e criar) feita em 2026-12-02; faltam a 3b-2 e a 3b-3. A Talita respondeu em 2026-12-01 que segue as recomendações feitas a ela (seção 1).
+- **Status:** **aprovada em 2026-12-02**, com as cinco decisões da seção 8 como estão. Entregas 3b-1 (banco e criar) e 3b-2 (editar e trocar status) feitas em 2026-12-02; falta a 3b-3. A Talita respondeu em 2026-12-01 que segue as recomendações feitas a ela (seção 1).
 - **Referências:** `telas-novas/colaborador-interno/00-especificacao-colaborador-interno.md` (seções 3.2, 3.3 e 4), [planejamento](planejamento-diferencas-prototipos.md) (Fase 3b) e [pedidos de prazo e impedimento](comprovantes-etapa3-pedido-prazo-impedimento.md) (decisão delegada ao interno).
 
 ## 1. O que a Talita decidiu (2026-12-01)
@@ -122,3 +122,12 @@ Desvios do que a análise descreve, todos no sentido de menor privilégio:
 - **Atribuição do responsável:** `sincronizar_atribuicoes_da_tarefa` deriva o acesso do que a tarefa já guarda, sem receber id do chamador; `atribuicoes_write` continua fechada ao interno.
 - **Histórico:** além de `UPDATE`, a chave do autor (`SET NULL`) também esbarra no gatilho de imutabilidade. A aplicação não apaga usuário (RF-039), então só a limpeza de testes precisa apagar as tarefas antes dos usuários.
 - A subtarefa criada pelo interno não define comprovante exigido (igual à criada por colaborador), e sem responsável escolhido o responsável é ele mesmo (formulário antigo).
+
+## 12. Adendo da implementação da 3b-2 (02/12/2026)
+
+- **Nenhuma política de UPDATE foi aberta ao interno**, e por isso não há gatilho de colunas: editar nome, descrição, prazo e responsável, trocar o status e editar subtarefa são funções do banco (`editar_tarefa_pelo_interno`, `alterar_status_da_tarefa_pelo_interno`, `editar_subtarefa_pelo_interno`). Os gatilhos RN-007 e RN-004, que barram qualquer atualização do interno, ganharam uma passagem só para essas funções. É mais restrito que o desenho aprovado, e o risco da seção 6 ("a RLS libera linha, não coluna") deixa de existir para a edição.
+- **Responsável mantido:** quem já é o responsável pode continuar sendo, mesmo que a administração o tenha escolhido fora da lista do interno. A validação de "alguém do projeto" só vale quando ele muda.
+- **Pedido de conclusão pendente** trava a mudança de prazo e de status do item até a decisão (acréscimo meu, para não mexer no prazo que está parado em conferência).
+- **Prazo de série:** vale a decisão 3 da seção 8, estendida aos itens da tarefa recorrente.
+- **Histórico:** `inserir_historico_item` passou a gravar a hora do relógio e um id que começa por ela. O cartão aparece na tarefa do interno e na da administração e registra só o que o interno faz; as edições da administração não entram.
+- O texto das regras do banco chega limpo à tela (a aplicação extrai a mensagem da exceção).

@@ -22,7 +22,8 @@ as tarefas ligadas a eles.
 
 | Ação | ADMIN | ADMIN_INTERNO | ADMIN_EXTERNO | CLIENTE |
 |---|---|---|---|---|
-| Editar e mudar o status | Sim | Não (3b-2) | Não | Não |
+| Editar (nome, descrição, prazo, responsável) e trocar o status entre os sete intermediários | Sim | **Sim**, nos projetos atribuídos, em item aberto (3b-2) | Não | Não |
+| Ver o histórico de alterações do item | Sim | **Sim**, nos projetos atribuídos | Não | Não |
 | Ver a lista de todas as tarefas (`/tarefas`) | Sim | Não | Não | Não |
 | Exportar a lista de `/tarefas` em PDF | Sim | Não | Não | Não |
 | Ver as próprias tarefas (`/minhas-tarefas`) | — | Sim | Sim | Não |
@@ -341,6 +342,16 @@ O botão **Exportar PDF** (Minhas tarefas, Meus projetos e a página do projeto)
 
 **Limitações.** Editar, trocar status, cancelar com motivo e o cartão "Histórico" ficam para a 3b-2 e a 3b-3. Como o histórico é imutável, apagar à mão um usuário que já tenha histórico falha (a chave do autor tenta zerar o campo); a aplicação nunca apaga usuário (RF-039), então isso só importa para limpeza de testes, que apaga as tarefas antes.
 
+### Escrita do colaborador interno: editar e trocar status (Fase 3b-2)
+
+**Como funciona.** Na página da tarefa o interno do projeto vê **Editar** (nome, descrição, prazo e responsável, em `/minhas-tarefas/[id]/editar`), o cartão **Status da tarefa** (os sete intermediários: A iniciar, Em andamento, Aguardando documento do cliente, Visita/reunião agendada, Protocolado, Sob análise do órgão ambiental e Com exigência a cumprir; Concluído e Cancelado têm fluxo próprio) e, em cada subtarefa em andamento, **Editar subtarefa** (título, descrição, prazo e responsável). Item concluído ou cancelado não se edita. Regras que o banco impõe: o **prazo de tarefa recorrente** (e o dos itens dela) só a administração altera; **com pedido de conclusão aguardando decisão**, o prazo e o status não mudam até a decisão; o responsável novo precisa ser alguém do projeto, mas **quem já é o responsável pode ser mantido** mesmo que a administração o tenha escolhido de fora da lista do interno. Quem passa a responder pelo item recebe o aviso de atribuição, e o responsável antigo perde o acesso à tarefa (como na edição da administração).
+
+**Histórico.** O cartão **Histórico de alterações** (na tarefa do interno e na da administração) lista, do mais novo para o mais antigo, quem fez o quê: criada, duplicada, nome ou descrição editados, prazo, responsável e status, com o antes e o depois, inclusive o das subtarefas. Registra o que o colaborador interno faz; as edições da administração ainda não entram nele.
+
+**Detalhes técnicos.** Migration `20261202140000_interno_edita_itens`. **Nenhuma política de UPDATE foi aberta ao interno.** A escrita está em três funções `SECURITY DEFINER` (`editar_tarefa_pelo_interno`, `alterar_status_da_tarefa_pelo_interno`, `editar_subtarefa_pelo_interno`), que conferem perfil, atribuição ao projeto, item aberto e as regras acima, travam o item, gravam o histórico e devolvem as contas a avisar. Os gatilhos RN-007 e RN-004 ganharam uma passagem exclusiva para essas funções (a sessão marca o item e quem escreve é a dona das tabelas), então a atualização direta do interno continua barrada. `inserir_historico_item` passou a gravar a hora do relógio e um id que começa por ela, para a ordem dos eventos gravados juntos ser a real. O código está em `src/lib/escrita-do-interno.ts` (que também limpa a mensagem do banco para o texto da regra), nas actions de `minhas-tarefas/escrita-actions.ts` e em `src/app/(painel)/historico-item.tsx`. Testes: `escrita-interno-editar.integration.test.ts` e a jornada `colaborador-edicao.spec.ts`.
+
+**Limitações.** Cancelar com motivo (3b-3) e o histórico das edições da administração ainda não existem. A etiqueta da subtarefa não é editável pelo interno.
+
 ### T7. Desativar e reativar (RF-039)
 
 **Como funciona.**
@@ -501,5 +512,6 @@ registro de quem criou e quando.
 | 2026-09-29 | `d731f79` | O botão de desativação e as tarefas atrasadas na agenda voltam a aparecer em vermelho terra (correção de cores inexistentes) |
 | 2026-10-20 | este commit | Padronizar horários e referência de dia em Brasília ([análise](../analises/padronizacao-horarios-brasilia.md)) |
 | 2026-11-13 | este commit | Detalhe da tarefa no padrão do protótipo `05-tarefa`: trilha, resumo, subtarefas expansíveis em cartão, coluna lateral com descrição, configuração e registro; "Excluir tarefa" passa a "Desativar" com confirmação, resolvendo a L3 |
+| 2026-12-02 | este commit | Fase 3b-2: o interno edita tarefa e subtarefa, troca o status entre os sete intermediários e vê o histórico de alterações; nenhuma política de UPDATE aberta, escrita só por funções do banco |
 | 2026-12-02 | este commit | Fase 3b-1: o interno cria tarefa e subtarefa (pelo Novo) nos projetos atribuídos e duplica tarefa; histórico imutável do item ([análise](../analises/fase3b-escrita-do-colaborador-interno.md)) |
 | 2026-11-13 | este commit | Minhas tarefas em tabela com filtro de situação do prazo e detalhe da tarefa do colaborador no padrão do protótipo `05-tarefa`, mantendo o pedido e a retirada de conclusão |
