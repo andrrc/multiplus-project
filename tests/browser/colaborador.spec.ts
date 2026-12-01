@@ -3,6 +3,7 @@ import { test, expect } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { createHash, randomBytes } from "node:crypto";
 import { validarDestinosDeTeste } from "../integration/setup/banco-teste-seguro";
+import { aguardarHidratacao } from "./hidratacao";
 
 validarDestinosDeTeste(process.env.TEST_DATABASE_URL, process.env.TEST_APP_DATABASE_URL);
 const db = new PrismaClient({ datasources: { db: { url: process.env.TEST_DATABASE_URL } } });
@@ -98,10 +99,14 @@ test("colaborador interno abre as telas e elas cabem no celular", async ({ page 
   await page.goto("/meus-projetos");
   await expect(page.getByRole("group", { name: "Situação dos projetos" })).toBeVisible();
   await expect(page.getByRole("link", { name: `Projeto colaborador ${sufixo}` })).toBeVisible();
-  await page.getByRole("searchbox", { name: "Buscar projetos" }).fill("sem-resultado-xyz");
+  const buscaDeProjetos = page.getByRole("searchbox", { name: "Buscar projetos" });
+  await aguardarHidratacao(buscaDeProjetos);
+  await buscaDeProjetos.fill("sem-resultado-xyz");
   await expect(page.getByText("Nenhum projeto nesta seleção.")).toBeVisible();
   await page.goto("/meus-clientes");
-  await page.getByRole("searchbox", { name: "Buscar clientes" }).fill(nomeCliente);
+  const buscaDeClientes = page.getByRole("searchbox", { name: "Buscar clientes" });
+  await aguardarHidratacao(buscaDeClientes);
+  await buscaDeClientes.fill(nomeCliente);
   await expect(page.getByRole("link", { name: nomeCliente })).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Projetos comigo" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Com atraso/ })).toBeVisible();

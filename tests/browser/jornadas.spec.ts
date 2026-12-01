@@ -3,6 +3,7 @@ import { test, expect } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { createHash, randomBytes } from "node:crypto";
 import { validarDestinosDeTeste } from "../integration/setup/banco-teste-seguro";
+import { aguardarHidratacao } from "./hidratacao";
 
 validarDestinosDeTeste(process.env.TEST_DATABASE_URL, process.env.TEST_APP_DATABASE_URL);
 const db = new PrismaClient({ datasources: { db: { url: process.env.TEST_DATABASE_URL } } });
@@ -84,6 +85,7 @@ test("convite, login e lista responsiva exibem a tabela sem rolagem lateral", as
   }
   // Tarefas: busca de texto e ordenação pelo cabeçalho.
   await page.goto("/tarefas");
+  await aguardarHidratacao(page.getByRole("searchbox", { name: "Buscar na lista" }));
   await page.getByRole("searchbox", { name: "Buscar na lista" }).fill("Tarefa teste");
   await expect(page).toHaveURL(/busca=Tarefa\+teste/);
   const tabelaTarefas = page.getByRole("region", { name: "Tabela de tarefas" });
@@ -158,6 +160,7 @@ test("convite, login e lista responsiva exibem a tabela sem rolagem lateral", as
   await page.goto("/projetos");
   await expect(page.getByRole("link", { name: "Exportar PDF" })).toHaveAttribute("href", "/api/exportacao-pdf/projetos");
   await expect(page.getByRole("combobox", { name: "Cliente" })).toBeVisible();
+  await aguardarHidratacao(page.getByRole("searchbox", { name: "Buscar no sistema" }));
   await page.getByRole("searchbox", { name: "Buscar no sistema" }).fill("Projeto teste");
   await page.getByRole("searchbox", { name: "Buscar no sistema" }).press("Enter");
   await expect(page).toHaveURL(/\/busca\?q=Projeto\+teste/);
