@@ -43,7 +43,7 @@ compartilhado e o botão Voltar funciona.
 exportação levar a mesma lista da tela), `src/ui/campo-busca-lista.tsx` (campo com pausa na digitação, que acompanha o "Limpar filtros") e
 `ColunaLista.ordenacao` em `src/ui/lista.tsx`. A busca não amplia acesso: ela só filtra o que o perfil já pode ler.
 
-**Pendências.** "Minhas / Da equipe", o tipo "Só subtarefas" e o Exportar PDF do colaborador dependem de definição de regra ou de permissão. A coluna "Pendências" e os demais números do protótipo eram dados ilustrativos e não serão criados. "Cadastro incompleto" (Clientes) e "Último acesso" (Usuários) foram feitos em 18/11/2026; veja `clientes.md` e `usuarios.md`. "Com atraso" (Clientes), "Aguardando outras pessoas" (Minhas tarefas e painel) e "Marcar como não lido" (Avisos) foram feitos em 16/11/2026; veja `clientes.md`, `tarefas.md` e `notificacoes.md`.
+**Pendências.** O "Novo" do colaborador interno depende da Fase 3b (permissão de escrita). "Minhas / Da equipe", o tipo "Só subtarefas" e o Exportar PDF do colaborador foram feitos em 01/12/2026 (Fase 3); veja `tarefas.md`. A coluna "Pendências" e os demais números do protótipo eram dados ilustrativos e não serão criados. "Cadastro incompleto" (Clientes) e "Último acesso" (Usuários) foram feitos em 18/11/2026; veja `clientes.md` e `usuarios.md`. "Com atraso" (Clientes), "Aguardando outras pessoas" (Minhas tarefas e painel) e "Marcar como não lido" (Avisos) foram feitos em 16/11/2026; veja `clientes.md`, `tarefas.md` e `notificacoes.md`.
 
 ### Busca geral
 
@@ -208,10 +208,7 @@ O que cada colaborador pode ver e fazer não mudou.
 em `src/ui/lista.tsx`. O rodapé do menu deixou de cortar o nome do perfil. O teste `tests/browser/colaborador.spec.ts` entra como
 colaborador interno, abre as seis telas e confere que cabem em 1024 e 375 px.
 
-**Pendências desta área.** A aba "Da equipe" (aprovada em 23/11/2026, mas muda permissão de leitura e começa por uma análise), o
-Exportar PDF do colaborador e os comentários no nível da tarefa dependem de regra ou permissão novas. Em 23/11/2026 entraram as subtarefas
-na lista de tarefas com o filtro "Só subtarefas", o "Concluir" na linha (que envia o pedido de conclusão) e as contagens de minhas pendências
-por pessoa em Meus projetos; o painel, a agenda e a busca já existem.
+**Pendências desta área.** O "Novo" do colaborador interno e a escrita dele em tarefas (criar, editar, duplicar, cancelar com motivo) ficam para a Fase 3b, depois da confirmação da Talita; o "Cobrar" na aba "Da equipe" fica para a Fase 4. Em 23/11/2026 entraram as subtarefas na lista de tarefas com o filtro "Só subtarefas", o "Concluir" na linha (que envia o pedido de conclusão) e as contagens de minhas pendências por pessoa em Meus projetos. Em 01/12/2026 (Fase 3) entraram a aba "Da equipe" em Minhas tarefas (só leitura, com "Conferir"), o Exportar PDF do colaborador (Minhas tarefas, Meus projetos e o projeto) e os comentários da tarefa e do projeto na tela dele; o painel, a agenda e a busca já existem.
 
 ### Tela de tarefas do colaborador externo
 

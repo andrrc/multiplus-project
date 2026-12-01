@@ -18,7 +18,7 @@
 | 3 | [4c, mensagens com a Múltiplus](../tarefas/etapa4c-mensagens.md) | Claude | **Integrada em 30/11/2026**, depois de [revisão cruzada](../tarefas/revisao-etapa4c-mensagens.md) em três rodadas (seis achados: cinco corrigidos e um decidido pelo usuário). Conversa imutável do externo com a Múltiplus por item, com RLS e função de envio; fechou a leitura de comentários (projeto, tarefa e subtarefa) pelo externo. Os dois trechos das Instruções ("Esta tarefa não é minha" e "Enviei a foto errada") foram revistos no mesmo dia e agora apontam para as mensagens; o trecho da régua de avisos fica na Fase 6. |
 
 **Ainda não iniciadas, na ordem recomendada.** Cada uma começa por análise aprovada, antes do código:
-1. **Fase 3**, permissões do colaborador interno: **em andamento** desde 01/12/2026, com a [análise aprovada](fase3-permissoes-colaborador-interno.md). Entregas A (comentários da tarefa e do projeto), B (aba "Da equipe") e C (PDF do colaborador). O "Novo" do interno e a escrita dele em tarefas viram a **Fase 3b**, que espera a Talita confirmar a seção 3.2 da especificação; o "Cobrar" fica na Fase 4.
+1. **Fase 3**, permissões do colaborador interno: **entregas A, B e C feitas em 01/12/2026** (comentários da tarefa e do projeto, aba "Da equipe" e PDF do colaborador), com a [análise aprovada](fase3-permissoes-colaborador-interno.md). Falta a **Fase 3b**: o "Novo" do interno e a escrita dele em tarefas, que esperam a Talita confirmar a seção 3.2 da especificação e uma análise própria. O "Cobrar" fica na Fase 4.
 2. **Fase 4**, administração (histórico automático, cobrar responsável, avisos com contexto, empresa antes do perfil).
 3. **Fase 7**, status "A iniciar" de subtarefa (a Talita confirmou que precisa).
 4. **Fase 6**, avisos e preferências (régua, escalonamento, resumo mensal, telefone editável).
@@ -77,11 +77,11 @@ Regras que valem para todas as fases (AGENTS.md): trabalhar na `staging`, um com
 | Subtarefas dentro da lista de tarefas | **Feito em 23/11/2026** | Consulta; RLS já limita ao escopo. |
 | Filtro "Só subtarefas" | **Feito em 23/11/2026** | Depende do item anterior. |
 | Contagem de "minhas pendências" por pessoa em Meus projetos | **Feito em 23/11/2026** | Conferir que não expõe dado de quem o interno não vê. |
-| Comentários no nível da tarefa | B | Hoje os comentários ficam no projeto; conferir o modelo. |
-| Abas "Minhas / Da equipe" | C | "Da equipe" mostra trabalho de outras pessoas: define escopo de leitura e RLS. |
+| Comentários no nível da tarefa | **Feito em 01/12/2026** | Fase 3: o banco já permitia o interno atribuído; entrou na tela da tarefa e do projeto. Achou e corrigiu o nome do autor de comentário de outra pessoa, que quebrava a tela do interno (função `nomes_dos_autores_de_comentarios`). |
+| Abas "Minhas / Da equipe" | **Feito em 01/12/2026** | Fase 3: só leitura, com "Conferir"; a leitura já era permitida pela RLS, e a função `responsaveis_da_equipe` entrega só o nome do responsável. O "Cobrar" fica na Fase 4. |
 | "Concluir" na linha | **Feito em 23/11/2026** | O protótipo não pede conclusão direta: o botão da linha é "Concluir e enviar para confirmação", e a administração continua confirmando (regra de 22/10/2026). É o atalho para o pedido que já existe; com comprovante exigido, leva ao envio. |
-| "Exportar PDF" para o colaborador | C | Precisa garantir mascaramento e escopo. |
-| "Novo" com mais opções | C | Depende do que o interno pode criar. |
+| "Exportar PDF" para o colaborador | **Feito em 01/12/2026** | Fase 3: Minhas tarefas (as duas abas), Meus projetos e o projeto, só com o que a tela mostra, sem valor nem proposta. |
+| "Novo" com mais opções | C (**Fase 3b**) | A especificação diz que o interno cria e edita tarefas e subtarefas, duplica e cancela com motivo; hoje só cria subtarefa na tarefa em que é responsável. Espera a confirmação da Talita e análise própria. |
 
 ### Colaborador externo (etapas dos comprovantes)
 

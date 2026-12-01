@@ -15,7 +15,7 @@ mencionada recebe aviso pelos canais configurados para o perfil dela.
 
 | Ação | ADMIN | ADMIN_INTERNO | ADMIN_EXTERNO | CLIENTE |
 |---|---|---|---|---|
-| Ler e publicar comentários | Em qualquer registro | Nos projetos a que está atribuído | **Não** (desde 2026-11-30; a conversa dele são as [mensagens do item](tarefas.md)) | Não |
+| Ler e publicar comentários | Em qualquer registro | Nos projetos a que está atribuído, **nos três níveis**: projeto (em `/meus-projetos/[id]`), tarefa e subtarefa (em `/minhas-tarefas/[id]`), desde 2026-12-01 | **Não** (desde 2026-11-30; a conversa dele são as [mensagens do item](tarefas.md)) | Não |
 | Editar ou apagar comentário | Não (ninguém) | Não | Não | Não |
 | Mencionar | Pessoas com acesso ao registro (administração e internos atribuídos; o externo não é mencionável) | Idem | Não | Não |
 
@@ -73,6 +73,8 @@ mencionada recebe aviso pelos canais configurados para o perfil dela.
 | L2 | A cobertura automatizada de comentários continua parcial. | Há integração cobrindo os canais das menções e a lista explícita de destinatários em `notificacoes-rf022.integration.test.ts`; imutabilidade, validação de acesso da menção e acesso à imagem ainda não têm cobertura. |
 
 ## Histórico de alterações
+
+**2026-12-01 (Fase 3):** o colaborador interno passou a ver e a escrever os comentários do **projeto** e da **tarefa** nas telas dele, não só os da subtarefa (o banco já permitia). A leitura de comentário de outra pessoa quebrava a tela do interno, porque o nome do autor vinha da tabela `usuarios`, que ele só lê na própria linha. A função `nomes_dos_autores_de_comentarios` devolve só o nome do autor dos comentários que quem chama já pode ler (mesma regra da leitura, sem abrir `usuarios_select`); `listarComentarios` usa essa função. O externo segue sem ler nem escrever comentário (etapa 4c).
 
 **2026-11-30:** o colaborador externo deixou de ler e de escrever comentários nos três níveis (projeto, tarefa e subtarefa) e de ser mencionável. Antes, quem tinha uma tarefa atribuída lia todos os comentários do projeto, inclusive os da equipe, o que a especificação do perfil externo proíbe. A função `comentario_alvo_acessivel` e a lista de menções foram ajustadas; a conversa do externo com a equipe é a das mensagens por item (etapa 4c dos comprovantes). A administração, o interno atribuído e o cliente seguem como antes.
 

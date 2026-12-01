@@ -49,6 +49,8 @@ Toda checagem fica no servidor (função de `src/lib` ou server action) e na RLS
 - **C (PDF):** sem migration. Consultas novas do escopo do colaborador, na mesma RLS, reaproveitando o desenho do PDF existente (colunas e visual) sem as consultas da administração.
 - **Sem exclusão definitiva** (RF-039): tudo filtra `ativo`, e o RLS esconde o desativado.
 
+**Adendo da implementação (01/12/2026).** O teste da entrega A achou um defeito anterior à fase: quando o interno lê um comentário escrito por outra pessoa (a administração ou um colega), a consulta que traz o autor pela relação voltava nula, porque `usuarios_select` só mostra a própria linha, e a tela quebrava. Só não aparecia porque a tela dele mostrava apenas os comentários de subtarefa. A correção é a função `nomes_dos_autores_de_comentarios`, que devolve **só o nome** do autor dos comentários que quem chama já pode ler (a mesma regra da leitura). Não abre `usuarios_select` e não usa a role dona. Nenhuma permissão de leitura ou escrita mudou além do que a análise previa. A aba "Da equipe" também ganhou um filtro por responsável (pelo `usuario:<id>` ou `pessoa:<id>`), que a especificação pede.
+
 ## 5. Impacto em telas e funções existentes
 
 - `/minhas-tarefas`: duas abas, "Minhas" (como hoje) e "Da equipe", pelo parâmetro `?aba=equipe`, resolvido no servidor. Na aba da equipe, os itens dele aparecem como "Você" e entra o filtro por responsável.

@@ -26,6 +26,8 @@ as tarefas ligadas a eles.
 | Ver a lista de todas as tarefas (`/tarefas`) | Sim | Não | Não | Não |
 | Exportar a lista de `/tarefas` em PDF | Sim | Não | Não | Não |
 | Ver as próprias tarefas (`/minhas-tarefas`) | — | Sim | Sim | Não |
+| Ver o que está aberto nos projetos dele, de todos os responsáveis (aba "Da equipe"), só leitura | — | **Sim** | Não | Não |
+| Exportar PDF das próprias listas e do projeto atribuído | Sim (as listas da administração) | **Sim** (só o que a tela dele mostra) | Não | Não |
 | Solicitar conclusão da tarefa | Sim (conclui diretamente) | Se for responsável ou estiver atribuído ao **projeto** | Se for responsável ou estiver atribuído à **tarefa** | Não |
 | Confirmar ou rejeitar pedido | Sim | Não | Não | Não |
 | Criar subtarefa na tarefa | Sim | Se for o responsável **e** a Administradora tiver permitido | Idem | Não |
@@ -316,6 +318,16 @@ O colaborador externo conversa com a equipe dentro do item (tarefa ou subtarefa)
 - **Avisos:** veja `notificacoes.md`. O aviso não leva o texto.
 
 **Detalhes técnicos.** Tabela `mensagens_item` (só `SELECT` para a role da aplicação, gatilho contra `UPDATE`); escrita pela função `enviar_mensagem_item` (confere perfil, responsável, item aberto e texto); `externos_responsaveis_do_item` diz à equipe a quem escrever; a conversa guarda o nome do externo (`externoNome`) e o do autor, e a tela não consulta usuários; `src/lib/mensagens-item.ts`, `mensagens-item-regras.ts` e `mensagens-item-avisos.ts`; telas em `src/app/(painel)/minhas-tarefas/[id]/mensagens/`. Testes: `mensagens-item.integration.test.ts` (RLS, função, imutabilidade, troca de responsável, comentários fechados ao externo e carga pela biblioteca), `mensagens-item-avisos.integration.test.ts`, `mensagens-item-regras.test.ts` e a jornada `mensagens-item.spec.ts`.
+
+### Aba "Da equipe" e PDF do colaborador (Fase 3)
+
+**Como funciona.** Em `/minhas-tarefas` o colaborador interno tem duas abas: **Minhas** (como antes) e **Da equipe** (`?aba=equipe`), que traz as tarefas e subtarefas ativas de **todos os projetos atribuídos a ele**, de qualquer responsável. Cada linha mostra o responsável ("Você", o nome do colega ou "Nome (externo)"; pessoa do cliente sem conta aparece só pelo nome). É **só leitura**: a única ação é **Conferir**, que abre a página do item quando um colaborador externo enviou comprovante. Concluir é da aba "Minhas", e o **Cobrar** não existe ainda (Fase 4). Concluídas e canceladas só aparecem com "Mostrar concluídas e canceladas". Os filtros (cliente, projeto, responsável, tipo, situação do prazo e busca) e o "Limpar filtros" preservam a aba.
+
+O botão **Exportar PDF** (Minhas tarefas, Meus projetos e a página do projeto) gera o documento com **exatamente o que a tela mostra**, na aba e com os filtros ativos. O documento não leva valor contratado, número da proposta, laudo, e-mail nem telefone. A administração continua exportando as listas dela; o interno não acessa essas listagens, e a administração não acessa as dele.
+
+**Detalhes técnicos.** Banco: a função `responsaveis_da_equipe(ids)` (`SECURITY DEFINER`, só `ADMIN` e `ADMIN_INTERNO`, refaz o escopo por projeto atribuído) devolve nome, se é externo e o vínculo com a pessoa envolvida, porque o interno só lê a própria linha de `usuarios`. A leitura dos itens é pela RLS que já existia (`tarefas_select` e `subtarefas_select`). Código: `src/lib/itens-da-equipe.ts` (consulta e seleção da aba), `src/lib/minhas-tarefas-selecao.ts` (seleção da aba "Minhas"), `src/lib/exportacao-pdf-colaborador.ts` e a rota `/api/exportacao-pdf/[listagem]`, que aceita `minhas-tarefas`, `meus-projetos` e `meu-projeto` só para `ADMIN_INTERNO`. Projeto fora do escopo dá o mesmo erro de projeto inexistente. Testes: `itens-da-equipe` (unitário e integração), `exportacao-pdf-colaborador` e `comentarios-colaborador-interno` (integração) e a jornada `colaborador-equipe.spec.ts`.
+
+**Limitações.** O "Novo" do interno e a escrita dele em tarefas (criar, editar, duplicar, cancelar com motivo) ficam para a Fase 3b, depois de a Talita confirmar a especificação. A agenda do interno não tem PDF.
 
 ### T7. Desativar e reativar (RF-039)
 
