@@ -9,7 +9,7 @@ import { calcularDiasRestantes } from "@/lib/datas";
 import { codigoProjeto } from "@/lib/identificadores-hierarquicos";
 import { BlocoLateral, Cartao, CartaoLateral, CelulaResumo, FaixaResumo, Trilha } from "@/ui/cartao";
 import { CelulaPrazo, StatusPonto } from "@/ui/lista";
-import { botaoSecundario } from "@/ui/botoes";
+import { botaoPrimario, botaoSecundario } from "@/ui/botoes";
 import { urlExportacaoPdf } from "@/lib/filtro-responsavel";
 import { Comentarios } from "@/app/(painel)/projetos/comentarios";
 
@@ -43,6 +43,7 @@ export default async function MeuProjetoDetalhePage({ params }: { params: Promis
         <StatusPonto status={p.status}>{status[p.status] ?? p.status}</StatusPonto>
         {/* Só o resumo e as tarefas do projeto: o colaborador não exporta valor nem proposta. */}
         <Link href={urlExportacaoPdf("/api/exportacao-pdf/meu-projeto", { id })} className={botaoSecundario} title="Exporta o resumo do projeto e as tarefas ativas">Exportar PDF</Link>
+        <Link href={`/meus-projetos/nova-tarefa?projeto=${id}`} className={botaoPrimario}>Nova tarefa</Link>
       </div>
     </div>
 

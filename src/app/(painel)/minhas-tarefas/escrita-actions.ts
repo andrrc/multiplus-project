@@ -1,0 +1,54 @@
+"use server";
+/**
+ * Actions de escrita do colaborador interno em tarefas (Fase 3b). Montam os campos um a um (nada do formulário é repassado
+ * inteiro), obtêm o contexto da sessão e deixam as regras para `src/lib/escrita-do-interno.ts` e para o banco.
+ */
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { obterContexto } from "@/server/auth/contexto";
+import { criarTarefaDoInterno, duplicarTarefaDoInterno } from "@/lib/escrita-do-interno";
+
+const texto = (formData: FormData, campo: string) => String(formData.get(campo) ?? "").trim();
+
+/** O seletor envia `usuario:<id>` (quem tem conta), o id da pessoa envolvida ou vazio (sem responsável). */
+function responsavelDoFormulario(formData: FormData) {
+  const valor = texto(formData, "responsavelId");
+  if (valor.startsWith("usuario:")) return { responsavelId: null, responsavelUsuarioId: valor.slice("usuario:".length) || null };
+  return { responsavelId: valor || null, responsavelUsuarioId: null };
+}
+
+function prazoObrigatorio(formData: FormData): Date {
+  const valor = texto(formData, "prazo");
+  const data = /^\d{4}-\d{2}-\d{2}$/.test(valor) ? new Date(`${valor}T00:00:00.000Z`) : new Date(NaN);
+  if (Number.isNaN(data.getTime())) throw new Error("Informe um prazo válido.");
+  return data;
+}
+
+export async function criarTarefaDoInternoAction(formData: FormData): Promise<void> {
+  const ctx = await obterContexto();
+  const tarefa = await criarTarefaDoInterno(ctx, {
+    projetoId: texto(formData, "projetoId"),
+    nome: texto(formData, "nome"),
+    descricao: texto(formData, "descricao") || null,
+    prazo: prazoObrigatorio(formData),
+    status: texto(formData, "status") || null,
+    ...responsavelDoFormulario(formData),
+  });
+  revalidatePath("/minhas-tarefas");
+  revalidatePath("/meus-projetos");
+  revalidatePath(`/meus-projetos/${tarefa.projetoId}`);
+  redirect(`/minhas-tarefas/${tarefa.id}`);
+}
+
+export async function duplicarTarefaDoInternoAction(tarefaId: string, formData: FormData): Promise<void> {
+  const ctx = await obterContexto();
+  const tarefa = await duplicarTarefaDoInterno(ctx, tarefaId, {
+    nome: texto(formData, "nome"),
+    prazo: prazoObrigatorio(formData),
+    ...responsavelDoFormulario(formData),
+  });
+  revalidatePath("/minhas-tarefas");
+  revalidatePath("/meus-projetos");
+  revalidatePath(`/meus-projetos/${tarefa.projetoId}`);
+  redirect(`/minhas-tarefas/${tarefa.id}`);
+}

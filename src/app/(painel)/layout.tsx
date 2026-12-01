@@ -63,6 +63,12 @@ function BlocoUsuario({ nome, perfil }: { nome?: string | null; perfil: string }
   );
 }
 
+/** O "Novo" do colaborador interno: só tarefa e subtarefa, nos projetos atribuídos a ele (Fase 3b). */
+const ATALHOS_DO_INTERNO = [
+  { href: "/meus-projetos/nova-tarefa", rotulo: "Nova tarefa" },
+  { href: "/meus-projetos/nova-subtarefa", rotulo: "Nova subtarefa" },
+];
+
 export default async function PainelLayout({ children }: { children: React.ReactNode }) {
   const session = await auth();
   const ctx = await obterContexto();
@@ -74,7 +80,7 @@ export default async function PainelLayout({ children }: { children: React.React
       <CascaPainel
         navegacao={<Navegacao perfil={ctx.perfil} naoLidas={naoLidas} />}
         rodape={<BlocoUsuario nome={usuario.name} perfil={ctx.perfil} />}
-        acoes={ctx.perfil === "ADMIN" ? <BotaoNovo /> : undefined}
+        acoes={ctx.perfil === "ADMIN" ? <BotaoNovo /> : ctx.perfil === "ADMIN_INTERNO" ? <BotaoNovo atalhos={ATALHOS_DO_INTERNO} /> : undefined}
         busca={ctx.perfil === "ADMIN" || ctx.perfil === "ADMIN_INTERNO" ? <CampoBusca /> : undefined}
       >
         {children}

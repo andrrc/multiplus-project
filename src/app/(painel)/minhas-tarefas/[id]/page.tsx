@@ -63,6 +63,7 @@ export default async function MinhaTarefaDetalhePage({ params, searchParams }: {
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-3">
         <StatusPonto status={t.status}>{statusTarefa[t.status] ?? t.status}</StatusPonto>
+        {t.internoDoProjeto && <Link href={`/minhas-tarefas/${t.id}/duplicar`} className={botaoSecundario}>Duplicar tarefa</Link>}
         {podeSolicitar && !solicitacao && !t.comprovanteExigido && (
           <form action={concluirTarefaFormAction.bind(null, t.id)}>
             <button className={botaoPrimario} title="A conclusão só será registrada depois da confirmação da Talita.">Solicitar conclusão</button>

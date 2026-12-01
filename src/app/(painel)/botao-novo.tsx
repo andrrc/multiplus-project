@@ -12,8 +12,8 @@ const ATALHOS = [
   { href: "/usuarios/novo", rotulo: "Novo usuário" },
 ];
 
-/** Botão "Novo" da barra superior (Administradora), com o menu de atalhos de criação. */
-export function BotaoNovo() {
+/** Botão "Novo" da barra superior, com o menu de atalhos de criação (a administração ou, com `atalhos`, o colaborador interno). */
+export function BotaoNovo({ atalhos = ATALHOS }: { atalhos?: { href: string; rotulo: string }[] }) {
   const [aberto, setAberto] = useState(false);
   const contenedor = useRef<HTMLDivElement>(null);
   const gatilho = useRef<HTMLButtonElement>(null);
@@ -38,7 +38,7 @@ export function BotaoNovo() {
           role="menu"
           className="absolute right-0 top-full z-20 mt-2 w-52 overflow-hidden rounded-cartao border border-linha bg-branco py-1 shadow-xl"
         >
-          {ATALHOS.map((atalho) => (
+          {atalhos.map((atalho) => (
             <Link
               key={atalho.href}
               href={atalho.href}

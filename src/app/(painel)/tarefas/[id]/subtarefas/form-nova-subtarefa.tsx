@@ -24,12 +24,15 @@ export function FormNovaSubtarefa({
   tarefaNome,
   ehAdmin,
   opcoesResponsavel,
+  responsavelPadrao = "",
   etiquetas,
 }: {
   tarefaId: string;
   tarefaNome: string;
   ehAdmin: boolean;
   opcoesResponsavel?: OpcoesResponsavel;
+  /** Valor pré-selecionado do responsável (`usuario:<id>` ou o id da pessoa). */
+  responsavelPadrao?: string;
   etiquetas: { id: string; nome: string; cor: string }[];
 }) {
   const voltar = `${ehAdmin ? "/tarefas" : "/minhas-tarefas"}/${tarefaId}`;
@@ -46,7 +49,7 @@ export function FormNovaSubtarefa({
       <label className="grid gap-1.5 text-[13px] font-medium">Descrição<textarea name="descricao" rows={4} className={inputClass} /></label>
       <label className="grid gap-1.5 text-[13px] font-medium">Prazo de conclusão (opcional)<input type="date" name="prazo" className={inputClass} /></label>
       {ehAdmin && <label className="grid gap-1.5 text-[13px] font-medium">Status<select name="status" defaultValue={StatusSubtarefa.EM_ANDAMENTO} className={inputClass}>{Object.values(StatusSubtarefa).map((status) => <option key={status} value={status}>{rotulos[status]}</option>)}</select></label>}
-      {opcoesResponsavel ? <label className="grid gap-1.5 text-[13px] font-medium">Responsável<select name="responsavelId" required defaultValue="" className={inputClass}>
+      {opcoesResponsavel ? <label className="grid gap-1.5 text-[13px] font-medium">Responsável<select name="responsavelId" required defaultValue={responsavelPadrao} className={inputClass}>
         <option value="" disabled>Selecione uma pessoa</option>
         <optgroup label="Equipe Múltiplus">{opcoesResponsavel.usuarios.map((usuario) => <option key={usuario.id} value={`usuario:${usuario.id}`}>{usuario.nome}</option>)}</optgroup>
         <optgroup label="Pessoas envolvidas">{opcoesResponsavel.pessoas.map((pessoa) => <option key={pessoa.id} value={pessoa.id}>{pessoa.nome}</option>)}</optgroup>
