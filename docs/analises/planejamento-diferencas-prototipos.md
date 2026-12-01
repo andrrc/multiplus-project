@@ -18,7 +18,7 @@
 | 3 | [4c, mensagens com a Múltiplus](../tarefas/etapa4c-mensagens.md) | Claude | **Integrada em 30/11/2026**, depois de [revisão cruzada](../tarefas/revisao-etapa4c-mensagens.md) em três rodadas (seis achados: cinco corrigidos e um decidido pelo usuário). Conversa imutável do externo com a Múltiplus por item, com RLS e função de envio; fechou a leitura de comentários (projeto, tarefa e subtarefa) pelo externo. Os dois trechos das Instruções ("Esta tarefa não é minha" e "Enviei a foto errada") foram revistos no mesmo dia e agora apontam para as mensagens; o trecho da régua de avisos fica na Fase 6. |
 
 **Ainda não iniciadas, na ordem recomendada.** Cada uma começa por análise aprovada, antes do código:
-1. **Fase 3**, permissões do colaborador interno (aba "Da equipe", PDF do colaborador, "Novo", comentários da tarefa). Já tem as respostas da Talita; falta a análise de permissão.
+1. **Fase 3**, permissões do colaborador interno: **em andamento** desde 01/12/2026, com a [análise aprovada](fase3-permissoes-colaborador-interno.md). Entregas A (comentários da tarefa e do projeto), B (aba "Da equipe") e C (PDF do colaborador). O "Novo" do interno e a escrita dele em tarefas viram a **Fase 3b**, que espera a Talita confirmar a seção 3.2 da especificação; o "Cobrar" fica na Fase 4.
 2. **Fase 4**, administração (histórico automático, cobrar responsável, avisos com contexto, empresa antes do perfil).
 3. **Fase 7**, status "A iniciar" de subtarefa (a Talita confirmou que precisa).
 4. **Fase 6**, avisos e preferências (régua, escalonamento, resumo mensal, telefone editável).
