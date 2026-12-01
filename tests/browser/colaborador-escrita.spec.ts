@@ -90,7 +90,8 @@ test("o interno cria tarefa e subtarefa pelo Novo e duplica uma tarefa", async (
   await page.locator('select[name="responsavelId"]').selectOption({ label: "Colega de Equipe" });
   await page.getByRole("button", { name: "Criar subtarefa" }).click();
   await expect(page).toHaveURL(new RegExp(`/minhas-tarefas/${tarefaNovaId}$`));
-  await expect(page.getByText(tituloSub)).toBeVisible();
+  // O título aparece na lista de subtarefas e, desde a 3b-2, também no histórico da tarefa.
+  await expect(page.locator("details").getByText(tituloSub)).toBeVisible();
 
   // Duplicar: a cópia leva as subtarefas não canceladas e nasce "A iniciar".
   await page.goto(`/minhas-tarefas/${tarefaBaseId}`);
