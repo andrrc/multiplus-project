@@ -5,7 +5,9 @@ import { auth } from "@/server/auth";
 import { exigirAcessoARota } from "@/server/auth/contexto";
 import { listarSubtarefasAtribuidas, listarTarefasAtribuidas } from "@/lib/projetos-tarefas";
 import { concluirSubtarefaFormAction, concluirTarefaFormAction } from "@/app/(painel)/projetos/actions";
-import { acaoDaLinha, interpretarTipoLista, tipoNaLista } from "@/lib/minhas-tarefas-lista";
+import { acaoDaLinha, interpretarAba, interpretarTipoLista, ROTULOS_STATUS_LISTA as status, tipoNaLista } from "@/lib/minhas-tarefas-lista";
+import { AbasMinhasTarefas } from "./abas";
+import { TelaEquipe, type ParametrosEquipe } from "./tela-equipe";
 import { botaoSecundarioPequeno } from "@/ui/botoes";
 import Link from "next/link";
 import { buscarLimitesSemaforo } from "@/lib/semaforo";
@@ -17,7 +19,6 @@ import { buscarEOrdenarTarefas, situacaoDoItem } from "@/lib/lista-tarefas";
 import { TelaTarefasExterno } from "./tela-externo";
 import { CelulaLista, CelulaPrazo, LinhaLista, StatusPonto, TabelaLista, TextoPrincipal, TextoSecundario, TituloLinha, Vazio } from "@/ui/lista";
 
-const status: Record<string, string> = { A_INICIAR: "A iniciar", EM_ANDAMENTO: "Em andamento", AGUARDANDO_DOCUMENTO_CLIENTE: "Aguardando documento", VISITA_REUNIAO_AGENDADA: "Visita/reunião agendada", PROTOCOLADO: "Protocolado", SOB_ANALISE_ORGAO_AMBIENTAL: "Sob análise do órgão", COM_EXIGENCIA_A_CUMPRIR: "Com exigência", CONCLUIDO: "Concluída", CANCELADO: "Cancelada" };
 
 const COLUNAS = [
   { titulo: "Item", largura: "32%" },
@@ -48,9 +49,23 @@ type LinhaMinhas = {
   acao: ReturnType<typeof acaoDaLinha>;
 };
 
-export default async function MinhasTarefasPage({ searchParams }: { searchParams: Promise<{ situacao?: string | string[]; busca?: string | string[]; cliente?: string; projeto?: string; aguardando?: string; tipo?: string | string[] }> }) {
+export default async function MinhasTarefasPage({ searchParams }: { searchParams: Promise<{ situacao?: string | string[]; busca?: string | string[]; cliente?: string; projeto?: string; aguardando?: string; tipo?: string | string[]; aba?: string | string[]; responsavel?: string | string[]; todos?: string }> }) {
   const ctx = await exigirAcessoARota("/minhas-tarefas");
-  const { situacao: situacaoParametro, busca: buscaParametro, cliente, projeto, aguardando, tipo: tipoParametro } = await searchParams;
+  const parametros = await searchParams;
+  const { situacao: situacaoParametro, busca: buscaParametro, cliente, projeto, aguardando, tipo: tipoParametro } = parametros;
+
+  // A aba "Da equipe" é só do colaborador interno: os projetos dele, de todos os responsáveis, só para leitura.
+  if (ctx.perfil === "ADMIN_INTERNO" && interpretarAba(parametros.aba) === "equipe") {
+    const limitesEquipe = await buscarLimitesSemaforo(ctx);
+    return (
+      <div className="w-full max-w-[1280px]">
+        <h1 className="text-2xl">Minhas tarefas</h1>
+        <p className="mt-1 text-sm text-cinza">Tudo o que está aberto nos projetos atribuídos a você, de todos os responsáveis. Aqui você só consulta e confere.</p>
+        <AbasMinhasTarefas atual="equipe" />
+        <div className="mt-4"><TelaEquipe ctx={ctx} parametros={parametros as ParametrosEquipe} limites={limitesEquipe} /></div>
+      </div>
+    );
+  }
   const [tarefas, subtarefasDoColaborador, limites] = await Promise.all([
     listarTarefasAtribuidas(ctx),
     // As subtarefas entram na lista só para o colaborador interno; o externo tem a tela própria, abaixo.
@@ -140,6 +155,7 @@ export default async function MinhasTarefasPage({ searchParams }: { searchParams
     <div className="w-full max-w-[1280px]">
       <h1 className="text-2xl">Minhas tarefas</h1>
       <p className="mt-1 text-sm text-cinza">Tarefas e subtarefas em que você é o responsável, em ordem de prazo.</p>
+      {ctx.perfil === "ADMIN_INTERNO" && <AbasMinhasTarefas atual="minhas" />}
 
       <FiltrosListagens
         key={`${clienteId}|${projetoId}|${situacaoFiltro}|${soAguardando}|${tipoFiltro}`}

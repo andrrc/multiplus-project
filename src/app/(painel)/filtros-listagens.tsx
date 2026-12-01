@@ -35,6 +35,7 @@ export function FiltrosListagens({
   ocultarResponsavel = false,
   botaoAguardando,
   tipoLista,
+  aba = "minhas",
   clienteInicial = "",
   projetoInicial = "",
   tarefaInicial = "",
@@ -66,6 +67,8 @@ export function FiltrosListagens({
   botaoAguardando?: { total: number; ativoInicial: boolean };
   /** Botões "Tarefas e subtarefas", "Só tarefas" e "Só subtarefas" com contagem (Minhas tarefas do colaborador interno). */
   tipoLista?: { inicial: TipoLista; contagens: Record<TipoLista, number> };
+  /** Aba de Minhas tarefas em que a lista está; os filtros e o "Limpar filtros" a preservam. */
+  aba?: "minhas" | "equipe";
   clienteInicial?: string;
   projetoInicial?: string;
   tarefaInicial?: string;
@@ -99,8 +102,8 @@ export function FiltrosListagens({
   );
   const temFiltro = !!(cliente || projeto || tarefa || responsavel || busca.trim()) || situacao !== "todos" || aguardando || (!!tipoLista && tipo !== "todos");
 
-  function aplicarFiltros(valores: Omit<ValoresFiltrosListagens, "busca" | "ordem" | "aguardando" | "tipo">, buscaAtual = busca, aguardandoAtual = aguardando, tipoAtual = tipo) {
-    startTransition(() => router.push(urlFiltrosListagens(rota, { ...valores, busca: buscaAtual, ordem: ordemAtual, aguardando: aguardandoAtual, tipo: tipoLista ? tipoAtual : undefined }, incluirFiltroConcluidas), { scroll: false }));
+  function aplicarFiltros(valores: Omit<ValoresFiltrosListagens, "busca" | "ordem" | "aguardando" | "tipo" | "aba">, buscaAtual = busca, aguardandoAtual = aguardando, tipoAtual = tipo) {
+    startTransition(() => router.push(urlFiltrosListagens(rota, { ...valores, busca: buscaAtual, ordem: ordemAtual, aguardando: aguardandoAtual, tipo: tipoLista ? tipoAtual : undefined, aba }, incluirFiltroConcluidas), { scroll: false }));
   }
 
   function alterarCliente(valor: string) {
@@ -244,7 +247,7 @@ export function FiltrosListagens({
       <div className="mb-2.5 mt-1 flex flex-wrap items-center justify-between gap-3 text-[13px] text-cinza">
         <span aria-live="polite">
           {total !== undefined && <span className="tabular-nums">{total} {total === 1 ? singular : plural}</span>}
-          {temFiltro && <Link href={rota} className="ml-3 text-azul-esc hover:underline">Limpar filtros</Link>}
+          {temFiltro && <Link href={aba === "equipe" ? `${rota}?aba=equipe` : rota} className="ml-3 text-azul-esc hover:underline">Limpar filtros</Link>}
         </span>
         {incluirFiltroConcluidas && (
           <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-ink md:min-h-0">

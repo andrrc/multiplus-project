@@ -10,6 +10,17 @@ export const ROTULOS_TIPO_LISTA: Array<[TipoLista, string]> = [
   ["subtarefas", "Só subtarefas"],
 ];
 
+/** Rótulos de status nas listas de Minhas tarefas (aba "Minhas" e aba "Da equipe"). */
+export const ROTULOS_STATUS_LISTA: Record<string, string> = { A_INICIAR: "A iniciar", EM_ANDAMENTO: "Em andamento", AGUARDANDO_DOCUMENTO_CLIENTE: "Aguardando documento", VISITA_REUNIAO_AGENDADA: "Visita/reunião agendada", PROTOCOLADO: "Protocolado", SOB_ANALISE_ORGAO_AMBIENTAL: "Sob análise do órgão", COM_EXIGENCIA_A_CUMPRIR: "Com exigência", CONCLUIDO: "Concluída", CANCELADO: "Cancelada" };
+
+/** Abas de Minhas tarefas: o que é dele ("minhas") e o que está aberto nos projetos dele, de todos ("equipe"). */
+export type AbaMinhasTarefas = "minhas" | "equipe";
+
+/** Lê o parâmetro `aba` da URL; valor repetido, vazio ou desconhecido equivale a "minhas". */
+export function interpretarAba(valor?: string | string[]): AbaMinhasTarefas {
+  return valor === "equipe" ? "equipe" : "minhas";
+}
+
 /** Lê o parâmetro `tipo` da URL; valor repetido, vazio ou desconhecido equivale a "todos". */
 export function interpretarTipoLista(valor?: string | string[]): TipoLista {
   return valor === "tarefas" || valor === "subtarefas" ? valor : "todos";
