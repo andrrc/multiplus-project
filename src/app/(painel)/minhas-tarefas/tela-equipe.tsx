@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { interpretarBuscaLista } from "@/lib/busca-lista";
+import { podeCobrarNaEquipe } from "@/lib/cobranca-regras";
 import { codigoDoItem, listarItensDaEquipe, podeConferirNaEquipe, selecionarItensDaEquipe, textoDosResponsaveis } from "@/lib/itens-da-equipe";
 import { interpretarTipoLista, ROTULOS_STATUS_LISTA } from "@/lib/minhas-tarefas-lista";
 import type { ContextoUsuario } from "@/lib/prisma-app";
@@ -7,6 +8,7 @@ import type { LimitesSemaforo } from "@/lib/semaforo";
 import { interpretarSituacao, rotulosSituacao } from "@/lib/situacao-prazo";
 import { botaoSecundarioPequeno } from "@/ui/botoes";
 import { CelulaLista, CelulaPrazo, LinhaLista, StatusPonto, TabelaLista, TextoPrincipal, TextoSecundario, TituloLinha, Vazio } from "@/ui/lista";
+import { BotaoCobrar } from "../cobranca/botao-cobrar";
 import { FiltrosListagens } from "../filtros-listagens";
 
 export type ParametrosEquipe = {
@@ -29,8 +31,9 @@ const COLUNAS = [
 
 /**
  * Aba "Da equipe" de Minhas tarefas: tarefas e subtarefas abertas nos projetos do colaborador interno, de todos os responsáveis,
- * só para leitura. A única ação é "Conferir", que abre a página do item (onde a conferência já existe) quando um colaborador
- * externo enviou comprovante. Concluir e cobrar não existem aqui: concluir é da aba "Minhas" e o "Cobrar" entra na Fase 4.
+ * só para leitura. As ações são "Conferir", que abre a página do item (onde a conferência já existe) quando um colaborador
+ * externo enviou comprovante, e "Cobrar", só no item atrasado cujo responsável tem conta (Fase 4b-1, decisão 5 da análise).
+ * Concluir não existe aqui: é da aba "Minhas".
  */
 export async function TelaEquipe({ ctx, parametros, limites }: { ctx: ContextoUsuario; parametros: ParametrosEquipe; limites: LimitesSemaforo }) {
   const todos = await listarItensDaEquipe(ctx);
@@ -80,7 +83,7 @@ export async function TelaEquipe({ ctx, parametros, limites }: { ctx: ContextoUs
         />
       ) : (
         <TabelaLista rotulo="Tabela de itens da equipe" colunas={COLUNAS}>
-          {visiveis.map(({ item }) => (
+          {visiveis.map(({ item, situacao }) => (
             <LinhaLista key={item.chave}>
               <CelulaLista larga>
                 <TituloLinha href={`/minhas-tarefas/${item.tarefaId}`}>{item.titulo}</TituloLinha>
@@ -101,6 +104,9 @@ export async function TelaEquipe({ ctx, parametros, limites }: { ctx: ContextoUs
                 <div className="relative z-10">
                   {podeConferirNaEquipe(item) && (
                     <Link href={`/minhas-tarefas/${item.tarefaId}`} className={botaoSecundarioPequeno} title="Um colaborador externo enviou comprovantes: abra o item para conferir.">Conferir</Link>
+                  )}
+                  {podeCobrarNaEquipe({ atrasado: situacao === "atrasado", emConferenciaDesde: item.emConferenciaDesde, responsaveis: item.responsaveis }) && (
+                    <BotaoCobrar tarefaId={item.tarefaId} tipo={item.tipo === "tarefa" ? "TAREFA" : "SUBTAREFA"} itemId={item.id} rotulo="Cobrar" pequeno />
                   )}
                 </div>
               </CelulaLista>

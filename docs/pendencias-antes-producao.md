@@ -90,7 +90,10 @@ Este checklist reúne o que precisa ser resolvido antes de disponibilizar o sist
 - [ ] Conferir que o backup do volume do MinIO inclui os comprovantes e que o disco comporta o crescimento, já que nada será apagado (até 20 arquivos de 10 MB por envio).
 - [ ] Confirmar com a Talita o aviso de privacidade (pessoas, placas e documentos pessoais nas fotos) e a política de acesso: o cliente nunca vê comprovantes.
 - [ ] Conferir que o backup do volume do MinIO inclui também as fotos de exemplo e os modelos para baixar das Instruções (etapa 4), que ficam no mesmo bucket e não são apagados.
-- [ ] Confirmar com a Talita que o telefone cadastrado do usuário interno pode ser mostrado ao colaborador externo (botão de WhatsApp das Instruções, etapa 4b). O externo só vê os coordenadores dos itens dele.
+- [x] A Talita confirmou (02/12/2026) que o telefone do usuário interno pode ser mostrado ao colaborador externo (botão de WhatsApp das Instruções, etapa 4b), **com número de trabalho**. O externo só vê os coordenadores dos itens dele.
+- [ ] Cada coordenador interno cadastrar no usuário um número de **trabalho** (não pessoal) antes de o externo passar a ver o botão de WhatsApp.
+- [ ] Elaborar a **política de privacidade** (a Talita confirmou em 02/12/2026 que ainda não existe) e fazer a revisão jurídica; definir junto a retenção do histórico de alterações (a Talita respondeu "não sei").
+- [ ] A Talita preencher o contato geral da Múltiplus em Configurações → Instruções do externo.
 - [ ] Testar comportamento quando o storage estiver indisponível.
 - [ ] Informar no aviso de privacidade que o sistema registra a data e a hora do último acesso de cada usuário (só o último momento, sem IP nem aparelho, visível só à administração).
 - [ ] Atualizar o Next.js: o servidor de desenvolvimento avisa de uma vulnerabilidade conhecida a cada execução (o aviso sugere `next upgrade --agent=security`). Tratar como tarefa à parte, depois da Fase 1, lendo antes o guia em `node_modules/next/dist/docs/` e a [análise anterior](analises/atualizacao-seguranca-nextjs.md).

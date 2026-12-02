@@ -22,6 +22,7 @@ export const ROTULO_EVENTO: Record<EventoNotificacao, string> = {
   PEDIDO_PRAZO_RESPONDIDO: "Pedido de prazo respondido",
   MENSAGEM_ITEM: "Mensagem no item",
   TAREFA_CANCELADA: "Item cancelado",
+  COBRANCA: "Cobrança",
 };
 
 export type ItemAviso = {
@@ -49,6 +50,7 @@ const ESTILO_EVENTO: Record<EventoNotificacao, { icone: ReactNode; cores: string
   PEDIDO_PRAZO_RESPONDIDO: { icone: SVG(<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12Z" />), cores: "bg-azul-cl text-azul-esc" },
   MENSAGEM_ITEM: { icone: SVG(<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12Z" />), cores: "bg-azul-cl text-azul-esc" },
   TAREFA_CANCELADA: { icone: SVG(<><circle cx="12" cy="12" r="9" /><path d="m9 9 6 6M15 9l-6 6" /></>), cores: "bg-ambar-cl text-ambar" },
+  COBRANCA: { icone: SVG(<><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.7 21a2 2 0 0 1-3.4 0" /></>), cores: "bg-ambar-cl text-ambar" },
   PROJETO_CONCLUIDO: { icone: SVG(<path d="m5 12 5 5 9-10" />), cores: "bg-verde-cl text-verde-esc" },
 };
 

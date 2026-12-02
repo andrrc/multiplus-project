@@ -383,6 +383,23 @@ O botão **Exportar PDF** (Minhas tarefas, Meus projetos e a página do projeto)
 
 **Limitações.** Os comentários do projeto e da tarefa passaram a aparecer do mais novo para o mais antigo (antes, do mais antigo para o mais novo), como pede o protótipo. A mensagem do externo, as notificações enviadas e o "Cobrar responsável" não entram. A subtarefa mantém a lista de comentários própria.
 
+### Cobrar responsável (Fase 4b-1)
+
+**Como funciona.** O botão **Cobrar responsável** avisa quem responde por uma tarefa ou subtarefa **abertas**, com um clique e sem texto livre (a mensagem é fixa: "<quem cobrou> pede uma atualização sobre “<item>”. Prazo: dd/mm/aaaa (atrasado há N dias)."). Aparece:
+
+- na **tarefa** (cabeçalho) e na **subtarefa em andamento**, para a administração em `/tarefas/<id>` e para o interno atribuído ao projeto em `/minhas-tarefas/<id>`;
+- na aba **Da equipe** do interno, como "Cobrar", **só no item atrasado** (decisão 5 da análise) e fora de conferência, quando algum responsável tem conta.
+
+**Quem cobra quem.** A administração cobra qualquer responsável com **conta ativa**; o interno, qualquer responsável com conta (externo, outro interno ou administração) de item **de projeto a que está atribuído**. Externo e cliente nunca cobram. Ninguém cobra a si mesmo, e pessoa envolvida **sem conta** não recebe cobrança (a tela explica "sem acesso ao sistema"). Com mais de um responsável com conta, todos são cobrados e cada um ganha o seu evento.
+
+**Limite.** Uma cobrança por item a cada 24 horas, para todos (a segunda recebe "Este item já foi cobrado às HH:mm por <nome>..."). A tarefa e cada subtarefa têm limite próprio. Duas cobranças simultâneas não passam: o item é travado.
+
+**Registro e aviso.** A cobrança grava o evento `COBRANCA` no histórico (autor da sessão e nome do cobrado), que a [linha do tempo](#comentários-e-histórico-linha-do-tempo-fase-4a-2) mostra como "Cobrança enviada · Para <nome>". O aviso vai ao cobrado, no sistema e por e-mail conforme a preferência do perfil dele (os dois ligados por padrão), leva só o item, o prazo e quem cobrou, e abre o item na tela certa do perfil. O cliente nunca recebe. Se o aviso falhar, a cobrança continua registrada.
+
+**Detalhes técnicos.** Migration `20261203100000_cobrar_responsavel`: valor `COBRANCA` no enum de avisos, preferências por perfil, `CHECK` do histórico ampliada e a função `cobrar_responsavel(tipo, id)` (`SECURITY DEFINER`, só a role da aplicação executa), que confere perfil, atribuição, estado do item (reaproveita `item_do_pedido_prazo` e `responsaveis_da_equipe`), limite e grava o evento. A aplicação só chama a função e envia o aviso (`src/lib/cobranca.ts`; regras puras em `src/lib/cobranca-regras.ts`; ação e botão em `src/app/(painel)/cobranca/`). Testes: `tests/unit/cobranca-regras.unit.test.ts`, `tests/integration/cobrar-responsavel.integration.test.ts` (perfis, estado, limite, simultaneidade, registro) e `tests/browser/cobrar-responsavel.spec.ts`. Análise: [fase4-cobrar-responsavel](../analises/fase4-cobrar-responsavel.md).
+
+**Limitações.** O botão **dentro do aviso** (em aviso de prazo atrasado) fica para a 4b-2, com o contexto de cada aviso. O painel do interno (onde o protótipo também tem "Cobrar") ainda não existe. A tela da tarefa só mostra o botão quando há responsável visível; se o responsável vier só de uma atribuição, o botão não aparece, embora o banco aceitasse a cobrança.
+
 ### T7. Desativar e reativar (RF-039)
 
 **Como funciona.**
@@ -493,6 +510,7 @@ registro de quem criou e quando.
 
 | Data | Commit | Alteração |
 |---|---|---|
+| 2026-12-02 | este commit | Fase 4b-1: "Cobrar responsável" na tarefa, na subtarefa e na aba "Da equipe", com limite de uma cobrança por item a cada 24 horas, evento `COBRANCA` no histórico e aviso ao cobrado ([análise](../analises/fase4-cobrar-responsavel.md)) |
 | 2026-11-24 | este commit | A pausa do prazo passa a valer também para quem lê o pedido mas não lê os arquivos (`quantidadeArquivos` no pedido) |
 | 2026-11-23 | este commit | O prazo para de contar durante a conferência de um envio com comprovante (etapa 2) |
 | 2026-11-24 | este commit | Foto de exemplo em tarefas e subtarefas, visível ao colaborador do item e copiada na recorrência e na duplicação (etapa 4a) |

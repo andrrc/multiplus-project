@@ -24,6 +24,7 @@ import {
 } from "@/app/(painel)/projetos/actions";
 import { Etiqueta, inputClass } from "@/ui/campo";
 import { Comentarios } from "@/app/(painel)/projetos/comentarios";
+import { BotaoCobrar } from "@/app/(painel)/cobranca/botao-cobrar";
 import { LinhaDoTempo } from "@/app/(painel)/linha-do-tempo";
 import { StatusSubtarefa } from "@prisma/client";
 import { StatusCardInline, StatusInline } from "@/ui/status-inline";
@@ -91,11 +92,12 @@ export default async function TarefaDetalhePage({ params, searchParams }: { para
             <span>Criada por {t.criadoPorNome ?? "registro anterior"} em <span className="tabular-nums">{dataHora(t.criadoEm)}</span></span>
           </div>
         </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 lg:max-w-[60%] lg:justify-end">
           {t.ativo ? (
             <>
               <StatusCardInline status={t.status} label={statuses[t.status]} opcoes={Object.entries(statuses).map(([valor, label]) => ({ valor, label }))} action={alterarStatusTarefaAction.bind(null, id)} />
               <Link href={`/tarefas/${id}/editar`} className={botaoSecundario}>Editar</Link>
+              {t.status !== "CONCLUIDO" && t.status !== "CANCELADO" && t.responsavel && <BotaoCobrar tarefaId={id} tipo="TAREFA" itemId={id} />}
               {t.status !== "CONCLUIDO" && <form action={concluirTarefaAction.bind(null, id)}><button className={botaoPrimario}>Marcar como concluída</button></form>}
               <BotaoConfirmacao
                 rotulo="Desativar"
@@ -199,6 +201,7 @@ export default async function TarefaDetalhePage({ params, searchParams }: { para
                   </div>
                   <EnviosComprovantes envios={envios.filter((envio) => envio.subtarefaId === s.id)} />
                   {t.ativo && s.ativo && <Link href={`/tarefas/${id}/subtarefas/${s.id}/editar`} className={`mt-3 ${botaoSecundario}`}>Editar subtarefa</Link>}
+                  {t.ativo && s.ativo && s.status === StatusSubtarefa.EM_ANDAMENTO && (s.atribuidoA || s.atribuidoAUsuario) && <div className="mt-3"><BotaoCobrar tarefaId={id} tipo="SUBTAREFA" itemId={s.id} /></div>}
                   {t.ativo && s.ativo && <form action={atualizarResponsavelSubtarefaFormAction.bind(null, s.id)} className="mt-4 flex flex-wrap items-end gap-2"><label className="grid gap-1 text-xs font-medium">Responsável<select name="responsavelId" required defaultValue={s.atribuidoAUsuarioId ? `usuario:${s.atribuidoAUsuarioId}` : s.atribuidoAId ?? ""} className={`${inputClass} min-w-[220px]`}><option value="" disabled>Selecione</option><optgroup label="Equipe Múltiplus">{usuarios.map(u => <option key={u.id} value={`usuario:${u.id}`}>{u.nome}</option>)}</optgroup><optgroup label="Pessoas envolvidas">{pessoas.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}</optgroup></select></label><button className={botaoSecundario}>Salvar responsável</button></form>}
                   {t.ativo && s.ativo && <div className="mt-3"><StatusInline status={s.status} label={statusSubtarefa[s.status]} opcoes={Object.values(StatusSubtarefa).map(valor => ({ valor, label: statusSubtarefa[valor] }))} action={atualizarStatusSubtarefaAction.bind(null, s.id)} alinhar="esquerda" /></div>}
                   {t.ativo && s.ativo && <Comentarios alvo={{ subtarefaId: s.id }} nivel="subtarefa" entidadeId={s.id} tarefaId={t.id} />}

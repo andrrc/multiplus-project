@@ -107,6 +107,7 @@ const chamadaPorEvento: Record<EventoNotificacao, string> = {
   PEDIDO_PRAZO_RESPONDIDO: "O coordenador respondeu ao seu pedido de prazo ou impedimento.",
   MENSAGEM_ITEM: "Há uma nova mensagem em um item. Abra o item no sistema para ler e responder.",
   TAREFA_CANCELADA: "Uma tarefa ou subtarefa foi cancelada. Abra o item no sistema para ver o motivo.",
+  COBRANCA: "Você recebeu uma cobrança sobre um item. Abra o item no sistema para responder.",
   PROJETO_CONCLUIDO: "Um projeto foi concluído.",
   NOVO_COMENTARIO: "Há um novo comentário para você.",
   ATRIBUICAO_RECEBIDA: "Uma nova atribuição foi recebida.",

@@ -53,9 +53,10 @@ Outros perfis recebem uma lista vazia. O botão abre um link `wa.me`.
 
 ## Limitações e pendências
 
-- A Talita ainda precisa validar o uso do telefone cadastrado do coordenador e as afirmações do protótipo sobre a visibilidade de atrasos
-  e dados de comprovantes para a diretoria da empresa.
-- O texto de privacidade, que informa o registro do último acesso e as mensagens escritas nas tarefas, precisa de revisão jurídica com a Talita.
+- A Talita aprovou (02/12/2026) o uso do telefone cadastrado do coordenador, **desde que seja um número de trabalho**: cada
+  coordenador precisa cadastrar o dele no usuário. Se a frase sobre a visibilidade de atrasos voltar ao texto, deve dizer "coordenação", não "diretoria".
+- O contato geral da Múltiplus ainda não foi cadastrado: a Talita preenche em Configurações → Instruções do externo.
+- A política de privacidade ainda **precisa ser elaborada** (a Talita confirmou em 02/12/2026). O texto das Instruções, que informa o registro do último acesso e as mensagens escritas nas tarefas, depende dela e da revisão jurídica.
 - As orientações acompanham os avisos e contatos disponíveis. Em 30/11/2026, as perguntas "Enviei a foto errada" e "Esta tarefa não é minha" passaram a mandar o externo escrever em "Mensagens com a Múltiplus" (etapa 4c), e os contatos ficam para a tarefa já concluída. A régua de avisos tem entrega própria (Fase 6).
 
 ## Histórico

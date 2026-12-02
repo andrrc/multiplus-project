@@ -79,18 +79,21 @@ const ROTULOS_DO_HISTORICO: Record<string, string> = {
   CANCELADO: "Cancelada",
   ATIVADO: "Reativado",
   DESATIVADO: "Desativado",
+  COBRANCA: "Cobrança enviada",
 };
 
 const data = (valor: Date | null) => (valor ? new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" }).format(valor) : null);
 
 export function eventoDoHistorico(historico: EventoDoHistorico, contexto: string | null = null): EventoDaLinha {
+  // A cobrança guarda em "depois" o nome de quem foi cobrado: aparece como "Para <nome>", não como mudança de valor.
+  const cobranca = historico.evento === "COBRANCA";
   return {
     id: `historico-${historico.id}`,
     rotulo: ROTULOS_DO_HISTORICO[historico.evento] ?? historico.evento,
     contexto: contexto ?? (historico.subtarefaTitulo ? `subtarefa ${historico.subtarefaTitulo}` : null),
-    antes: historico.antes,
-    depois: historico.depois,
-    detalhe: null,
+    antes: cobranca ? null : historico.antes,
+    depois: cobranca ? null : historico.depois,
+    detalhe: cobranca && historico.depois ? `Para ${historico.depois}` : null,
     motivo: historico.motivo,
     autorNome: historico.autorNome,
     criadoEm: historico.criadoEm,

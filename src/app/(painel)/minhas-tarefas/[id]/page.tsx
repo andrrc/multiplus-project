@@ -26,6 +26,7 @@ import { carregarMensagens } from "@/lib/mensagens-item";
 import { CartaoMensagens } from "./mensagens/cartao";
 import { STATUS_INTERMEDIARIOS_DO_INTERNO } from "@/lib/escrita-do-interno";
 import { alterarStatusDoInternoAction } from "../escrita-actions";
+import { BotaoCobrar } from "../../cobranca/botao-cobrar";
 import { LinhaDoTempo } from "../../linha-do-tempo";
 import { ROTULOS_STATUS_LISTA } from "@/lib/minhas-tarefas-lista";
 import { inputClass } from "@/ui/campo";
@@ -66,11 +67,12 @@ export default async function MinhaTarefaDetalhePage({ params, searchParams }: {
           <span>Criada por {t.criadoPorNome ?? "registro anterior"} em <span className="tabular-nums">{dataHora(t.criadoEm)}</span></span>
         </div>
       </div>
-      <div className="flex shrink-0 flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3 lg:max-w-[60%] lg:justify-end">
         <StatusPonto status={t.status}>{statusTarefa[t.status] ?? t.status}</StatusPonto>
         {t.internoDoProjeto && tarefaAberta && <Link href={`/minhas-tarefas/${t.id}/editar`} className={botaoSecundario}>Editar</Link>}
         {t.internoDoProjeto && <Link href={`/minhas-tarefas/${t.id}/duplicar`} className={botaoSecundario}>Duplicar tarefa</Link>}
         {t.internoDoProjeto && tarefaAberta && <Link href={`/minhas-tarefas/${t.id}/cancelar`} className={botaoPerigo}>Cancelar tarefa</Link>}
+        {t.internoDoProjeto && tarefaAberta && !solicitacao && <BotaoCobrar tarefaId={t.id} tipo="TAREFA" itemId={t.id} />}
         {podeSolicitar && !solicitacao && !t.comprovanteExigido && (
           <form action={concluirTarefaFormAction.bind(null, t.id)}>
             <button className={botaoPrimario} title="A conclusão só será registrada depois da confirmação da Talita.">Solicitar conclusão</button>
@@ -159,6 +161,7 @@ export default async function MinhaTarefaDetalhePage({ params, searchParams }: {
               {t.internoDoProjeto && tarefaAberta && s.status === StatusSubtarefa.EM_ANDAMENTO && (
                 <p className="mt-2"><span className="flex flex-wrap gap-2"><Link href={`/minhas-tarefas/${t.id}/subtarefas/${s.id}/editar`} className={botaoSecundarioPequeno}>Editar subtarefa</Link><Link href={`/minhas-tarefas/${t.id}/subtarefas/${s.id}/cancelar`} className={botaoPerigoPequeno}>Cancelar subtarefa</Link></span></p>
               )}
+              {t.internoDoProjeto && tarefaAberta && s.status === StatusSubtarefa.EM_ANDAMENTO && !s.solicitacaoConclusao && (s.atribuidoA || s.atribuidoAUsuario) && <div className="mt-3"><BotaoCobrar tarefaId={t.id} tipo="SUBTAREFA" itemId={s.id} pequeno /></div>}
               <EtiquetasSubtarefa nomes={s.etiquetas} catalogo={catalogoEtiquetas} />
               {s.status === StatusSubtarefa.EM_ANDAMENTO && s.responsavelDaSessao && (s.solicitacaoConclusao
                 ? (s.solicitacaoConclusao.solicitadoPorId === ctx.usuarioId

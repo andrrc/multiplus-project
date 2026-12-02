@@ -48,6 +48,7 @@ enum EventoNotificacao {
   PEDIDO_PRAZO_RESPONDIDO
   MENSAGEM_ITEM
   TAREFA_CANCELADA
+  COBRANCA
 }
 
 enum TipoPedidoPrazo {
@@ -644,7 +645,7 @@ model HistoricoItem {
   tarefa      Tarefa?    @relation(fields: [tarefaId], references: [id], onDelete: Cascade)
   subtarefaId String?
   subtarefa   Subtarefa? @relation(fields: [subtarefaId], references: [id], onDelete: Cascade)
-  /// CRIADO, DUPLICADO, EDITADO, STATUS, PRAZO, RESPONSAVEL, CANCELADO, ATIVADO ou DESATIVADO (CHECK no banco).
+  /// CRIADO, DUPLICADO, EDITADO, STATUS, PRAZO, RESPONSAVEL, CANCELADO, ATIVADO, DESATIVADO ou COBRANCA (CHECK no banco).
   evento      String
   autorId     String?
   autor       Usuario?   @relation("HistoricoItemAutor", fields: [autorId], references: [id], onDelete: SetNull)

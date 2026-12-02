@@ -25,6 +25,10 @@ avisado.
 | Pedido de prazo respondido | Coordenador aprova ou recusa | Não | Externo que enviou o pedido | Não |
 | Mensagem no item | O externo escreve ou a equipe responde na conversa do item | Administração ativa, quando o externo escreve | Interno atribuído ao projeto, quando o externo escreve; o externo dono da conversa, quando a equipe responde | Não |
 
+| Cobrança | Alguém cobra o responsável por um item (Fase 4b-1) | O responsável com conta, quando é administração | O responsável com conta, quando é interno ou externo | Não |
+
+O aviso de **cobrança** (`COBRANCA`) leva só o item, o prazo e quem cobrou, nunca texto livre, e vai apenas ao responsável cobrado (nunca ao cliente nem a quem cobrou). Sistema e e-mail ligados por padrão para todos os perfis, editáveis nas preferências. A administração abre em `/tarefas/<id>` e os demais em `/minhas-tarefas/<id>` (com `?subtarefa=` quando é uma subtarefa). Ver [Cobrar responsável](tarefas.md#cobrar-responsável-fase-4b-1).
+
 O aviso de **mensagem no item** (`MENSAGEM_ITEM`) leva só o item e o link, **nunca o texto da mensagem**, e não vai ao autor. A chave de envio é por mensagem e destinatário, então reenviar não duplica, e o cliente nunca recebe. A administração abre em `/tarefas/<id>` e os demais em `/minhas-tarefas/<id>`, na âncora da conversa.
 
 Os dois eventos de pedido de prazo têm e-mail e aviso no sistema habilitados inicialmente
@@ -177,12 +181,13 @@ tarefa/dia/destinatário e não é acessível pela role `multiplus_app`.
 | L1 | O código do agendador e o script estão prontos, mas a linha de cron ainda precisa ser instalada na VPS pelo usuário. | Avisos não serão disparados automaticamente até a ativação e confirmação da primeira execução. Ver [procedimento](../../ops/README.md#avisos-diários-de-prazo) e L1 em `tarefas.md`. |
 | L2 | CLIENTE ainda não tem uma caixa própria para notificações in-app. | Se o canal in-app for ligado para CLIENTE, o aviso é gravado, mas não aparece numa página do cliente; e-mail permanece funcional. |
 | L3 | O botão local de demonstração é temporário e continua no código até a revisão pré-produção. | Não aparece quando `NODE_ENV=production`; remover botão, evento e amostras antes do lançamento da VPS. |
-| L4 | A caixa de avisos segue o protótipo `10-avisos` só no visual (13/11/2026). | Faltam "Marcar como não lido", "Ver comprovantes", "Cobrar responsável", o contexto (cliente e projeto) em cada aviso, o arquivamento após 90 dias e a página própria de preferências (as preferências continuam ao lado da lista). |
+| L4 | A caixa de avisos segue o protótipo `10-avisos` só no visual (13/11/2026). | Faltam "Marcar como não lido", "Ver comprovantes", o botão "Cobrar responsável" dentro do aviso (a cobrança em si existe desde a 4b-1, nas telas da tarefa e da aba "Da equipe"), o contexto (cliente e projeto) em cada aviso, o arquivamento após 90 dias e a página própria de preferências (as preferências continuam ao lado da lista). |
 
 ## Histórico de alterações
 
 | Data | Commit | Alteração |
 |---|---|---|
+| 2026-12-02 | este commit | Novo evento `COBRANCA` (Fase 4b-1): aviso fixo ao responsável cobrado, sistema e e-mail ligados por padrão |
 | 2026-11-23 | este commit | O aviso de prazo próximo não vale para tarefa em conferência de um envio com comprovante (etapa 2) |
 | 2026-11-16 | este commit | Botão "Marcar como não lido" nos avisos já lidos (`marcarNotificacaoNaoLida`, só da própria conta) |
 | 2026-11-16 | este commit | Abrir a central deixa de marcar todos os avisos como lidos; o sinal em tempo real passa a informar a operação (migration `20261116120000_notificacao_operacao_no_sinal`), para um aviso marcado como não lido voltar à caixa e ao contador sem abrir toast |

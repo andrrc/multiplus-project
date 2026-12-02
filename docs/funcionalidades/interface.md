@@ -153,7 +153,7 @@ importar código de servidor, porque o menu de status é um componente de client
 mudaram. A jornada de `tests/browser/jornadas.spec.ts` abre as duas páginas, cancela a confirmação e confere a
 tarefa a 375 px.
 
-**Pendências desta área.** Histórico automático junto dos comentários, "Cobrar responsável" e duplicar projeto dependem de
+**Pendências desta área.** Histórico automático junto dos comentários, duplicar projeto e o "Cobrar responsável" dentro dos avisos dependem de
 dados ou regras novas. Em 18/11/2026 entraram "Quem acessa este projeto", o "Exportar PDF" do projeto e a "Próxima ocorrência" da
 tarefa; os comprovantes das subtarefas e a rejeição com motivo, em 17/11/2026. O aviso "Atribuição pendente" (subtarefas sem
 responsável) já existe na tarefa; o protótipo não traz mais nada com esse nome.
@@ -190,7 +190,7 @@ Testes: `tests/unit/avisos-agrupamento.unit.test.ts`, `tests/unit/agenda-itens.u
 `tests/browser/jornadas.spec.ts`. Na caixa da Administradora, o status do envio de prazos, o semáforo e as preferências por perfil
 continuam ao lado da lista até existir a página de Configurações.
 
-**Pendências desta área.** Ações diretas nos avisos (ver comprovantes, cobrar responsável) e contexto de cada aviso. A faixa de
+**Pendências desta área.** Ações diretas nos avisos (ver comprovantes e o botão "Cobrar responsável" dentro do aviso, que fica para a 4b-2) e contexto de cada aviso. A faixa de
 atrasados de meses anteriores da agenda foi feita em 23/11/2026. "Marcar como não lido" (16/11/2026), o filtro por responsável e o "Exportar PDF" da agenda
 (18/11/2026) já existem.
 
@@ -208,7 +208,7 @@ O que cada colaborador pode ver e fazer não mudou.
 em `src/ui/lista.tsx`. O rodapé do menu deixou de cortar o nome do perfil. O teste `tests/browser/colaborador.spec.ts` entra como
 colaborador interno, abre as seis telas e confere que cabem em 1024 e 375 px.
 
-**Pendências desta área.** O "Novo" do colaborador interno e a escrita dele em tarefas (criar, editar, duplicar, cancelar com motivo) ficam para a Fase 3b, depois da confirmação da Talita; o "Cobrar" na aba "Da equipe" fica para a Fase 4. Em 23/11/2026 entraram as subtarefas na lista de tarefas com o filtro "Só subtarefas", o "Concluir" na linha (que envia o pedido de conclusão) e as contagens de minhas pendências por pessoa em Meus projetos. Em 01/12/2026 (Fase 3) entraram a aba "Da equipe" em Minhas tarefas (só leitura, com "Conferir"), o Exportar PDF do colaborador (Minhas tarefas, Meus projetos e o projeto) e os comentários da tarefa e do projeto na tela dele; o painel, a agenda e a busca já existem.
+**Pendências desta área.** O "Novo" do colaborador interno e a escrita dele em tarefas (criar, editar, duplicar, cancelar com motivo) ficam para a Fase 3b, depois da confirmação da Talita; o "Cobrar" na aba "Da equipe" foi feito na Fase 4b-1 (02/12/2026), só no item atrasado. Em 23/11/2026 entraram as subtarefas na lista de tarefas com o filtro "Só subtarefas", o "Concluir" na linha (que envia o pedido de conclusão) e as contagens de minhas pendências por pessoa em Meus projetos. Em 01/12/2026 (Fase 3) entraram a aba "Da equipe" em Minhas tarefas (só leitura, com "Conferir"), o Exportar PDF do colaborador (Minhas tarefas, Meus projetos e o projeto) e os comentários da tarefa e do projeto na tela dele; o painel, a agenda e a busca já existem.
 
 ### Tela de tarefas do colaborador externo
 
