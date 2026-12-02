@@ -290,6 +290,20 @@ export async function listarHistoricoDaTarefa(ctx: ContextoUsuario, tarefaId: st
   });
 }
 
+/** Histórico do projeto (status, datas, nome, descrição, proposta e desativação), do mais novo para o mais antigo. A RLS decide quem lê. */
+export async function listarHistoricoDoProjeto(ctx: ContextoUsuario, projetoId: string): Promise<EventoDoHistorico[]> {
+  if (ctx.perfil !== "ADMIN" && ctx.perfil !== "ADMIN_INTERNO") return [];
+  return comContextoDeUsuario(ctx, async (tx) => {
+    const eventos = await tx.historicoItem.findMany({
+      where: { projetoId },
+      orderBy: [{ criadoEm: "desc" }, { id: "desc" }],
+      select: { id: true, evento: true, autorNome: true, antes: true, depois: true, motivo: true, criadoEm: true },
+      take: 100,
+    });
+    return eventos.map((evento) => ({ ...evento, subtarefaTitulo: null }));
+  });
+}
+
 /** Limite do motivo do cancelamento; o banco confere o mesmo intervalo. */
 export const MOTIVO_DO_CANCELAMENTO = { minimo: 5, maximo: 1000 } as const;
 

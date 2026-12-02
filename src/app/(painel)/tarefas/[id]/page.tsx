@@ -213,7 +213,7 @@ export default async function TarefaDetalhePage({ params, searchParams }: { para
 
           <Comentarios alvo={{ tarefaId: t.id }} nivel="tarefa" entidadeId={t.id} />
 
-          <CartaoHistorico eventos={historico} />
+          <CartaoHistorico eventos={historico} criadoEm={t.criadoEm} />
         </div>
 
         <CartaoLateral>

@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { exigirAcessoARota } from "@/server/auth/contexto";
 import { buscarProjetoAtribuido } from "@/lib/projetos-tarefas";
+import { listarHistoricoDoProjeto } from "@/lib/escrita-do-interno";
+import { CartaoHistorico } from "@/app/(painel)/historico-item";
 import { IndicadorSemaforoProjeto } from "@/ui/indicador-dias-restantes";
 import { buscarLimitesSemaforo } from "@/lib/semaforo";
 import { calcularPercentualConclusao } from "@/lib/regras-projetos-tarefas";
@@ -20,7 +22,7 @@ const data = (v: Date | null) => v ? new Intl.DateTimeFormat("pt-BR", { timeZone
 export default async function MeuProjetoDetalhePage({ params }: { params: Promise<{ id: string }> }) {
   const ctx = await exigirAcessoARota("/meus-projetos");
   const { id } = await params;
-  const [p, limites] = await Promise.all([buscarProjetoAtribuido(ctx, id), buscarLimitesSemaforo(ctx)]);
+  const [p, limites, historico] = await Promise.all([buscarProjetoAtribuido(ctx, id), buscarLimitesSemaforo(ctx), listarHistoricoDoProjeto(ctx, id)]);
   if (!p) notFound();
 
   const documentos = [...p.documentos, ...p.cliente.documentos];
@@ -88,6 +90,8 @@ export default async function MeuProjetoDetalhePage({ params }: { params: Promis
       </Cartao>
 
       <Comentarios alvo={{ projetoId: p.id }} nivel="projeto" entidadeId={p.id} />
+
+      {ctx.perfil === "ADMIN_INTERNO" && <CartaoHistorico eventos={historico} criadoEm={p.criadoEm} />}
       </div>
 
       <CartaoLateral>

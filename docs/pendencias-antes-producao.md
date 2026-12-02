@@ -43,6 +43,7 @@ Este checklist reúne o que precisa ser resolvido antes de disponibilizar o sist
 - [ ] Criar o usuário Administrador inicial de forma segura.
 - [ ] Validar as políticas RLS em staging com os quatro perfis.
 - [ ] Confirmar timezone do Postgres e do job diário de prazos.
+- [ ] Definir a retenção do histórico de alterações (`historico_itens`, Fase 4): hoje cresce sem limpeza, um evento por campo alterado, e não pode ser apagado pela aplicação. Decidir prazo de guarda e como arquivar, junto com a política de privacidade.
 
 ### 3. Resend e e-mails
 

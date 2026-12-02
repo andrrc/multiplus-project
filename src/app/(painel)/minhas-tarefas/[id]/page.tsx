@@ -198,7 +198,7 @@ export default async function MinhaTarefaDetalhePage({ params, searchParams }: {
 
       {/* Só a equipe comenta no nível da tarefa: o externo tem a conversa por item (mensagens) e não lê comentários. */}
       {ctx.perfil === "ADMIN_INTERNO" && <Comentarios alvo={{ tarefaId: id }} nivel="tarefa" entidadeId={id} />}
-      {ctx.perfil === "ADMIN_INTERNO" && <CartaoHistorico eventos={historico} />}
+      {ctx.perfil === "ADMIN_INTERNO" && <CartaoHistorico eventos={historico} criadoEm={t.criadoEm} />}
       </div>
 
       {t.internoDoProjeto && tarefaAberta && (

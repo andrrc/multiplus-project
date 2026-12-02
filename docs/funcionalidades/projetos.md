@@ -189,6 +189,10 @@ A listagem administrativa de projetos está em adaptação visual aos modelos da
 
 Descritos em `comentarios-mencoes.md`.
 
+### P9. Histórico de alterações do projeto (Fase 4a-1)
+
+O detalhe do projeto (`/projetos/[id]` e `/meus-projetos/[id]`) tem o cartão **Histórico de alterações**, abaixo dos comentários: nome, descrição, proposta, datas, status e desativar / reativar, com quem mudou, quando e o antes e o depois. O registro é automático (gatilho no banco) e o valor contratado nunca entra. Lê a administração e o interno atribuído ao projeto; externo e cliente não. Não é retroativo (começa em 02/12/2026). Detalhes e testes em `tarefas.md` (seção "Histórico automático") e na [análise](../analises/fase4-historico-automatico.md).
+
 ---
 
 ## Limitações e pendências conhecidas
@@ -201,6 +205,7 @@ Descritos em `comentarios-mencoes.md`.
 
 | Data | Commit | Alteração |
 |---|---|---|
+| 2026-12-02 | este commit | Fase 4a-1: cartão "Histórico de alterações" no detalhe do projeto, alimentado por gatilho no banco |
 | 2026-11-23 | este commit | Duplicar projeto ativo e suas tarefas e subtarefas ativas no mesmo cliente |
 | 2026-11-23 | este commit | Minhas pendências, minhas atrasadas e abertas na equipe em Meus projetos, com aba e ordenação |
 | 2026-11-18 | este commit | "Quem acessa este projeto" na coluna lateral e Exportar PDF do projeto |

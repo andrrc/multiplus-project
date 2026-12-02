@@ -5,6 +5,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { exigirAcessoARota } from "@/server/auth/contexto";
 import { buscarProjeto } from "@/lib/projetos-tarefas";
+import { listarHistoricoDoProjeto } from "@/lib/escrita-do-interno";
+import { CartaoHistorico } from "@/app/(painel)/historico-item";
 import { listarQuemAcessaProjeto } from "@/lib/acesso-projeto";
 import { urlExportacaoPdf } from "@/lib/filtro-responsavel";
 import { formatarMoeda } from "@/lib/formatacao";
@@ -35,7 +37,7 @@ export default async function ProjetoDetalhePage({ params, searchParams }: { par
   const ctx = await exigirAcessoARota("/projetos");
   const { id } = await params;
   const { tarefas: filtroTarefas } = await searchParams;
-  const [projeto, limites, quemAcessa] = await Promise.all([buscarProjeto(ctx, id, true), buscarLimitesSemaforo(ctx), listarQuemAcessaProjeto(ctx, id)]);
+  const [projeto, limites, quemAcessa, historico] = await Promise.all([buscarProjeto(ctx, id, true), buscarLimitesSemaforo(ctx), listarQuemAcessaProjeto(ctx, id), listarHistoricoDoProjeto(ctx, id)]);
   if (!projeto) notFound();
 
   const conclusao = calcularPercentualConclusao(projeto.tarefas);
@@ -188,6 +190,8 @@ export default async function ProjetoDetalhePage({ params, searchParams }: { par
           </Cartao>
 
           <Comentarios alvo={{ projetoId: projeto.id }} nivel="projeto" entidadeId={projeto.id} />
+
+          <CartaoHistorico eventos={historico} criadoEm={projeto.criadoEm} />
         </div>
 
         <CartaoLateral>

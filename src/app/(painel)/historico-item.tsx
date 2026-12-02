@@ -2,6 +2,9 @@ import type { EventoDoHistorico } from "@/lib/escrita-do-interno";
 import { formatarDataHoraBrasilia } from "@/lib/datas";
 import { Cartao } from "@/ui/cartao";
 
+/** Dia em que o registro automático entrou no ar (migration 20261202180000). */
+const INICIO_DO_REGISTRO_AUTOMATICO = new Date("2026-12-02T00:00:00.000Z");
+
 const ROTULOS: Record<string, string> = {
   CRIADO: "Criada",
   DUPLICADO: "Duplicada",
@@ -10,10 +13,14 @@ const ROTULOS: Record<string, string> = {
   PRAZO: "Prazo",
   RESPONSAVEL: "Responsável",
   CANCELADO: "Cancelada",
+  ATIVADO: "Reativado",
+  DESATIVADO: "Desativado",
 };
 
 /** Histórico do item (tarefa e subtarefas), do mais novo para o mais antigo: quem fez, quando, e o antes e o depois. */
-export function CartaoHistorico({ eventos }: { eventos: EventoDoHistorico[] }) {
+export function CartaoHistorico({ eventos, criadoEm }: { eventos: EventoDoHistorico[]; criadoEm?: Date }) {
+  // O registro automático começa na data da migration: antes dela, as alterações não foram guardadas.
+  const anteriorAoRegistro = criadoEm !== undefined && criadoEm < INICIO_DO_REGISTRO_AUTOMATICO;
   return (
     <Cartao titulo="Histórico de alterações" semMargem>
       {eventos.length === 0 ? (
@@ -38,6 +45,9 @@ export function CartaoHistorico({ eventos }: { eventos: EventoDoHistorico[] }) {
             </li>
           ))}
         </ol>
+      )}
+      {anteriorAoRegistro && (
+        <p className="border-t border-linha px-5 py-3 text-xs text-faint">Alterações feitas antes de 02/12/2026 não foram registradas.</p>
       )}
     </Cartao>
   );

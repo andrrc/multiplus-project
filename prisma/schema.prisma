@@ -415,6 +415,7 @@ model Projeto {
   documentos      Documento[]
   comentarios     Comentario[]
   valorContratado ValorProjeto?
+  historico       HistoricoItem[]
 
   criadoEm     DateTime @default(now())
   atualizadoEm DateTime @updatedAt
@@ -632,15 +633,18 @@ model MensagemItem {
   @@map("mensagens_item")
 }
 
-/// Histórico de alterações de um item, só de inserção: a escrita é pelas funções do banco (registrar_historico_item e as
-/// funções de duplicar e de cancelar), com o autor sempre vindo da sessão. Leitura: administração e interno do projeto.
+/// Histórico de alterações de projeto, tarefa e subtarefa, só de inserção. Quem escreve: os gatilhos automáticos (por campo alterado)
+/// e as funções do interno (registrar_historico_item, duplicar e cancelar), com o autor sempre vindo da sessão, ou "Sistema" sem sessão.
+/// Leitura: administração e interno atribuído ao projeto.
 model HistoricoItem {
   id          String     @id @default(cuid())
+  projetoId   String?
+  projeto     Projeto?   @relation(fields: [projetoId], references: [id], onDelete: Cascade)
   tarefaId    String?
   tarefa      Tarefa?    @relation(fields: [tarefaId], references: [id], onDelete: Cascade)
   subtarefaId String?
   subtarefa   Subtarefa? @relation(fields: [subtarefaId], references: [id], onDelete: Cascade)
-  /// CRIADO, DUPLICADO, EDITADO, STATUS, PRAZO, RESPONSAVEL ou CANCELADO (CHECK no banco).
+  /// CRIADO, DUPLICADO, EDITADO, STATUS, PRAZO, RESPONSAVEL, CANCELADO, ATIVADO ou DESATIVADO (CHECK no banco).
   evento      String
   autorId     String?
   autor       Usuario?   @relation("HistoricoItemAutor", fields: [autorId], references: [id], onDelete: SetNull)
@@ -650,6 +654,7 @@ model HistoricoItem {
   motivo      String?
   criadoEm    DateTime   @default(now())
 
+  @@index([projetoId, criadoEm])
   @@index([tarefaId, criadoEm])
   @@index([subtarefaId, criadoEm])
   @@map("historico_itens")
