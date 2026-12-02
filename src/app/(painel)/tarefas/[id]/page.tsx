@@ -24,8 +24,7 @@ import {
 } from "@/app/(painel)/projetos/actions";
 import { Etiqueta, inputClass } from "@/ui/campo";
 import { Comentarios } from "@/app/(painel)/projetos/comentarios";
-import { CartaoHistorico } from "@/app/(painel)/historico-item";
-import { listarHistoricoDaTarefa } from "@/lib/escrita-do-interno";
+import { LinhaDoTempo } from "@/app/(painel)/linha-do-tempo";
 import { StatusSubtarefa } from "@prisma/client";
 import { StatusCardInline, StatusInline } from "@/ui/status-inline";
 import { listarEtiquetas } from "@/lib/etiquetas";
@@ -56,20 +55,19 @@ const dataHora = (v: Date) => formatarDataHoraBrasilia(v);
 const statusSubtarefa: Record<StatusSubtarefa, string> = { EM_ANDAMENTO: "Em andamento", CONCLUIDO: "Concluída", CANCELADO: "Cancelada" };
 const plural = (n: number, singular: string, pluralTexto: string) => `${n} ${n === 1 ? singular : pluralTexto}`;
 
-export default async function TarefaDetalhePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ subtarefa?: string }> }) {
+export default async function TarefaDetalhePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ subtarefa?: string; linha?: string; limite?: string }> }) {
   const ctx = await exigirAcessoARota("/tarefas");
   const { id } = await params;
-  const { subtarefa: subtarefaSelecionada } = await searchParams;
+  const { subtarefa: subtarefaSelecionada, linha, limite } = await searchParams;
   const t = await buscarTarefa(ctx, id, true);
   if (!t) notFound();
-  const [{ pessoas, usuarios }, catalogoEtiquetas, limites, envios, pedidosPrazo, mensagens, historico] = await Promise.all([
+  const [{ pessoas, usuarios }, catalogoEtiquetas, limites, envios, pedidosPrazo, mensagens] = await Promise.all([
     listarPessoasParaProjeto(ctx, t.projeto.clienteId),
     listarEtiquetas(ctx),
     buscarLimitesSemaforo(ctx),
     listarEnviosDaTarefa(ctx, id),
     carregarPedidosPrazo(ctx, id, t.subtarefas.map((s) => s.id)),
     carregarMensagens(ctx, id, t.subtarefas.map((s) => s.id)),
-    listarHistoricoDaTarefa(ctx, id),
   ]);
   const subtarefasSemResponsavel = t.subtarefas.filter(s => s.ativo && s.status !== StatusSubtarefa.CANCELADO && !s.atribuidoAId && !s.atribuidoAUsuarioId);
   const proximaOcorrencia = proximaOcorrenciaDaTarefa(t);
@@ -211,9 +209,7 @@ export default async function TarefaDetalhePage({ params, searchParams }: { para
 
           <EnviosComprovantes envios={envios.filter((envio) => envio.tarefaId === t.id)} titulo="Comprovantes da tarefa" />
 
-          <Comentarios alvo={{ tarefaId: t.id }} nivel="tarefa" entidadeId={t.id} />
-
-          <CartaoHistorico eventos={historico} criadoEm={t.criadoEm} />
+          <LinhaDoTempo alvo={{ tarefaId: t.id }} nivel="tarefa" entidadeId={t.id} criadoEm={t.criadoEm} caminho={`/tarefas/${t.id}`} parametros={{ subtarefa: subtarefaSelecionada, linha, limite }} />
         </div>
 
         <CartaoLateral>

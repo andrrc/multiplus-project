@@ -5,15 +5,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { exigirAcessoARota } from "@/server/auth/contexto";
 import { buscarProjeto } from "@/lib/projetos-tarefas";
-import { listarHistoricoDoProjeto } from "@/lib/escrita-do-interno";
-import { CartaoHistorico } from "@/app/(painel)/historico-item";
+import { LinhaDoTempo } from "@/app/(painel)/linha-do-tempo";
 import { listarQuemAcessaProjeto } from "@/lib/acesso-projeto";
 import { urlExportacaoPdf } from "@/lib/filtro-responsavel";
 import { formatarMoeda } from "@/lib/formatacao";
 import { formatarDataHoraBrasilia, calcularDiasRestantes } from "@/lib/datas";
 import { Etiqueta, inputClass } from "@/ui/campo";
 import { alterarStatusProjetoAction, alterarStatusTarefaAction, definirAtivoProjetoAction, criarDocumentoProjetoAction } from "../actions";
-import { Comentarios } from "../comentarios";
 import { StatusInline, StatusCardInline } from "@/ui/status-inline";
 import { IndicadorSemaforoProjeto } from "@/ui/indicador-dias-restantes";
 import { buscarLimitesSemaforo } from "@/lib/semaforo";
@@ -33,11 +31,11 @@ type ItemComPrazo = { ativo: boolean; status: string; prazo: Date | null; emConf
 const emAberto = (item: ItemComPrazo) => item.ativo && item.status !== "CONCLUIDO" && item.status !== "CANCELADO";
 const plural = (n: number, singular: string, pluralTexto: string) => `${n} ${n === 1 ? singular : pluralTexto}`;
 
-export default async function ProjetoDetalhePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tarefas?: string }> }) {
+export default async function ProjetoDetalhePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tarefas?: string; linha?: string; limite?: string }> }) {
   const ctx = await exigirAcessoARota("/projetos");
   const { id } = await params;
-  const { tarefas: filtroTarefas } = await searchParams;
-  const [projeto, limites, quemAcessa, historico] = await Promise.all([buscarProjeto(ctx, id, true), buscarLimitesSemaforo(ctx), listarQuemAcessaProjeto(ctx, id), listarHistoricoDoProjeto(ctx, id)]);
+  const { tarefas: filtroTarefas, linha, limite } = await searchParams;
+  const [projeto, limites, quemAcessa] = await Promise.all([buscarProjeto(ctx, id, true), buscarLimitesSemaforo(ctx), listarQuemAcessaProjeto(ctx, id)]);
   if (!projeto) notFound();
 
   const conclusao = calcularPercentualConclusao(projeto.tarefas);
@@ -189,9 +187,7 @@ export default async function ProjetoDetalhePage({ params, searchParams }: { par
             )}
           </Cartao>
 
-          <Comentarios alvo={{ projetoId: projeto.id }} nivel="projeto" entidadeId={projeto.id} />
-
-          <CartaoHistorico eventos={historico} criadoEm={projeto.criadoEm} />
+          <LinhaDoTempo alvo={{ projetoId: projeto.id }} nivel="projeto" entidadeId={projeto.id} criadoEm={projeto.criadoEm} caminho={`/projetos/${projeto.id}`} parametros={{ tarefas: filtroTarefas, linha, limite }} />
         </div>
 
         <CartaoLateral>

@@ -86,7 +86,7 @@ test("o interno edita a tarefa e a subtarefa, troca o status e vê o histórico"
   await expect(page.getByText(tituloNovo).first()).toBeVisible();
 
   // O histórico mostra o que mudou, com autor e o antes e o depois.
-  await expect(page.getByText("Histórico de alterações")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Comentários e histórico" })).toBeVisible();
   await expect(page.getByText(`Nome: ${nome("Tarefa para editar")}`)).toBeVisible();
   await expect(page.locator("li", { hasText: "Status" }).getByText("Protocolado", { exact: true })).toBeVisible();
   await expect(page.locator("li", { hasText: "Prazo" }).getByText("10/03/2030", { exact: true })).toBeVisible();

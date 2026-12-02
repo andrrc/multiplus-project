@@ -82,7 +82,8 @@ e configure `TEST_DATABASE_URL` e `TEST_APP_DATABASE_URL` no `.env`.
   (`feat`, `fix`, `refactor`, `test`, `docs`, `ci`, `chore`, `ui`).
 - Antes do push: `git fetch origin && git rebase origin/staging`. Em conflito, leia os
   dois lados e resolva arquivo por arquivo. Nunca use `-X theirs` / `-X ours`.
-- Depois do push, apenas informe que foi publicado. Não fique esperando o CI.
+- Depois do push, acompanhe o CI até o deploy ficar verde antes de seguir para a próxima etapa (o pipeline leva
+  cerca de 5 minutos). Se algum job ficar vermelho, investigue a causa e corrija com um commit novo.
 
 ## Banco e migrations
 

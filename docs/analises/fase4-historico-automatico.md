@@ -2,7 +2,7 @@
 
 - **Data:** 2026-12-02
 - **Pedido original:** item "Histórico automático junto dos comentários" do [planejamento](planejamento-diferencas-prototipos.md) (Fase 4), previsto nas seções 4.5 e 4.6 e na tabela de melhorias (item 3, prioridade alta) de `telas-novas/sistema-gestao-multiplus/00-especificacao.md`.
-- **Status:** **aprovada em 2026-12-02**, com as sete decisões da seção 8 como estão (a 7 ficou mais simples, veja a nota nela). Entrega 4a-1 (captura) feita em 2026-12-02; falta a 4a-2 (linha do tempo).
+- **Status:** **aprovada em 2026-12-02**, com as sete decisões da seção 8 como estão (a 7 ficou mais simples, veja a nota nela). Entregas 4a-1 (captura, publicada em `a6d10f9`) e 4a-2 (linha do tempo) feitas em 2026-12-02; a análise está concluída.
 - **Por que primeiro:** "cobrar responsável", avisos com contexto e o resumo mensal precisam de um lugar para registrar o que aconteceu. O histórico é esse lugar.
 
 ## 1. O que existe hoje
@@ -140,6 +140,12 @@ Duas entregas, cada uma com commit próprio e publicação:
 
 1. **4a-1: captura.** Migration (coluna `projetoId`, função interna, três gatilhos, política de leitura, ajuste do gatilho de imutabilidade), testes de integração da seção 7 e o cartão "Histórico" do projeto e da tarefa lendo da tabela. Já resolve "a administração muda e nada aparece".
 2. **4a-2: linha do tempo.** A função de junção, "Comentários e histórico" no projeto e na tarefa, filtro Tudo / Comentários / Histórico, eventos de conclusão, prazo e documento, testes unitários e a jornada.
+
+## 9.1 Nota da implementação da 4a-2
+
+- **Sem migration:** os eventos vêm das tabelas que já existem. A única checagem nova é no servidor: o interno só lê a linha do tempo do projeto ou da tarefa a que está atribuído, porque a política de `documentos` o deixa ler os documentos de qualquer cliente (o teste de integração mostrou o vazamento do nome do documento).
+- **No projeto** entram só as decisões de conclusão das tarefas (confirmada ou recusada) e os documentos; **na tarefa** entram também os pedidos de conclusão, os pedidos de prazo e impedimento e os eventos das subtarefas.
+- **Ordem dos comentários:** passaram a aparecer do mais novo para o mais antigo no projeto e na tarefa, como pede o protótipo. A subtarefa mantém a lista própria.
 
 ## 10. Arquivos prováveis
 

@@ -24,9 +24,9 @@ import { carregarPedidosPrazo } from "@/lib/pedidos-prazo";
 import { CartaoPedidosPrazo } from "./pedido-prazo/cartao";
 import { carregarMensagens } from "@/lib/mensagens-item";
 import { CartaoMensagens } from "./mensagens/cartao";
-import { listarHistoricoDaTarefa, STATUS_INTERMEDIARIOS_DO_INTERNO } from "@/lib/escrita-do-interno";
+import { STATUS_INTERMEDIARIOS_DO_INTERNO } from "@/lib/escrita-do-interno";
 import { alterarStatusDoInternoAction } from "../escrita-actions";
-import { CartaoHistorico } from "../../historico-item";
+import { LinhaDoTempo } from "../../linha-do-tempo";
 import { ROTULOS_STATUS_LISTA } from "@/lib/minhas-tarefas-lista";
 import { inputClass } from "@/ui/campo";
 
@@ -36,17 +36,15 @@ const data = (v: Date | null) => v ? new Intl.DateTimeFormat("pt-BR", { timeZone
 const dataHora = (v: Date) => formatarDataHoraBrasilia(v);
 
 export default async function MinhaTarefaDetalhePage({ params, searchParams }: {
-  params: Promise<{ id: string }>; searchParams: Promise<{ subtarefa?: string }>;
+  params: Promise<{ id: string }>; searchParams: Promise<{ subtarefa?: string; linha?: string; limite?: string }>;
 }) {
   const ctx = await exigirAcessoARota("/minhas-tarefas");
   const { id } = await params;
   const [t, limites] = await Promise.all([buscarTarefaParaColaborador(ctx, id), buscarLimitesSemaforo(ctx)]);
   if (!t) notFound();
-  const [catalogoEtiquetas, pedidosPrazo, mensagens, { subtarefa: subtarefaSelecionada }, historico] = await Promise.all([
+  const [catalogoEtiquetas, pedidosPrazo, mensagens, { subtarefa: subtarefaSelecionada, linha, limite }] = await Promise.all([
     listarEtiquetas(ctx), carregarPedidosPrazo(ctx, id, t.subtarefas.map((s) => s.id)),
     carregarMensagens(ctx, id, t.subtarefas.map((s) => s.id)), searchParams,
-    // O histórico é da equipe: o externo não o lê (a função devolve vazio para ele).
-    listarHistoricoDaTarefa(ctx, id),
   ]);
   const subtarefasSemResponsavel = t.subtarefas.filter(s => s.status !== StatusSubtarefa.CANCELADO && !s.atribuidoAId && !s.atribuidoAUsuarioId);
   const subtarefasConcluidas = t.subtarefas.filter(s => s.status === StatusSubtarefa.CONCLUIDO).length;
@@ -197,8 +195,7 @@ export default async function MinhaTarefaDetalhePage({ params, searchParams }: {
       </Cartao>
 
       {/* Só a equipe comenta no nível da tarefa: o externo tem a conversa por item (mensagens) e não lê comentários. */}
-      {ctx.perfil === "ADMIN_INTERNO" && <Comentarios alvo={{ tarefaId: id }} nivel="tarefa" entidadeId={id} />}
-      {ctx.perfil === "ADMIN_INTERNO" && <CartaoHistorico eventos={historico} criadoEm={t.criadoEm} />}
+      {ctx.perfil === "ADMIN_INTERNO" && <LinhaDoTempo alvo={{ tarefaId: id }} nivel="tarefa" entidadeId={id} criadoEm={t.criadoEm} caminho={`/minhas-tarefas/${id}`} parametros={{ subtarefa: subtarefaSelecionada, linha, limite }} />}
       </div>
 
       {t.internoDoProjeto && tarefaAberta && (

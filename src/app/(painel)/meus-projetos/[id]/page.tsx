@@ -2,8 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { exigirAcessoARota } from "@/server/auth/contexto";
 import { buscarProjetoAtribuido } from "@/lib/projetos-tarefas";
-import { listarHistoricoDoProjeto } from "@/lib/escrita-do-interno";
-import { CartaoHistorico } from "@/app/(painel)/historico-item";
+import { LinhaDoTempo } from "@/app/(painel)/linha-do-tempo";
 import { IndicadorSemaforoProjeto } from "@/ui/indicador-dias-restantes";
 import { buscarLimitesSemaforo } from "@/lib/semaforo";
 import { calcularPercentualConclusao } from "@/lib/regras-projetos-tarefas";
@@ -13,16 +12,16 @@ import { BlocoLateral, Cartao, CartaoLateral, CelulaResumo, FaixaResumo, Trilha 
 import { CelulaPrazo, StatusPonto } from "@/ui/lista";
 import { botaoPrimario, botaoSecundario } from "@/ui/botoes";
 import { urlExportacaoPdf } from "@/lib/filtro-responsavel";
-import { Comentarios } from "@/app/(painel)/projetos/comentarios";
 
 const status: Record<string, string> = { A_INICIAR: "A iniciar", EM_ANDAMENTO: "Em andamento", CONCLUIDO: "Concluído", CANCELADO: "Cancelado" };
 const taskStatus: Record<string, string> = { A_INICIAR: "A iniciar", EM_ANDAMENTO: "Em andamento", AGUARDANDO_DOCUMENTO_CLIENTE: "Aguardando documento", VISITA_REUNIAO_AGENDADA: "Visita/reunião agendada", PROTOCOLADO: "Protocolado", SOB_ANALISE_ORGAO_AMBIENTAL: "Sob análise do órgão", COM_EXIGENCIA_A_CUMPRIR: "Com exigência", CONCLUIDO: "Concluída", CANCELADO: "Cancelada" };
 const data = (v: Date | null) => v ? new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" }).format(v) : null;
 
-export default async function MeuProjetoDetalhePage({ params }: { params: Promise<{ id: string }> }) {
+export default async function MeuProjetoDetalhePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ linha?: string; limite?: string }> }) {
   const ctx = await exigirAcessoARota("/meus-projetos");
   const { id } = await params;
-  const [p, limites, historico] = await Promise.all([buscarProjetoAtribuido(ctx, id), buscarLimitesSemaforo(ctx), listarHistoricoDoProjeto(ctx, id)]);
+  const { linha, limite } = await searchParams;
+  const [p, limites] = await Promise.all([buscarProjetoAtribuido(ctx, id), buscarLimitesSemaforo(ctx)]);
   if (!p) notFound();
 
   const documentos = [...p.documentos, ...p.cliente.documentos];
@@ -89,9 +88,7 @@ export default async function MeuProjetoDetalhePage({ params }: { params: Promis
         )}
       </Cartao>
 
-      <Comentarios alvo={{ projetoId: p.id }} nivel="projeto" entidadeId={p.id} />
-
-      {ctx.perfil === "ADMIN_INTERNO" && <CartaoHistorico eventos={historico} criadoEm={p.criadoEm} />}
+      <LinhaDoTempo alvo={{ projetoId: p.id }} nivel="projeto" entidadeId={p.id} criadoEm={p.criadoEm} caminho={`/meus-projetos/${p.id}`} parametros={{ linha, limite }} />
       </div>
 
       <CartaoLateral>

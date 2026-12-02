@@ -42,6 +42,37 @@ function textoComMencoes(texto: string, nomesMencionados: string[]) {
   return partes;
 }
 
+export type ComentarioListado = Awaited<ReturnType<typeof listarComentarios>>[number];
+
+/** Um comentário: autor, data, texto com as menções, imagem e link anexados. Usado na lista da subtarefa e na linha do tempo. */
+export function ItemDeComentario({ comentario }: { comentario: ComentarioListado }) {
+  return (
+      <li className="flex gap-3 border-t border-linha py-4 first:border-t-0">
+        <Avatar nome={comentario.autor.nome} />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-baseline gap-x-2 font-[family-name:var(--font-interface)] text-xs text-cinza">
+            <strong className="text-sm font-semibold text-ink">{comentario.autor.nome}</strong>
+            <time>{formatarDataHoraBrasilia(comentario.criadoEm)}</time>
+          </div>
+          <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-ink">{textoComMencoes(comentario.texto, comentario.nomesMencionados)}</p>
+          {comentario.imagemChave && <ImagemComentario comentarioId={comentario.id} />}
+          {comentario.link && (
+            <a href={comentario.link} target="_blank" rel="noreferrer" title={comentario.link} className="mt-3 flex items-center gap-3 rounded-controle border border-linha bg-papel px-3 py-2.5 font-[family-name:var(--font-interface)] hover:bg-cabecalho focus-visible:outline-none">
+              <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-controle bg-branco text-azul-esc">
+                <svg viewBox="0 0 24 24" className="h-4 w-4 fill-none stroke-current stroke-[1.8]"><path d="M10 13a5 5 0 0 0 7.07.07l2-2a5 5 0 0 0-7.07-7.07l-1.15 1.15" /><path d="M14 11a5 5 0 0 0-7.07-.07l-2 2A5 5 0 0 0 12 20l1.15-1.15" /></svg>
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-xs text-cinza">Link anexado</span>
+                <span className="block truncate text-sm font-semibold text-ink">{destinoDoLink(comentario.link)}</span>
+              </span>
+              <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 shrink-0 fill-none stroke-azul-esc stroke-[1.8]"><path d="M7 17 17 7" /><path d="M8 7h9v9" /></svg>
+            </a>
+          )}
+        </div>
+      </li>
+  );
+}
+
 export async function Comentarios({ alvo, nivel, entidadeId, tarefaId }: { alvo: AlvoComentario; nivel: "projeto" | "tarefa" | "subtarefa"; entidadeId: string; tarefaId?: string }) {
   const ctx = await obterContexto();
   const [comentarios, usuariosMencionaveis] = await Promise.all([
@@ -55,31 +86,7 @@ export async function Comentarios({ alvo, nivel, entidadeId, tarefaId }: { alvo:
     <>
       <FormularioComentario nivel={nivel} entidadeId={entidadeId} tarefaId={tarefaId} usuariosMencionaveis={usuariosMencionaveis} />
       {total > 0 && <ol className="px-5">
-        {comentarios.map((comentario) => (
-          <li key={comentario.id} className="flex gap-3 border-t border-linha py-4 first:border-t-0">
-            <Avatar nome={comentario.autor.nome} />
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-baseline gap-x-2 font-[family-name:var(--font-interface)] text-xs text-cinza">
-                <strong className="text-sm font-semibold text-ink">{comentario.autor.nome}</strong>
-                <time>{formatarDataHoraBrasilia(comentario.criadoEm)}</time>
-              </div>
-              <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-ink">{textoComMencoes(comentario.texto, comentario.nomesMencionados)}</p>
-              {comentario.imagemChave && <ImagemComentario comentarioId={comentario.id} />}
-              {comentario.link && (
-                <a href={comentario.link} target="_blank" rel="noreferrer" title={comentario.link} className="mt-3 flex items-center gap-3 rounded-controle border border-linha bg-papel px-3 py-2.5 font-[family-name:var(--font-interface)] hover:bg-cabecalho focus-visible:outline-none">
-                  <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-controle bg-branco text-azul-esc">
-                    <svg viewBox="0 0 24 24" className="h-4 w-4 fill-none stroke-current stroke-[1.8]"><path d="M10 13a5 5 0 0 0 7.07.07l2-2a5 5 0 0 0-7.07-7.07l-1.15 1.15" /><path d="M14 11a5 5 0 0 0-7.07-.07l-2 2A5 5 0 0 0 12 20l1.15-1.15" /></svg>
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-xs text-cinza">Link anexado</span>
-                    <span className="block truncate text-sm font-semibold text-ink">{destinoDoLink(comentario.link)}</span>
-                  </span>
-                  <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 shrink-0 fill-none stroke-azul-esc stroke-[1.8]"><path d="M7 17 17 7" /><path d="M8 7h9v9" /></svg>
-                </a>
-              )}
-            </div>
-          </li>
-        ))}
+        {comentarios.map((comentario) => <ItemDeComentario key={comentario.id} comentario={comentario} />)}
       </ol>}
     </>
   );
