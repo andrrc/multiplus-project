@@ -184,13 +184,15 @@ tracejada. Clicar no número do dia abre os prazos dele no painel ao lado; é po
 cliente, projeto e tipo valem na hora. No celular a agenda mostra a lista de prazos por dia.
 
 **Detalhes técnicos.** `notificacoes/lista-avisos.tsx`, `notificacoes/filtros-avisos.tsx`, `notificacoes/page.tsx`,
-`minhas-notificacoes/page.tsx`, `src/lib/avisos-agrupamento.ts` (período pelo dia civil em Brasília),
+`minhas-notificacoes/page.tsx`, `src/lib/avisos-agrupamento.ts` (período pelo dia civil em Brasília), `src/lib/avisos-contexto.ts` (janela de 90 dias, trecho, contexto e rótulo do botão),
 `agenda/page.tsx`, `agenda/filtros-agenda.tsx` e `src/lib/agenda-itens.ts` (classe de cor de cada item, com o limite do semáforo).
-Testes: `tests/unit/avisos-agrupamento.unit.test.ts`, `tests/unit/agenda-itens.unit.test.ts` e a jornada de
+Testes: `tests/unit/avisos-agrupamento.unit.test.ts`, `tests/unit/avisos-contexto.unit.test.ts`, `tests/integration/avisos-contexto.integration.test.ts`, `tests/browser/avisos-contexto.spec.ts`, `tests/unit/agenda-itens.unit.test.ts` e a jornada de
 `tests/browser/jornadas.spec.ts`. Na caixa da Administradora, o status do envio de prazos, o semáforo e as preferências por perfil
 continuam ao lado da lista até existir a página de Configurações.
 
-**Pendências desta área.** Ações diretas nos avisos (ver comprovantes e o botão "Cobrar responsável" dentro do aviso, que fica para a 4b-2) e contexto de cada aviso. A faixa de
+**Avisos com contexto (4b-2, 03/12/2026).** Cada aviso mostra "Cliente · Projeto" e, nos comentários, o trecho; o pedido de conclusão pendente com arquivos tem "Ver comprovantes" e o externo vê "Abrir"; a caixa lista os últimos 90 dias, com uma nota.
+
+**Pendências desta área.** O botão "Cobrar responsável" dentro do aviso, que fica para a Fase 6 (com o aviso de item atrasado). A faixa de
 atrasados de meses anteriores da agenda foi feita em 23/11/2026. "Marcar como não lido" (16/11/2026), o filtro por responsável e o "Exportar PDF" da agenda
 (18/11/2026) já existem.
 

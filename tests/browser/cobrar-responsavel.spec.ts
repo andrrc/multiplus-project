@@ -106,8 +106,8 @@ test("a administração cobra o externo pelo celular, o evento entra na linha do
   }).toPass({ timeout: 30_000 });
   await expect(paginaExterno.getByText(/Admin da cobrança pede uma atualização/).first()).toBeVisible();
   expect(await semRolagemLateral(paginaExterno), "avisos do externo a 375 px").toBe(true);
-  // O aviso leva ao item pelo botão "Abrir registro" do próprio aviso.
-  await paginaExterno.getByRole("listitem").filter({ has: aviso }).getByRole("link", { name: "Abrir registro" }).click();
+  // O aviso leva ao item pelo botão do próprio aviso, que para o externo se chama só "Abrir".
+  await paginaExterno.getByRole("listitem").filter({ has: aviso }).getByRole("link", { name: "Abrir", exact: true }).click();
   await expect(paginaExterno).toHaveURL(new RegExp(`/minhas-tarefas/${tarefaId}`));
   // O externo nunca tem o botão de cobrar.
   await expect(paginaExterno.getByRole("heading", { name: nome("Tarefa cobrada"), level: 1 })).toBeVisible();

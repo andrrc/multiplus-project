@@ -60,9 +60,9 @@ Regras que valem para todas as fases (AGENTS.md): trabalhar na `staging`, um com
 | Agenda: Exportar PDF | **Feito em 18/11/2026** | Já existe infraestrutura de PDF (`pdfkit`). |
 | Exportar PDF do projeto | **Feito em 18/11/2026** | Sem valor contratado no PDF, como na lista. |
 | "Quem acessa este projeto" | **Feito em 18/11/2026** (só administração) | Lê atribuições e pessoas envolvidas. Se for aberto a outro perfil, vira C. |
-| Avisos: contexto de cada aviso e ações diretas | B | Precisa guardar o alvo da ação no aviso; verificar o que `Notificacao` já guarda. |
+| Avisos: contexto de cada aviso e ações diretas | B (**4b-2 feita em 03/12/2026**) | [Análise aprovada](fase4-avisos-com-contexto.md), com as seis recomendações: o aviso guarda só o alvo (`alvoTipo`, `alvoId`); "Cliente · Projeto" e o trecho do comentário (140 caracteres, só administração e interno) são lidos na hora sob a RLS de quem abre; "Ver comprovantes" no pedido pendente com arquivos (o externo vê "Abrir"); a caixa e o contador mostram os últimos 90 dias, sem apagar nada. O botão "Cobrar responsável" dentro do aviso ficou para a Fase 6, junto do aviso de item atrasado. |
 | Faixa de atrasados de meses anteriores (é da agenda, não dos avisos) | **Feito em 23/11/2026** | Na agenda da administração e na do interno; "Ver atrasados" abre a lista. |
-| Cobrar responsável | C (**4b-1 feita em 02/12/2026**; o botão dentro dos avisos fica para a 4b-2) | [Análise aprovada](fase4-cobrar-responsavel.md): aviso fixo ao responsável com conta, evento `COBRANCA` no histórico, limite de uma cobrança por item a cada 24 horas, administração cobra qualquer um e o interno só nos projetos dele. O botão dentro dos avisos vai com o "avisos com contexto". |
+| Cobrar responsável | C (**4b-1 feita em 02/12/2026**; o botão dentro dos avisos fica para a Fase 6) | [Análise aprovada](fase4-cobrar-responsavel.md): aviso fixo ao responsável com conta, evento `COBRANCA` no histórico, limite de uma cobrança por item a cada 24 horas, administração cobra qualquer um e o interno só nos projetos dele. O botão dentro dos avisos vai com o aviso de item atrasado, na Fase 6 (decisão de 03/12/2026, na [4b-2](fase4-avisos-com-contexto.md)). |
 | Histórico automático junto dos comentários | B (**4a-1 e 4a-2 feitas em 02/12/2026**) | [Análise aprovada](fase4-historico-automatico.md). A 4a-1 grava por gatilho no banco o que muda em projeto, tarefa e subtarefa (status, prazo, responsável, nome, descrição, desativar), com o autor da sessão ou "Sistema", e mostra o cartão no projeto e na tarefa. A 4a-2 junta histórico e comentários numa linha do tempo ("Comentários e histórico", filtro Tudo / Comentários / Histórico), com os eventos de conclusão, pedido de prazo e documento. |
 | Duplicar projeto | **Feito em 23/11/2026** | Só a administração. Cria "Cópia de <nome>" no mesmo cliente, com as tarefas e subtarefas ativas em estado inicial, sem datas, responsáveis, recorrência, comprovantes enviados, pedidos, comentários, documentos, valor nem proposta. A numeração vem dos gatilhos existentes e não há migration nem aviso. A subtarefa nasce "Em andamento" até a Fase 7. |
 | Usuários: "Último acesso" | **Feito em 18/11/2026** | Gravado no login, visível só à administração ([análise](ultimo-acesso-e-cadastro-incompleto.md)). A data é a do login, não a do último uso. |
@@ -153,7 +153,7 @@ Itens: unidades e seletor, Drive, trilha de etapas e atualizações, Relatórios
 - "Ver como cliente" fica por último e com análise de segurança própria.
 
 ### Fase 6: avisos e preferências
-Itens: régua de avisos, escalonamento, resumo mensal, "Avisos que você recebe" e telefone editável.
+Itens: régua de avisos, escalonamento, resumo mensal, "Avisos que você recebe", telefone editável e o aviso de item atrasado para a administração, com o botão "Cobrar responsável" dentro do aviso (adiado da 4b-2 em 03/12/2026).
 - Mexe no agendador de avisos e nas notificações em tempo real. Reaproveitar as análises `agendador-avisos-prazo` e `controle-total-notificacoes`.
 
 ### Fase 7: status "A iniciar" de subtarefa

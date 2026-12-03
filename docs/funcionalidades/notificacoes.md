@@ -59,6 +59,9 @@ As caixas de notificações são apresentadas como **Avisos** no menu e no títu
   suspensa. Avisos in-app novos aparecem como toast no canto inferior direito; ao entrar no
   painel, um toast resume a quantidade de não lidas. **Abrir a central não marca nada como lido** (desde 16/11/2026): a pessoa
   marca um aviso, ou todos com "Marcar todos como lidos", e pode desfazer com "Marcar como não lido". O contador do sino só baixa quando ela marca.
+- **Contexto de cada aviso (Fase 4b-2, desde 03/12/2026):** abaixo do título, "Cliente · Projeto"; nos avisos de comentário e menção, o trecho do comentário (até 140 caracteres, só para administração e interno);
+  no pedido de conclusão ainda pendente com arquivos, o botão passa a se chamar "Ver comprovantes" (mesmo destino). O externo vê o botão como "Abrir". Tudo é lido na hora, com o acesso de quem abre a caixa:
+  quem perde o acesso ao item deixa de ver os nomes. A caixa mostra só os **últimos 90 dias**, com uma nota na página; nada é apagado e o histórico de cada registro continua inteiro.
 - Em telas estreitas, o texto do aviso e a data ocupam linhas próprias quando necessário.
   Nas preferências, o nome do evento fica acima dos controles quando falta espaço; E-mail,
   App e Salvar permanecem juntos e alinhados. Com largura suficiente, o nome fica à esquerda
@@ -69,9 +72,11 @@ As caixas de notificações são apresentadas como **Avisos** no menu e no títu
   ADMIN_EXTERNO. Cada rota aparece no menu do perfil correspondente.
 - **Menu:** o sino e contador de não lidas (99+ quando ultrapassa 99) são compartilhados
   entre desktop e mobile. O contador é consultado no servidor ao carregar o painel; a caixa
-  completa continua exibindo as 50 notificações mais recentes.
-- **Funções:** `listarNotificacoes` (últimas 50), `contarNotificacoesNaoLidas`,
+  completa continua exibindo as 50 notificações mais recentes dos últimos 90 dias (o contador também só conta essa janela).
+- **Funções:** `listarNotificacoes` (últimas 50 dos últimos 90 dias, já com contexto), `contarNotificacoesNaoLidas`,
   `marcarNotificacaoLida` e `marcarTodasNotificacoesLidas`.
+- **Alvo do aviso:** as colunas `alvoTipo` (PROJETO, TAREFA ou SUBTAREFA) e `alvoId` guardam só o id do item (sem chave estrangeira); os disparos passam `alvo` em `DadosEvento`. Os avisos anteriores à 4b-2 ficam sem alvo e sem linha de contexto. A CHECK `notificacoes_alvo_completo` exige os dois ou nenhum.
+- **Contexto:** `anexarContexto` (em `src/lib/notificacoes.ts`) resolve subtarefa → tarefa → projeto → cliente em consultas em lote, na transação de quem lê; linha ausente é ignorada. Regras puras (janela, trecho, linha de contexto, rótulo do botão) em `src/lib/avisos-contexto.ts`.
 
 ### N7. Toasts em tempo real
 
@@ -181,12 +186,13 @@ tarefa/dia/destinatário e não é acessível pela role `multiplus_app`.
 | L1 | O código do agendador e o script estão prontos, mas a linha de cron ainda precisa ser instalada na VPS pelo usuário. | Avisos não serão disparados automaticamente até a ativação e confirmação da primeira execução. Ver [procedimento](../../ops/README.md#avisos-diários-de-prazo) e L1 em `tarefas.md`. |
 | L2 | CLIENTE ainda não tem uma caixa própria para notificações in-app. | Se o canal in-app for ligado para CLIENTE, o aviso é gravado, mas não aparece numa página do cliente; e-mail permanece funcional. |
 | L3 | O botão local de demonstração é temporário e continua no código até a revisão pré-produção. | Não aparece quando `NODE_ENV=production`; remover botão, evento e amostras antes do lançamento da VPS. |
-| L4 | A caixa de avisos segue o protótipo `10-avisos` só no visual (13/11/2026). | Faltam "Marcar como não lido", "Ver comprovantes", o botão "Cobrar responsável" dentro do aviso (a cobrança em si existe desde a 4b-1, nas telas da tarefa e da aba "Da equipe"), o contexto (cliente e projeto) em cada aviso, o arquivamento após 90 dias e a página própria de preferências (as preferências continuam ao lado da lista). |
+| L4 | A caixa de avisos segue o protótipo `10-avisos` só no visual (13/11/2026). | Faltam o botão "Cobrar responsável" dentro do aviso (a cobrança em si existe desde a 4b-1, nas telas da tarefa e da aba "Da equipe"; o botão no aviso vai com o aviso de item atrasado, na Fase 6) e a página própria de preferências (as preferências continuam ao lado da lista). "Marcar como não lido", "Ver comprovantes", o contexto de cada aviso e a janela de 90 dias foram feitos até a 4b-2. |
 
 ## Histórico de alterações
 
 | Data | Commit | Alteração |
 |---|---|---|
+| 2026-12-03 | este commit | Avisos com contexto (Fase 4b-2): alvo do aviso (`alvoTipo`, `alvoId`, migration `20261203120000_avisos_com_contexto`), "Cliente · Projeto" e trecho do comentário lidos na hora sob o acesso de quem abre, "Ver comprovantes" nos pedidos pendentes com arquivos, "Abrir" para o externo e caixa dos últimos 90 dias ([análise](../analises/fase4-avisos-com-contexto.md)) |
 | 2026-12-02 | este commit | Novo evento `COBRANCA` (Fase 4b-1): aviso fixo ao responsável cobrado, sistema e e-mail ligados por padrão |
 | 2026-11-23 | este commit | O aviso de prazo próximo não vale para tarefa em conferência de um envio com comprovante (etapa 2) |
 | 2026-11-16 | este commit | Botão "Marcar como não lido" nos avisos já lidos (`marcarNotificacaoNaoLida`, só da própria conta) |

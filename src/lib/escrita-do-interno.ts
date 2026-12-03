@@ -334,6 +334,7 @@ export async function cancelarItemDoInterno(ctx: ContextoUsuario, tipo: "TAREFA"
     mensagem: `${autor?.nome ?? "Um colaborador interno"} cancelou ${objeto} ${resultado.titulo}. Motivo: ${resumo}`,
     url: resultado.subtarefa ? `/tarefas/${resultado.tarefaId}?subtarefa=${itemId}` : `/tarefas/${resultado.tarefaId}`,
     entidadeId: itemId,
+    alvo: { tipo: resultado.subtarefa ? "SUBTAREFA" : "TAREFA", id: itemId },
     usuarioIds: destinatarios,
   });
   return { tarefaId: resultado.tarefaId };

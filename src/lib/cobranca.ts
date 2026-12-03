@@ -5,6 +5,7 @@
  */
 import { EventoNotificacao } from "@prisma/client";
 import { rotaDaCobranca, textoDoAvisoDeCobranca, type TipoItemCobravel } from "@/lib/cobranca-regras";
+import { alvoDoItem } from "@/lib/avisos-contexto";
 import { dispararEventoNotificacao } from "@/lib/notificacoes";
 import { comContextoDeUsuario, type ContextoUsuario } from "@/lib/prisma-app";
 
@@ -41,6 +42,7 @@ export async function avisarCobranca(cobrados: readonly CobradoPelaFuncao[], ite
     ...texto,
     url: rotaDaCobranca(g.perfil, primeiro.tarefa_id, primeiro.subtarefa_id),
     entidadeId: itemId,
+    alvo: alvoDoItem(primeiro.tarefa_id, primeiro.subtarefa_id),
     usuarioIds: g.ids,
   })));
 }

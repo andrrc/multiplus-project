@@ -51,6 +51,13 @@ enum EventoNotificacao {
   COBRANCA
 }
 
+/// A que nível da hierarquia um aviso se refere (Fase 4b-2).
+enum AlvoAviso {
+  PROJETO
+  TAREFA
+  SUBTAREFA
+}
+
 enum TipoPedidoPrazo {
   PRAZO
   IMPEDIMENTO
@@ -804,6 +811,9 @@ model Notificacao {
   mensagem   String
   url        String?
   entidadeId String?
+  /// Item a que o aviso se refere (só o id, sem FK, como `entidadeId`). Cliente, projeto e trecho do comentário são lidos na hora, sob o RLS de quem abre a caixa.
+  alvoTipo   AlvoAviso?
+  alvoId     String?
   dedupeKey  String?           @unique
   lida       Boolean           @default(false)
   criadaEm   DateTime          @default(now())

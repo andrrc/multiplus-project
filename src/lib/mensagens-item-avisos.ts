@@ -1,5 +1,6 @@
 import { EventoNotificacao } from "@prisma/client";
 import { dispararEventoNotificacao, listarAdministradoresAtivos, listarInternosAtribuidosAoProjeto } from "@/lib/notificacoes";
+import { alvoDoItem } from "@/lib/avisos-contexto";
 import { dadosDoItemDaMensagem, type MensagemComItem } from "@/lib/mensagens-item";
 import { rotaDaConversa, textoDoAvisoDeMensagem } from "@/lib/mensagens-item-regras";
 
@@ -14,6 +15,7 @@ export async function avisarMensagem(autorId: string, mensagem: MensagemComItem)
   const base = {
     ...textoDoAvisoDeMensagem(item.titulo, doExterno),
     entidadeId: mensagem.id,
+    alvo: alvoDoItem(item.tarefaId, item.subtarefaId),
     dedupeKey: `mensagem-item:${mensagem.id}`,
   };
   if (!doExterno) {

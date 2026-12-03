@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 import type { EventoNotificacao } from "@prisma/client";
 import { formatarDataHoraBrasilia } from "@/lib/datas";
 import { agruparAvisos } from "@/lib/avisos-agrupamento";
+import { JANELA_DOS_AVISOS_DIAS, type RotuloDoBotaoDoAviso } from "@/lib/avisos-contexto";
 import { botaoDiscretoPequeno, botaoSecundarioPequeno } from "@/ui/botoes";
 import { marcarNotificacaoLidaAction, marcarNotificacaoNaoLidaAction } from "./actions";
 
@@ -33,6 +34,12 @@ export type ItemAviso = {
   url: string | null;
   lida: boolean;
   criadaEm: Date;
+  /** "Cliente · Projeto", lido na hora sob o RLS de quem abre a caixa; ausente quando nada pôde ser lido. */
+  contexto?: string | null;
+  /** Trecho do comentário (administração e interno), lido na hora; nunca gravado no aviso. */
+  trecho?: string | null;
+  /** Rótulo do botão que abre o registro ("Abrir registro", "Ver comprovantes" ou, para o externo, "Abrir"). */
+  rotuloAcao?: RotuloDoBotaoDoAviso;
 };
 
 const SVG = (children: ReactNode) => (
@@ -54,17 +61,26 @@ const ESTILO_EVENTO: Record<EventoNotificacao, { icone: ReactNode; cores: string
   PROJETO_CONCLUIDO: { icone: SVG(<path d="m5 12 5 5 9-10" />), cores: "bg-verde-cl text-verde-esc" },
 };
 
+/** Nota do arquivamento: a caixa mostra só os últimos 90 dias, e nada é apagado (RF-039). */
+function NotaDoArquivamento() {
+  return <p className="mt-3 text-xs text-faint">Avisos com mais de {JANELA_DOS_AVISOS_DIAS} dias deixam de aparecer aqui e continuam no histórico de cada registro.</p>;
+}
+
 export function ListaAvisos({ itens, filtrado }: { itens: ItemAviso[]; filtrado: boolean }) {
   if (itens.length === 0) {
     return (
-      <div className="rounded-cartao border border-linha bg-branco px-5 py-12 text-center text-cinza">
-        <b className="mb-1 block font-semibold text-ink">{filtrado ? "Tudo em dia" : "Nenhum aviso por enquanto"}</b>
-        {filtrado ? "Nenhum aviso com esses filtros." : "Quando houver um prazo, comentário ou atribuição, o aviso aparecerá aqui."}
-      </div>
+      <>
+        <div className="rounded-cartao border border-linha bg-branco px-5 py-12 text-center text-cinza">
+          <b className="mb-1 block font-semibold text-ink">{filtrado ? "Tudo em dia" : "Nenhum aviso por enquanto"}</b>
+          {filtrado ? "Nenhum aviso com esses filtros." : "Quando houver um prazo, comentário ou atribuição, o aviso aparecerá aqui."}
+        </div>
+        <NotaDoArquivamento />
+      </>
     );
   }
 
   return (
+    <>
     <div className="overflow-hidden rounded-cartao border border-linha bg-branco">
       {agruparAvisos(itens).map(({ periodo, itens: doPeriodo }) => (
         <section key={periodo} aria-label={periodo}>
@@ -79,11 +95,13 @@ export function ListaAvisos({ itens, filtrado }: { itens: ItemAviso[]; filtrado:
                   <div className="min-w-0">
                     <p className={`break-words text-[13px] ${item.lida ? "text-cinza" : "font-semibold text-ink"}`}>{ROTULO_EVENTO[item.evento]}</p>
                     <p className={`mt-0.5 break-words font-medium ${item.lida ? "text-cinza" : "text-ink"}`}>{item.titulo}</p>
+                    {item.contexto && <p className="mt-0.5 break-words text-xs text-faint">{item.contexto}</p>}
                     <p className="mt-0.5 break-words text-sm text-cinza">{item.mensagem}</p>
+                    {item.trecho && <p className="mt-1.5 break-words rounded-cartao bg-papel px-3 py-2 text-sm text-cinza">“{item.trecho}”</p>}
                     <p className="mt-1 text-xs tabular-nums text-faint"><time dateTime={item.criadaEm.toISOString()}>{formatarDataHoraBrasilia(item.criadaEm)}</time></p>
                   </div>
                   <div className="col-span-full flex flex-wrap items-center gap-1.5 sm:col-span-1 sm:col-start-3 sm:justify-end">
-                    {item.url && <Link href={item.url} className={botaoSecundarioPequeno}>Abrir registro</Link>}
+                    {item.url && <Link href={item.url} className={botaoSecundarioPequeno}>{item.rotuloAcao ?? "Abrir registro"}</Link>}
                     <form action={(item.lida ? marcarNotificacaoNaoLidaAction : marcarNotificacaoLidaAction).bind(null, item.id)}>
                       <button className={botaoDiscretoPequeno}>{item.lida ? "Marcar como não lido" : "Marcar como lido"}</button>
                     </form>
@@ -95,6 +113,8 @@ export function ListaAvisos({ itens, filtrado }: { itens: ItemAviso[]; filtrado:
         </section>
       ))}
     </div>
+    <NotaDoArquivamento />
+    </>
   );
 }
 

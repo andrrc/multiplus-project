@@ -8,6 +8,7 @@ import {
   dadosItemDoPedido, decidirPedidoPrazo, retirarPedidoPrazo, rotaPedidoPrazo, solicitarPedidoPrazo,
   type AlvoPedidoPrazo, type PedidoComAlvo,
 } from "@/lib/pedidos-prazo";
+import { alvoDoItem } from "@/lib/avisos-contexto";
 import { rotuloStatusPedido, rotuloTipoPedido } from "@/lib/pedidos-prazo-regras";
 import { dispararEventoNotificacao, listarAdministradoresAtivos, listarInternosAtribuidosAoProjeto } from "@/lib/notificacoes";
 
@@ -38,6 +39,7 @@ async function avisarPedido(pedido: PedidoComAlvo, acao: "solicitar" | "decidir"
       titulo: rotuloStatusPedido(pedido.tipo, pedido.status),
       mensagem: `${rotuloTipoPedido(pedido.tipo)} em “${item.titulo}”. Confira o pedido para responder.`,
       entidadeId: pedido.id,
+      alvo: alvoDoItem(item.tarefaId, item.subtarefaId),
       dedupeKey: `pedido-prazo:${pedido.id}:recebido`,
     };
     await Promise.all([
@@ -50,6 +52,7 @@ async function avisarPedido(pedido: PedidoComAlvo, acao: "solicitar" | "decidir"
       mensagem: `Seu pedido em “${item.titulo}” foi respondido.${pedido.respostaDecisao ? ` Resposta: ${pedido.respostaDecisao}` : ""}`,
       url: rota("ADMIN_EXTERNO"),
       entidadeId: pedido.id,
+      alvo: alvoDoItem(item.tarefaId, item.subtarefaId),
       dedupeKey: `pedido-prazo:${pedido.id}:respondido`,
       usuarioIds: [pedido.solicitadoPorId],
     });

@@ -1,10 +1,14 @@
 /**
  * Biblioteca de domínio `notificacoes`. Reúne funções reutilizáveis desta área; os comentários junto às funções explicam validações, decisões e efeitos específicos de cada operação.
  */
-import { EventoNotificacao, Perfil, Prisma } from "@prisma/client";
+import { EventoNotificacao, Perfil, Prisma, type AlvoAviso, type Notificacao } from "@prisma/client";
 import { enviarEmail } from "@/lib/email";
 import { renderTemplateMencaoComentario, renderTemplateNotificacao } from "@/lib/email-templates";
 import { rotaDoRegistroParaPerfil } from "@/lib/notificacoes-rotas";
+import {
+  inicioDaJanelaDosAvisos, linhaDeContexto, cortarTrecho, perfilVeTrechoDoComentario, rotuloDoBotaoDoAviso,
+  type AlvoDoAviso, type RotuloDoBotaoDoAviso,
+} from "@/lib/avisos-contexto";
 import { dataDeHojeEmSaoPaulo } from "@/lib/datas";
 import { SEM_CONFERENCIA_EM_ANDAMENTO } from "@/lib/prazo-em-conferencia";
 import { prisma } from "@/lib/prisma";
@@ -16,6 +20,8 @@ type DadosEvento = {
   url?: string | null;
   urlCliente?: string | null;
   entidadeId?: string | null;
+  /** Item a que o aviso se refere; a caixa lê cliente, projeto e trecho na hora, sob o RLS de quem abre. */
+  alvo?: AlvoDoAviso | null;
   dedupeKey?: string | null;
   usuarioIds: string[];
 };
@@ -105,6 +111,8 @@ export async function dispararEventoNotificacao(evento: EventoNotificacao, dados
             mensagem: dados.mensagem,
             url,
             entidadeId: dados.entidadeId ?? null,
+            alvoTipo: dados.alvo?.tipo ?? null,
+            alvoId: dados.alvo?.id ?? null,
             dedupeKey: dados.dedupeKey ? `${dados.dedupeKey}:${destinatario.id}` : null,
           },
         }).then(() => { metricas.inAppCriadas += 1; }).catch((erro: unknown) => {
@@ -137,7 +145,7 @@ export async function dispararEventoNotificacao(evento: EventoNotificacao, dados
 }
 
 /** Menções são direcionadas, mas respeitam os canais de NOVO_COMENTARIO do perfil. */
-export async function dispararNotificacoesMencaoComentario(dados: { destinatarioIds: string[]; autorId: string; comentario: string; url: string; entidadeId: string }) {
+export async function dispararNotificacoesMencaoComentario(dados: { destinatarioIds: string[]; autorId: string; comentario: string; url: string; entidadeId: string; alvo?: AlvoDoAviso | null }) {
   try {
     // Deduplica menções e descarta usuários já inativos antes de preparar os canais.
     const ids = [...new Set(dados.destinatarioIds)];
@@ -162,6 +170,8 @@ export async function dispararNotificacoesMencaoComentario(dados: { destinatario
             mensagem,
             url,
             entidadeId: dados.entidadeId,
+            alvoTipo: dados.alvo?.tipo ?? null,
+            alvoId: dados.alvo?.id ?? null,
             dedupeKey: `mencao:${dados.entidadeId}:${usuario.id}`,
           },
         }).catch((erro: unknown) => {
@@ -254,6 +264,7 @@ export async function dispararNotificacaoAtribuicaoRecebida(usuarioId: string, e
       mensagem: entidadeTipo === "PROJETO" ? "Você recebeu acesso a um projeto." : entidadeTipo === "TAREFA" ? "Você recebeu uma tarefa." : "Você recebeu uma subtarefa.",
       url,
       entidadeId,
+      alvo: { tipo: entidadeTipo, id: entidadeId },
       usuarioIds: [usuarioId],
     });
   } catch (erro) {
@@ -313,6 +324,7 @@ export async function dispararPrazoProximo(dias?: number, hoje = new Date()) {
       mensagem: `A tarefa vence em ${tarefa.prazo ? new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "UTC" }).format(tarefa.prazo) : "data não definida"}.`,
       url: `/tarefas/${tarefa.id}`,
       entidadeId: tarefa.id,
+      alvo: { tipo: "TAREFA", id: tarefa.id },
       dedupeKey: `prazo:${tarefa.id}:${inicio.toISOString().slice(0, 10)}`,
       usuarioIds: alvo,
     });
@@ -354,21 +366,98 @@ export async function buscarStatusJobPrazo() {
   } });
 }
 
-export async function listarNotificacoes(ctx: ContextoUsuario) {
-  // A lista e o contador são consultados em paralelo e ambos ficam restritos ao usuário da sessão.
-  return comContextoDeUsuario(ctx, async (tx) => {
-    const [itens, naoLidas] = await Promise.all([
-      tx.notificacao.findMany({ where: { usuarioId: ctx.usuarioId }, orderBy: { criadaEm: "desc" }, take: 50 }),
-      tx.notificacao.count({ where: { usuarioId: ctx.usuarioId, lida: false } }),
-    ]);
-    return { itens, naoLidas };
+/** Aviso da caixa com o contexto lido na hora: "Cliente · Projeto", trecho do comentário e rótulo do botão. */
+export type AvisoComContexto = Notificacao & {
+  contexto: string | null;
+  trecho: string | null;
+  rotuloAcao: RotuloDoBotaoDoAviso;
+};
+
+/**
+ * Junta o contexto aos avisos **na transação de quem lê**, então tudo o que o RLS dessa pessoa esconde (o projeto de que perdeu o
+ * acesso, o comentário que não é dela) simplesmente não aparece. Cada nível é uma consulta em lote e uma linha ausente é ignorada,
+ * nunca um erro: um item invisível não derruba a caixa.
+ */
+async function anexarContexto(tx: Prisma.TransactionClient, perfil: Perfil, avisos: Notificacao[]): Promise<AvisoComContexto[]> {
+  const ids = (tipo: AlvoAviso) => [...new Set(avisos.filter((a) => a.alvoTipo === tipo && a.alvoId).map((a) => a.alvoId as string))];
+  const idsSubtarefa = ids("SUBTAREFA");
+  const subtarefas = idsSubtarefa.length > 0
+    ? await tx.subtarefa.findMany({ where: { id: { in: idsSubtarefa } }, select: { id: true, tarefaId: true } })
+    : [];
+  const idsTarefa = [...new Set([...ids("TAREFA"), ...subtarefas.map((s) => s.tarefaId)])];
+  const tarefas = idsTarefa.length > 0
+    ? await tx.tarefa.findMany({ where: { id: { in: idsTarefa } }, select: { id: true, projetoId: true } })
+    : [];
+  const idsProjeto = [...new Set([...ids("PROJETO"), ...tarefas.map((t) => t.projetoId)])];
+  const projetos = idsProjeto.length > 0
+    ? await tx.projeto.findMany({ where: { id: { in: idsProjeto } }, select: { id: true, nome: true, clienteId: true } })
+    : [];
+  const idsCliente = [...new Set(projetos.map((p) => p.clienteId))];
+  const clientes = idsCliente.length > 0
+    ? await tx.cliente.findMany({ where: { id: { in: idsCliente } }, select: { id: true, razaoSocial: true } })
+    : [];
+
+  const veComentario = perfilVeTrechoDoComentario(perfil);
+  const idsComentario = veComentario
+    ? [...new Set(avisos.filter((a) => a.evento === "NOVO_COMENTARIO" && a.entidadeId).map((a) => a.entidadeId as string))]
+    : [];
+  const comentarios = idsComentario.length > 0
+    ? await tx.comentario.findMany({ where: { id: { in: idsComentario } }, select: { id: true, texto: true } })
+    : [];
+  const idsPedido = veComentario
+    ? [...new Set(avisos.filter((a) => a.evento === "CONCLUSAO_SOLICITADA" && a.entidadeId).map((a) => a.entidadeId as string))]
+    : [];
+  const pedidosPendentes = idsPedido.length > 0
+    ? await tx.solicitacaoConclusao.findMany({
+      where: { id: { in: idsPedido }, status: "PENDENTE", quantidadeArquivos: { gt: 0 } },
+      select: { id: true },
+    })
+    : [];
+
+  const tarefaPorId = new Map(tarefas.map((t) => [t.id, t]));
+  const tarefaDaSubtarefa = new Map(subtarefas.map((s) => [s.id, s.tarefaId]));
+  const projetoPorId = new Map(projetos.map((p) => [p.id, p]));
+  const clientePorId = new Map(clientes.map((c) => [c.id, c.razaoSocial]));
+  const textoDoComentario = new Map(comentarios.map((c) => [c.id, c.texto]));
+  const pedidosComArquivos = new Set(pedidosPendentes.map((p) => p.id));
+
+  return avisos.map((aviso) => {
+    const projetoId = aviso.alvoTipo === "PROJETO" ? aviso.alvoId
+      : aviso.alvoTipo === "TAREFA" ? (aviso.alvoId ? tarefaPorId.get(aviso.alvoId)?.projetoId : undefined)
+      : aviso.alvoTipo === "SUBTAREFA" ? tarefaPorId.get(tarefaDaSubtarefa.get(aviso.alvoId ?? "") ?? "")?.projetoId
+      : undefined;
+    const projeto = projetoId ? projetoPorId.get(projetoId) : undefined;
+    const texto = aviso.evento === "NOVO_COMENTARIO" && aviso.entidadeId ? textoDoComentario.get(aviso.entidadeId) : undefined;
+    return {
+      ...aviso,
+      contexto: linhaDeContexto(projeto ? clientePorId.get(projeto.clienteId) : null, projeto?.nome),
+      trecho: texto ? cortarTrecho(texto) : null,
+      rotuloAcao: rotuloDoBotaoDoAviso({
+        evento: aviso.evento,
+        perfil,
+        pedidoPendenteComArquivos: Boolean(aviso.entidadeId && pedidosComArquivos.has(aviso.entidadeId)),
+      }),
+    };
   });
 }
 
-/** Retorna somente a quantidade de avisos não lidos do usuário atual, para o menu lateral. */
-export async function contarNotificacoesNaoLidas(ctx: ContextoUsuario) {
+/** Os últimos 50 avisos próprios dos últimos 90 dias, com contexto. Os mais antigos não somem: só saem da caixa (RF-039). */
+export async function listarNotificacoes(ctx: ContextoUsuario, agora: Date = new Date()) {
+  const desde = inicioDaJanelaDosAvisos(agora);
+  // A lista e o contador são consultados em paralelo e ambos ficam restritos ao usuário da sessão e à janela.
+  return comContextoDeUsuario(ctx, async (tx) => {
+    const [brutos, naoLidas] = await Promise.all([
+      tx.notificacao.findMany({ where: { usuarioId: ctx.usuarioId, criadaEm: { gte: desde } }, orderBy: { criadaEm: "desc" }, take: 50 }),
+      tx.notificacao.count({ where: { usuarioId: ctx.usuarioId, lida: false, criadaEm: { gte: desde } } }),
+    ]);
+    return { itens: await anexarContexto(tx, ctx.perfil, brutos), naoLidas };
+  });
+}
+
+/** Retorna somente a quantidade de avisos não lidos do usuário atual (na janela de 90 dias), para o menu lateral. */
+export async function contarNotificacoesNaoLidas(ctx: ContextoUsuario, agora: Date = new Date()) {
   return comContextoDeUsuario(ctx, (tx) =>
-    tx.notificacao.count({ where: { usuarioId: ctx.usuarioId, lida: false } }),
+    tx.notificacao.count({ where: { usuarioId: ctx.usuarioId, lida: false, criadaEm: { gte: inicioDaJanelaDosAvisos(agora) } } }),
   );
 }
 

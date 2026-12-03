@@ -28,6 +28,7 @@ import {
 } from "@/lib/projetos-tarefas";
 import { criarComentario, listarUsuariosMencionaveis } from "@/lib/comentarios";
 import { buscarProjetoAtivoDaTarefa, dispararNotificacoesMencaoComentario, dispararEventoNotificacao, listarAdministradoresAtivos, listarClientesAtivosDoProjeto, listarInternosAtribuidosAoProjeto } from "@/lib/notificacoes";
+import type { AlvoDoAviso } from "@/lib/avisos-contexto";
 import { lerExigenciaDoComprovante } from "@/lib/comprovantes-arquivos";
 import { armazenarFotoExemplo } from "@/lib/storage";
 import { montarNumeroProposta } from "@/lib/numero-proposta";
@@ -149,6 +150,7 @@ export async function atualizarProjetoAction(projetoId: string, formData: FormDa
     mensagem: `O projeto ${projeto.nome} foi marcado como concluído.`,
     url: `/projetos/${projeto.id}`,
     entidadeId: projeto.id,
+    alvo: { tipo: "PROJETO", id: projeto.id },
     dedupeKey: `projeto-concluido:${projeto.id}:${projeto.atualizadoEm.toISOString()}`,
     usuarioIds: [...(await listarAdministradoresAtivos()).filter((usuarioId) => usuarioId !== ctx.usuarioId), ...await listarClientesAtivosDoProjeto(projeto.id)],
     urlCliente: `/portal/${projeto.id}`,
@@ -169,6 +171,7 @@ export async function alterarStatusProjetoAction(projetoId: string, formData: Fo
     mensagem: `O projeto ${projeto.nome} foi marcado como concluído.`,
     url: `/projetos/${projeto.id}`,
     entidadeId: projeto.id,
+    alvo: { tipo: "PROJETO", id: projeto.id },
     dedupeKey: `projeto-concluido:${projeto.id}:${projeto.atualizadoEm.toISOString()}`,
     usuarioIds: [...(await listarAdministradoresAtivos()).filter((usuarioId) => usuarioId !== ctx.usuarioId), ...await listarClientesAtivosDoProjeto(projeto.id)],
     urlCliente: `/portal/${projeto.id}`,
@@ -268,6 +271,7 @@ export async function alterarStatusTarefaAction(tarefaId: string, formData: Form
     mensagem: `A tarefa ${tarefa.nome} foi marcada como concluída.`,
     url: `/tarefas/${tarefa.id}`,
     entidadeId: tarefa.id,
+    alvo: { tipo: "TAREFA", id: tarefa.id },
     dedupeKey: `tarefa-concluida:${tarefa.id}:${tarefa.atualizadoEm.toISOString()}`,
     usuarioIds: [...(await listarAdministradoresAtivos()).filter((usuarioId) => usuarioId !== ctx.usuarioId), ...await listarClientesAtivosDoProjeto(tarefa.projetoId)],
     urlCliente: `/portal/${tarefa.projetoId}`,
@@ -321,6 +325,7 @@ export async function criarComentarioAction(formData: FormData): Promise<void> {
   const nivel = texto(formData, "nivel");
   const id = texto(formData, "entidadeId");
   const alvo = nivel === "projeto" ? { projetoId: id } : nivel === "tarefa" ? { tarefaId: id } : { subtarefaId: id };
+  const alvoDoAviso: AlvoDoAviso = nivel === "projeto" ? { tipo: "PROJETO", id } : nivel === "tarefa" ? { tipo: "TAREFA", id } : { tipo: "SUBTAREFA", id };
   const imagem = formData.get("imagem");
   const mencoesUsuarioIds = formData.getAll("mencaoUsuarioId").map(String);
   const comentario = await criarComentario(ctx, alvo, texto(formData, "texto"), texto(formData, "link"), imagem instanceof File ? imagem : null, mencoesUsuarioIds);
@@ -333,12 +338,13 @@ export async function criarComentarioAction(formData: FormData): Promise<void> {
   const destinatariosDeAviso = [...destinatariosComAcesso.map(({ id: usuarioId }) => usuarioId), ...clientesDestinatarios];
   const urlCliente = projetoIdPortal ? `/portal/${projetoIdPortal}` : undefined;
   if (mencoesUsuarioIds.length) {
-    void dispararNotificacoesMencaoComentario({ destinatarioIds: [ctx.usuarioId, ...mencoesUsuarioIds], autorId: ctx.usuarioId, comentario: comentario.texto, url: rotaRegistro, entidadeId: comentario.id });
+    void dispararNotificacoesMencaoComentario({ destinatarioIds: [ctx.usuarioId, ...mencoesUsuarioIds], autorId: ctx.usuarioId, comentario: comentario.texto, url: rotaRegistro, entidadeId: comentario.id, alvo: alvoDoAviso });
     void dispararEventoNotificacao(EventoNotificacao.NOVO_COMENTARIO, {
       titulo: "Novo comentário",
       mensagem: "Um novo comentário foi publicado em um registro que você acompanha.",
       url: rotaRegistro,
       entidadeId: comentario.id,
+      alvo: alvoDoAviso,
       dedupeKey: `comentario:${comentario.id}`,
       usuarioIds: destinatariosDeAviso.filter((usuarioId) => usuarioId !== ctx.usuarioId && !mencoesUsuarioIds.includes(usuarioId)),
       urlCliente,
@@ -348,6 +354,7 @@ export async function criarComentarioAction(formData: FormData): Promise<void> {
     mensagem: "Um novo comentário foi publicado em um registro que você acompanha.",
     url: rotaRegistro,
     entidadeId: comentario.id,
+    alvo: alvoDoAviso,
     dedupeKey: `comentario:${comentario.id}`,
     usuarioIds: destinatariosDeAviso.filter((usuarioId) => usuarioId !== ctx.usuarioId),
     urlCliente,
@@ -437,6 +444,7 @@ async function avisarPedidoDeConclusao(
     mensagem,
     url: `/subtarefas?conclusao=${resultado.solicitacao.id}#solicitacao-${resultado.solicitacao.id}`,
     entidadeId: resultado.solicitacao.id,
+    alvo: { tipo: resultado.tipo, id: resultado.itemId },
     dedupeKey: `solicitacao-conclusao:${resultado.solicitacao.id}:pendente`,
     usuarioIds: await listarAdministradoresAtivos(),
   });
@@ -447,6 +455,7 @@ async function avisarPedidoDeConclusao(
       mensagem,
       url: `/tarefas/${resultado.tarefaId}`,
       entidadeId: resultado.solicitacao.id,
+      alvo: { tipo: resultado.tipo, id: resultado.itemId },
       dedupeKey: `solicitacao-conclusao:${resultado.solicitacao.id}:pendente:interno`,
       usuarioIds: internos,
     });
@@ -466,6 +475,7 @@ async function concluirTarefaComObservacao(tarefaId: string, observacao: string 
       mensagem: `A tarefa ${resultado.tarefa.nome} foi marcada como concluída.`,
       url: `/tarefas/${tarefaId}`,
       entidadeId: tarefaId,
+      alvo: { tipo: "TAREFA", id: tarefaId },
       dedupeKey: `tarefa-concluida:${tarefaId}:${resultado.tarefa.atualizadoEm.toISOString()}`,
       usuarioIds: [...(await listarAdministradoresAtivos()).filter((usuarioId) => usuarioId !== ctx.usuarioId), ...await listarClientesAtivosDoProjeto(resultado.tarefa.projetoId)],
       urlCliente: `/portal/${resultado.tarefa.projetoId}`,
@@ -537,6 +547,7 @@ async function avisarResultadoConclusao(
       : `A solicitação de conclusão de ${decisao.tipo === "TAREFA" ? "tarefa" : "subtarefa"} ${decisao.titulo} foi rejeitada.${decisao.solicitacao.comentarioDecisao ? ` Comentário: ${decisao.solicitacao.comentarioDecisao}` : ""}`,
     url: `/minhas-tarefas/${decisao.tarefaId}`,
     entidadeId: decisao.solicitacao.id,
+    alvo: { tipo: decisao.tipo, id: decisao.itemId },
     dedupeKey: `solicitacao-conclusao:${decisao.solicitacao.id}:${aprovada ? "aprovada" : "rejeitada"}`,
     usuarioIds: [decisao.solicitanteId],
   });
@@ -545,6 +556,7 @@ async function avisarResultadoConclusao(
     mensagem: `A tarefa ${decisao.titulo} foi confirmada como concluída.`,
     url: `/tarefas/${decisao.itemId}`,
     entidadeId: decisao.itemId,
+    alvo: { tipo: "TAREFA", id: decisao.itemId },
     dedupeKey: `tarefa-concluida:${decisao.itemId}:${decisao.solicitacao.decididoEm?.toISOString() ?? "aprovada"}`,
     usuarioIds: [...(await listarAdministradoresAtivos()).filter((usuarioId) => usuarioId !== decisao.solicitacao.decididoPorId), ...await listarClientesAtivosDoProjeto(decisao.projetoId)],
     urlCliente: `/portal/${decisao.projetoId}`,
