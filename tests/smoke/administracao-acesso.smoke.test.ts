@@ -18,7 +18,7 @@ vi.mock("@/lib/email", async (importOriginal) => {
 });
 
 import { ownerDb, limparFixtures, fecharConexoes } from "../integration/setup/helpers";
-import { criarUsuarioInterno, gerarLinkConvite, listarUsuarios, reenviarConvite } from "@/lib/usuarios";
+import { atualizarMeusDados, buscarUsuario, criarUsuarioInterno, gerarLinkConvite, listarUsuarios, reenviarConvite } from "@/lib/usuarios";
 import { definirAtivo } from "@/lib/desativacao";
 import {
   listarClientes,
@@ -159,6 +159,8 @@ describe("criar usuário interno → convite → definir senha → login → tel
     expect(telaInicial(autenticada!.perfil)).toBe("/painel");
 
     const ctxJoana = { usuarioId: autenticada!.id, perfil: autenticada!.perfil };
+    expect(await atualizarMeusDados(ctxJoana, { telefone: "11987654321" })).toEqual({ sucesso: true });
+    expect(await buscarUsuario(ctxJoana, ctxJoana.usuarioId)).toMatchObject({ telefone: "(11) 98765-4321" });
     const clientesQueEnxerga = await listarClientesContextuais(ctxJoana);
     expect(clientesQueEnxerga.map((c) => c.id)).toEqual([cliente.id]);
 

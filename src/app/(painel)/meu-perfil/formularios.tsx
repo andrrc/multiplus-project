@@ -1,15 +1,17 @@
 "use client";
 /**
- * Formulários do perfil: dados (só o nome é editável, RF-042) e troca de senha com os requisitos
+ * Formulários do perfil: edição de nome e telefone (RF-042) e troca de senha com os requisitos
  * conferidos enquanto a pessoa digita. A validação de verdade continua no servidor (`actions.ts`).
  */
 
 import { useActionState, useState } from "react";
 import { Campo, inputClass } from "@/ui/campo";
+import { CampoTelefone } from "@/ui/campo-telefone";
+import { mascararTelefone } from "@/lib/formatacao";
 import { botaoPrimario } from "@/ui/botoes";
 import { NaoInformado } from "@/ui/cartao";
 import { avaliarSenha } from "@/lib/politica-senha";
-import { alterarSenhaAction, atualizarNomeAction, type EstadoPerfil } from "./actions";
+import { alterarSenhaAction, atualizarDadosAction, type EstadoPerfil } from "./actions";
 
 function Retorno({ estado }: { estado: EstadoPerfil }) {
   if (!estado.erro && !estado.mensagem) return null;
@@ -46,16 +48,22 @@ export function FormularioDados({
   emailEditavel,
   cargo,
   telefone,
+  mostraDicaTelefone,
 }: {
   nome: string;
   email: string;
   emailEditavel: boolean;
   cargo: string | null;
   telefone: string | null;
+  mostraDicaTelefone: boolean;
 }) {
-  const [estado, formAction, pendente] = useActionState<EstadoPerfil, FormData>(atualizarNomeAction, {});
+  const [estado, formAction, pendente] = useActionState<EstadoPerfil, FormData>(atualizarDadosAction, {});
   const [nomeDigitado, setNomeDigitado] = useState(nome);
-  const alterado = nomeDigitado.trim() !== nome && nomeDigitado.trim() !== "";
+  const telefoneAtual = mascararTelefone(telefone ?? "");
+  const [telefoneDigitado, setTelefoneDigitado] = useState(telefoneAtual);
+  const nomeAlterado = nomeDigitado.trim() !== nome.trim();
+  const telefoneAlterado = telefoneDigitado !== telefoneAtual;
+  const podeSalvar = nomeDigitado.trim() !== "" && (nomeAlterado || telefoneAlterado);
   // A administração corrige estes dados em Usuários; os demais perfis pedem a ela.
   const dicaEdicao = emailEditavel ? "altere em Usuários" : "só a administração altera";
 
@@ -63,22 +71,41 @@ export function FormularioDados({
     <form action={formAction} className="grid gap-4 sm:grid-cols-2">
       <Campo label="Nome" obrigatorio>
         <input
-          name="nome"
+          name={nomeAlterado ? "nome" : undefined}
           required
+          autoComplete="name"
+          readOnly={pendente}
           value={nomeDigitado}
           onChange={(evento) => setNomeDigitado(evento.target.value)}
           className={inputClass}
         />
       </Campo>
-      <CampoSomenteLeitura rotulo="Telefone" valor={telefone} dica={dicaEdicao} />
+      <div className="min-w-0">
+        <Campo label="Telefone">
+          <CampoTelefone
+            name={telefoneAlterado ? "telefone" : undefined}
+            autoComplete="tel-national"
+            readOnly={pendente}
+            value={telefoneDigitado}
+            onValueChange={setTelefoneDigitado}
+            aria-describedby={mostraDicaTelefone ? "dica-telefone-perfil" : undefined}
+            className={inputClass}
+          />
+        </Campo>
+        {mostraDicaTelefone && (
+          <p id="dica-telefone-perfil" className="mt-1.5 text-xs text-cinza">
+            Use um número de trabalho. O telefone do coordenador pode aparecer no botão de WhatsApp para os colaboradores externos dos itens dele.
+          </p>
+        )}
+      </div>
       <CampoSomenteLeitura rotulo="E-mail" valor={email} dica={dicaEdicao} />
       <CampoSomenteLeitura rotulo="Cargo ou função" valor={cargo} dica={dicaEdicao} />
 
       <div className="sm:col-span-2 empty:hidden"><Retorno estado={estado} /></div>
 
       <div className="flex justify-end sm:col-span-2">
-        <button type="submit" disabled={pendente || !alterado} className={`${botaoPrimario} max-sm:w-full`}>
-          {pendente ? "Salvando…" : "Salvar nome"}
+        <button type="submit" disabled={pendente || !podeSalvar} className={`${botaoPrimario} max-sm:w-full`}>
+          {pendente ? "Salvando…" : "Salvar alterações"}
         </button>
       </div>
     </form>

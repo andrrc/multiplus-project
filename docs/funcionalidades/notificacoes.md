@@ -118,7 +118,7 @@ A configuração visual é independente do prazo de antecedência dos e-mails. `
 
 **Como funciona.** Em Configurações → Notificações por perfil, a administração escolhe os canais de cada aviso em uma tabela com um único botão de salvar. Cada aviso vira um bloco com os quatro perfis em telas estreitas. Onde o aviso é incompatível com o perfil, a tabela mostra "Não se aplica". A escolha vale para todas as pessoas ativas daquele perfil.
 
-Em **Meu perfil → Avisos que você recebe**, cada pessoa consulta os canais configurados para o próprio perfil. O cliente vê o e-mail, pois ainda não tem caixa de avisos (L2).
+Em **Meu perfil → Avisos que você recebe**, cada pessoa consulta os canais configurados para o próprio perfil. O cliente vê o e-mail, pois ainda não tem caixa de avisos (L2). Para editar o telefone de contato, use **Meu perfil → Meus dados**. Ver [Usuários](usuarios.md#u5-meu-perfil-rf-042).
 
 Menções e confirmações em comentários seguem os perfis e canais de “Novo comentário”.
 Quando alguém recebe uma atribuição de projeto, tarefa ou subtarefa, o evento “Atribuição

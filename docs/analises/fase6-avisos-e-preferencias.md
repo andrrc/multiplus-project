@@ -262,3 +262,10 @@ Cada etapa atualiza `docs/funcionalidades/notificacoes.md` (e `usuarios.md` na 6
 - A migration `20261203220000_preferencias_do_proprio_perfil` permite que cada pessoa leia as preferências do próprio perfil. A administração continua com acesso à matriz inteira e é o único perfil que pode gravar.
 - O quadro do cliente exibe o canal de e-mail porque o portal ainda não tem caixa de avisos. A configuração administrativa do canal no sistema continua disponível (limitação L2 do módulo).
 - Os testes cobrem a tabela, a leitura sob RLS, a aplicação dos canais e das permissões, o envio de menções e o percurso de Configurações até Meu perfil, incluindo 375 px.
+
+### 6.4 Telefone editável (03/12/2026)
+
+- Os quatro perfis editam nome e telefone em Meu perfil. O telefone é opcional e usa o mesmo campo e validação do cadastro. Colar um número com `+55` exibe o formato nacional. Limpar e salvar remove o número.
+- A administração e o colaborador interno veem a orientação de número de trabalho. Nas Instruções, o externo tem acesso ao telefone dos coordenadores dos próprios itens conforme o vínculo existente.
+- O formulário envia só os campos alterados. A action usa a sessão para identificar a conta. A migration `20261203230000_atualizar_meus_dados` cria a função que grava nome e telefone apenas na conta ativa da sessão, preservando a escrita administrativa na tabela.
+- Os testes cobrem os quatro perfis, a recusa de campos e contextos indevidos, o telefone inválido, o número legado ao editar só o nome e a jornada de edição e remoção a 375 px.

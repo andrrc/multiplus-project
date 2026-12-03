@@ -21,7 +21,7 @@
 1. **Fase 3**, permissões do colaborador interno: **entregas A, B e C feitas em 01/12/2026** (comentários da tarefa e do projeto, aba "Da equipe" e PDF do colaborador), com a [análise aprovada](fase3-permissoes-colaborador-interno.md). A **Fase 3b** (escrita do interno em tarefas) tem [análise aprovada em 01/12/2026](fase3b-escrita-do-colaborador-interno.md), com as respostas da Talita: **3b-1 (criar tarefa e subtarefa pelo "Novo" e duplicar tarefa) feita em 02/12/2026**; **3b-2 (editar, trocar status e cartão de histórico) e 3b-3 (cancelar com motivo, cascata e aviso) feitas em 02/12/2026**, o que fecha a Fase 3b. O "Cobrar" fica na Fase 4.
 2. **Fase 4**, administração: **concluída em 03/12/2026** (histórico automático: 4a-1 e 4a-2 em 02/12; cobrar responsável: 4b-1 em 02/12; avisos com contexto: 4b-2 em 03/12; [empresa antes do perfil](fase4-empresa-antes-do-perfil.md) em 03/12). O botão "Cobrar responsável" dentro do aviso foi para a Fase 6.
 3. **Fase 7**, status "A iniciar" de subtarefa: **concluída em 03/12/2026** ([análise aprovada](fase7-subtarefa-a-iniciar.md) com as cinco recomendações). A subtarefa nasce "A iniciar" e começa pelo botão "Começar", pelo primeiro comprovante ou pelo pedido de conclusão.
-4. **Fase 6**, avisos e preferências: [análise aprovada em 03/12/2026](fase6-avisos-e-preferencias.md) com as sete recomendações. **6.1 (régua, atraso e escalada com "Cobrar responsável" no aviso) feita em 03/12/2026**; **6.3 ("Avisos que você recebe" e tabela única) implementada em 03/12/2026**. Faltam 6.4 (telefone editável) e 6.2 (resumo mensal), nesta ordem.
+4. **Fase 6**, avisos e preferências: [análise aprovada em 03/12/2026](fase6-avisos-e-preferencias.md) com as sete recomendações. **6.1 (régua, atraso e escalada com "Cobrar responsável" no aviso) feita em 03/12/2026**; **6.3 ("Avisos que você recebe" e tabela única) implementada em 03/12/2026**. **6.4 (telefone editável) implementada em 03/12/2026**. Falta 6.2 (resumo mensal).
 5. **Fase 5**, portal do cliente. É a maior e a que mais depende da Talita; "Ver como cliente" fica por último, com análise de segurança própria.
 
 **Pendências que não são fase**
@@ -106,7 +106,7 @@ Regras que valem para todas as fases (AGENTS.md): trabalhar na `staging`, um com
 
 | Item | Classe | Observação |
 |---|---|---|
-| Telefone editável pelo próprio usuário | C | `Usuario.telefone` já existe; falta permitir a edição pelo dono. Segue a análise de formatação de telefone e o mascaramento. |
+| Telefone editável pelo próprio usuário (**feito em 03/12/2026**) | C | Os quatro perfis podem editar ou remover o próprio telefone com a máscara e a validação do cadastro. |
 | Tabela "Avisos que você recebe" (**feita em 03/12/2026**) | B/C | Meu perfil mostra em modo de leitura os canais configurados pela administração para o perfil. |
 | Status "A iniciar" de subtarefa (**feito em 03/12/2026**) | C | Muda o enum, o progresso, o semáforo e os testes. `StatusSubtarefa` hoje tem só Em andamento, Concluído e Cancelado. Ao entrar, revisar a cópia de projeto (a subtarefa copiada passa a nascer "A iniciar"), `solicitar_conclusao` (só aceita subtarefa `EM_ANDAMENTO`), `idsDeClientesComAtraso` e `contarMinhasPendencias`. |
 
@@ -155,6 +155,7 @@ Itens: unidades e seletor, Drive, trilha de etapas e atualizações, Relatórios
 ### Fase 6: avisos e preferências
 Itens: régua de avisos, escalonamento, resumo mensal, "Avisos que você recebe", telefone editável e o aviso de item atrasado para a administração, com o botão "Cobrar responsável" dentro do aviso (adiado da 4b-2 em 03/12/2026). **6.1 feita em 03/12/2026** ([análise](fase6-avisos-e-preferencias.md), seção 10): primeiro aviso e véspera também para subtarefas, atraso a cada N dias, escalada única à administração com o botão de cobrar, cartão em Configurações e cron de hora em hora (a linha da VPS precisa ser trocada).
 - **6.3 feita em 03/12/2026** ([análise](fase6-avisos-e-preferencias.md), seção 10). A administração configura os canais em uma tabela com um único botão de salvar. Cada pessoa consulta os avisos do próprio perfil em Meu perfil. As caixas de avisos oferecem um atalho para as preferências.
+- **6.4 feita em 03/12/2026** ([análise](fase6-avisos-e-preferencias.md), seção 10). Todos os perfis podem editar ou remover o próprio telefone em Meu perfil. A administração e os internos veem a dica de número de trabalho.
 - Mexe no agendador de avisos e nas notificações em tempo real. Reaproveitar as análises `agendador-avisos-prazo` e `controle-total-notificacoes`.
 
 ### Fase 7: status "A iniciar" de subtarefa

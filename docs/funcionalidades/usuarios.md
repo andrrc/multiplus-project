@@ -22,7 +22,7 @@ criados pela ficha do cliente (ver `clientes.md`) e não aparecem aqui.
 | Listar, criar, editar, desativar e reativar usuários | Sim | Não | Não | Não |
 | Adicionar e remover atribuições | Sim | Não | Não | Não |
 | Reenviar convite ou gerar link manual | Sim | Não | Não | Não |
-| Editar o próprio nome e trocar a própria senha (Meu Perfil) | Sim | Sim | Sim | Sim |
+| Editar nome e telefone próprios e trocar a própria senha (Meu perfil) | Sim | Sim | Sim | Sim |
 | Desativar o próprio acesso | **Não** (bloqueado) | — | — | — |
 
 ---
@@ -125,18 +125,18 @@ A listagem administrativa apresenta uma tabela no desktop e cartões no celular,
 ### U5. Meu Perfil (RF-042)
 
 **Como funciona.**
-- **Para todos os perfis:** qualquer usuário vê os próprios dados, altera o próprio nome e
-  troca a senha, informando a senha atual.
+- **Para todos os perfis:** cada pessoa vê os próprios dados, edita o nome e o telefone e troca a senha com a senha atual.
+- **Telefone (Fase 6.4):** opcional, com DDD e nove dígitos. O campo aceita colar um número com `+55` e exibe o formato nacional. Para remover o número, limpe o campo e salve. A administração e o colaborador interno veem a orientação para usar um número de trabalho, pois o contato do coordenador aparece nas Instruções dos externos dos itens dele.
 - **Colaboradores internos e externos:** veem, em modo somente leitura, seus projetos ou
   tarefas atribuídos. O perfil CLIENTE não recebe atribuições; seu acesso a projetos é pelo
   portal e pelo vínculo com o próprio cadastro de cliente.
 - **Primeira senha:** quem ainda não ativou o acesso define a senha pelo link do convite.
 
 **Detalhes técnicos.**
-- **Rota:** `/meu-perfil` (visual refeito em 13/11/2026, sem mudança de regra; ver `interface.md`).
-- **Funções:** `atualizarMeuNome` e `alterarMinhaSenha`, que aplicam a política de senha
-  (ver `autenticacao-acesso.md`).
-- **Teste:** `meu-perfil-rf042.integration.test.ts`, com 8 casos.
+- **Rota:** `/meu-perfil`. Ver [Interface](interface.md#meu-perfil).
+- **Edição dos dados:** `atualizarMeusDados` valida os campos alterados e chama `atualizar_meus_dados` sob o contexto autenticado. A função grava apenas o nome e o telefone da conta ativa da sessão, em uma transação. A escrita direta na tabela segue reservada à administração.
+- **Senha:** `alterarMinhaSenha` aplica a política de senha (ver [Autenticação e acesso](autenticacao-acesso.md)).
+- **Testes:** `meu-perfil-actions.unit.test.ts`, `meu-perfil-rf042.integration.test.ts`, smoke de Administração e Acesso e jornadas de navegador a 375 px.
 
 ---
 
@@ -152,6 +152,7 @@ A listagem administrativa apresenta uma tabela no desktop e cartões no celular,
 
 | Data | Commit | Alteração |
 |---|---|---|
+| 2026-12-03 | este commit | Fase 6.4. Telefone editável e opcional em Meu perfil para os quatro perfis. |
 | 2026-12-03 | este commit | Empresa antes do perfil no cadastro e na edição; externo só recebe tarefas da própria empresa, conferido no servidor e por gatilhos no banco ([análise](../analises/fase4-empresa-antes-do-perfil.md)) |
 | 2026-11-18 | este commit | Coluna "Último acesso" na lista e na ficha ([análise](../analises/ultimo-acesso-e-cadastro-incompleto.md)) |
 | 2026-11-16 | este commit | Lista com coluna e filtro de empresa, busca por empresa e acessos de cliente em modo leitura |

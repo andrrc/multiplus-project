@@ -15,20 +15,19 @@ Padrões visuais compartilhados pelo login, painel, telas dos colaboradores e po
 ### Meu perfil
 
 **Como funciona.** A mesma tela serve aos quatro perfis. No topo do cartão **Meus dados** ficam o avatar com as iniciais, o nome e
-o selo do perfil; abaixo, o nome (único campo que a pessoa edita, RF-042), o telefone, o e-mail e o cargo, estes três só para
-conferência, com a dica "só a administradora altera". "Salvar nome" só habilita quando o nome mudou. O cartão **Senha** fica
+o selo do perfil. Nome e telefone são editáveis. E-mail e cargo aparecem para conferência. O botão "Salvar alterações" habilita
+quando o nome ou o telefone muda. A administração e os colaboradores internos veem a dica para usar um número de trabalho.
+O cartão **Senha** fica
 sempre à vista, com os requisitos (8 caracteres, uma letra, um número e as duas senhas iguais) conferidos enquanto a pessoa digita,
 e "Alterar senha" só habilita com a senha atual preenchida e todos os requisitos atendidos. **O que você acessa** lista os projetos e
 as tarefas atribuídos ao colaborador interno ou externo; o cliente não vê esse cartão. Os campos ficam em duas colunas no desktop e
 em uma no celular.
 
-**Detalhes técnicos.** `meu-perfil/page.tsx` e `formularios.tsx`, com `Cartao` e `Avatar` de `src/ui/cartao.tsx` e as ações
-existentes (`atualizarNomeAction`, `alterarSenhaAction`), sem mudança de regra nem de permissão. A validação continua no servidor. O
-teste de navegador de `jornadas.spec.ts` deixou de abrir o formulário de senha antes de preencher, pois ele agora está sempre
-visível; `colaborador.spec.ts` confere o perfil do externo e do cliente a 375 px.
+**Avisos que você recebe** mostra os canais configurados pela administração para o perfil. Ver [Notificações](notificacoes.md).
 
-**Pendências.** Telefone editável pela própria pessoa e a tabela "Avisos que você recebe" do protótipo dependem de dado e de regra
-novos e **não foram criados**.
+**Detalhes técnicos.** `meu-perfil/page.tsx` e `formularios.tsx` usam `Cartao`, `Avatar` e `CampoTelefone`. As ações
+`atualizarDadosAction` e `alterarSenhaAction` validam os campos no servidor. `jornadas.spec.ts` confere a dica de telefone e a
+troca de senha. `colaborador.spec.ts` cobre o perfil a 375 px, incluindo máscara, validação, gravação e remoção do telefone.
 
 ### Busca e ordenação nas listas
 

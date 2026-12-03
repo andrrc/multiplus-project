@@ -94,6 +94,7 @@ test("colaborador interno abre as telas e elas cabem no celular", async ({ page 
     }
   }
 
+  await expect(page.getByLabel("Telefone", { exact: true })).toHaveAccessibleDescription(/Use um número de trabalho/);
   await page.setViewportSize({ width: 1024, height: 800 });
   // Meus projetos e Clientes: abas, busca e filtros, sobre o que o colaborador já alcança.
   await page.goto("/meus-projetos");
@@ -154,11 +155,35 @@ test("colaborador externo vê a tela própria de tarefas e ela cabe no celular",
   await expect(page.getByRole("heading", { name: "Meu perfil", level: 1 })).toBeVisible();
   await expect(page.getByRole("heading", { name: "O que você acessa", level: 2 })).toBeVisible();
   await expect(page.getByRole("button", { name: "Alterar senha", exact: true })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "Salvar nome" })).toBeDisabled();
+  const salvarDados = page.getByRole("button", { name: "Salvar alterações" });
+  await aguardarHidratacao(salvarDados);
+  await expect(salvarDados).toBeDisabled();
   await page.getByLabel(/^Nome/).fill("Carlos de Teste Silva");
-  await expect(page.getByRole("button", { name: "Salvar nome" })).toBeEnabled();
+  await expect(salvarDados).toBeEnabled();
   await page.getByLabel(/^Nome/).fill("Carlos de Teste");
-  await expect(page.getByRole("button", { name: "Salvar nome" })).toBeDisabled();
+  await expect(salvarDados).toBeDisabled();
+
+  const telefone = page.getByLabel("Telefone", { exact: true });
+  await expect(page.getByText(/Use um número de trabalho/)).toHaveCount(0);
+  await telefone.fill("1187654321");
+  await salvarDados.click();
+  await expect(page.getByRole("alert").filter({ hasText: "O celular deve ter DDD e 9 dígitos." })).toBeVisible();
+
+  await telefone.fill("+55 11 98765-4321");
+  await expect(telefone).toHaveValue("(11) 98765-4321");
+  await salvarDados.click();
+  await expect(page.getByText("Dados atualizados.", { exact: true })).toBeVisible();
+  await expect(salvarDados).toBeDisabled();
+  await page.reload();
+  await expect(telefone).toHaveValue("(11) 98765-4321");
+
+  await aguardarHidratacao(salvarDados);
+  await telefone.clear();
+  await salvarDados.click();
+  await expect(page.getByText("Dados atualizados.", { exact: true })).toBeVisible();
+  await expect(salvarDados).toBeDisabled();
+  await page.reload();
+  await expect(telefone).toHaveValue("");
   await page.getByLabel("Senha atual").fill(senha);
   await page.locator('input[name="senhaNova"]').fill("NovaSenha123");
   await page.getByLabel("Confirmar nova senha").fill("NovaSenha123");

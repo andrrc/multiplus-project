@@ -13,7 +13,7 @@ import { normalizarCpf, validarCpf } from "@/lib/cpf";
 import { normalizarCnpj, validarCnpj } from "@/lib/cnpj";
 import { hashSenha, verificarSenha } from "@/lib/senha";
 import { validarPoliticaSenha } from "@/lib/politica-senha";
-import { validarTelefoneCelular } from "@/lib/formatacao";
+import { formatarTelefone, validarTelefoneCelular } from "@/lib/formatacao";
 import { perfilPermitidoNaEmpresa, situacaoDoExterno, type EscolhaEmpresa } from "@/lib/empresa-usuario";
 
 /**
@@ -842,34 +842,31 @@ export async function removerAtribuicao(
 // Meu Perfil — Tela A6 (RF-042)
 // ============================================================================
 
-export type ResultadoPerfil =
+type ResultadoDadosPerfil =
   | { sucesso: true }
-  | { sucesso: false; motivo: "nome_obrigatorio" | "senha_atual_incorreta" | "senha_fraca" | "sem_senha" };
+  | { sucesso: false; motivo: "nome_obrigatorio" | "telefone_invalido" | "nao_atualizado" };
 
-/**
- * RF-042 — o próprio usuário edita apenas o nome; e-mail e perfil são do Administrador.
- *
- * Roda na role dona pelo mesmo motivo de `alterarMinhaSenha` logo abaixo: a política
- * `usuarios_write` é ADMIN-only, então pela role de aplicação esta escrita não passava e
- * nenhum Colaborador conseguia salvar o próprio nome (auditoria da Sprint 3, item 5). Abrir
- * a RLS para a própria linha resolveria o nome e abriria `perfil`, `email` e `ativo` de
- * carona — escalada de privilégio atrás de um campo de texto.
- *
- * A segurança aqui é estrutural, não uma checagem: a linha alvo vem de `ctx.usuarioId` (a
- * sessão) e a única coluna escrita está fixa no código. Não há entrada do cliente escolhendo
- * quem é atualizado nem o que é atualizado.
- */
-export async function atualizarMeuNome(
+type ResultadoSenha =
+  | { sucesso: true }
+  | { sucesso: false; motivo: "senha_atual_incorreta" | "senha_fraca" | "sem_senha" };
+
+/** RF-042 — grava as alterações na própria conta por uma função de banco restrita a nome e telefone. */
+export async function atualizarMeusDados(
   ctx: ContextoUsuario,
-  nome: string,
-): Promise<ResultadoPerfil> {
-  if (!nome.trim()) return { sucesso: false, motivo: "nome_obrigatorio" };
+  dados: { nome?: string; telefone?: string },
+): Promise<ResultadoDadosPerfil> {
+  const nome = dados.nome?.trim();
+  const telefone = dados.telefone?.trim();
+  if (nome === "") return { sucesso: false, motivo: "nome_obrigatorio" };
+  if (telefone && !validarTelefoneCelular(telefone)) return { sucesso: false, motivo: "telefone_invalido" };
 
-  await prisma.usuario.update({
-    where: { id: ctx.usuarioId },
-    data: { nome: nome.trim() },
-  });
-  return { sucesso: true };
+  const telefoneFormatado = telefone ? formatarTelefone(telefone) : telefone;
+  const [alteracao] = await comContextoDeUsuario(ctx, (tx) =>
+    tx.$queryRaw<{ salvou: boolean }[]>`
+      SELECT public.atualizar_meus_dados(${nome ?? null}::text, ${telefoneFormatado ?? null}::text) AS salvou
+    `,
+  );
+  return alteracao?.salvou ? { sucesso: true } : { sucesso: false, motivo: "nao_atualizado" };
 }
 
 /**
@@ -881,7 +878,7 @@ export async function alterarMinhaSenha(
   ctx: ContextoUsuario,
   senhaAtual: string,
   senhaNova: string,
-): Promise<ResultadoPerfil> {
+): Promise<ResultadoSenha> {
   const usuario = await prisma.usuario.findUnique({ where: { id: ctx.usuarioId } });
   if (!usuario?.senhaHash) return { sucesso: false, motivo: "sem_senha" };
 

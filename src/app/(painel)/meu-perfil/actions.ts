@@ -5,23 +5,36 @@
 
 import { revalidatePath } from "next/cache";
 import { obterContexto } from "@/server/auth/contexto";
-import { alterarMinhaSenha, atualizarMeuNome } from "@/lib/usuarios";
+import { alterarMinhaSenha, atualizarMeusDados } from "@/lib/usuarios";
 import { validarPoliticaSenha } from "@/lib/politica-senha";
 import { signOut } from "@/server/auth";
 
 export type EstadoPerfil = { erro?: string; mensagem?: string };
 
-export async function atualizarNomeAction(
+export async function atualizarDadosAction(
   _estadoAnterior: EstadoPerfil,
   formData: FormData,
 ): Promise<EstadoPerfil> {
   const ctx = await obterContexto();
+  const nome = formData.get("nome");
+  const telefone = formData.get("telefone");
+  if ((nome !== null && typeof nome !== "string") || (telefone !== null && typeof telefone !== "string")) {
+    return { erro: "Dados inválidos." };
+  }
 
-  const resultado = await atualizarMeuNome(ctx, String(formData.get("nome") ?? ""));
-  if (!resultado.sucesso) return { erro: "Informe o nome." };
+  const resultado = await atualizarMeusDados(ctx, { nome: nome ?? undefined, telefone: telefone ?? undefined });
+  if (!resultado.sucesso) {
+    const mensagens: Record<typeof resultado.motivo, string> = {
+      nome_obrigatorio: "Informe o nome.",
+      telefone_invalido: "O celular deve ter DDD e 9 dígitos.",
+      nao_atualizado: "Não foi possível atualizar seus dados.",
+    };
+    return { erro: mensagens[resultado.motivo] };
+  }
 
   revalidatePath("/meu-perfil");
-  return { mensagem: "Nome atualizado." };
+  if (ctx.perfil === "ADMIN_INTERNO") revalidatePath("/instrucoes");
+  return { mensagem: "Dados atualizados." };
 }
 
 /**
@@ -47,7 +60,6 @@ export async function alterarSenhaAction(
   const resultado = await alterarMinhaSenha(ctx, senhaAtual, senhaNova);
   if (!resultado.sucesso) {
     const mensagens: Record<typeof resultado.motivo, string> = {
-      nome_obrigatorio: "Informe o nome.",
       senha_atual_incorreta: "Senha atual incorreta.",
       senha_fraca: "A nova senha não atende aos requisitos.",
       sem_senha: "Sua conta ainda não tem senha definida. Use o link do convite.",

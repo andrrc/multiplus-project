@@ -3,14 +3,14 @@
  * perfis. Cartões "Meus dados", "Senha" e "O que você acessa". Cada pessoa vê e edita só a própria
  * linha, identificada pela sessão (RF-042), por isso não usa `exigirAcessoARota` com restrição de perfil.
  * "Avisos que você recebe" (Fase 6.3) mostra, só para leitura, o que a administração configurou para o perfil.
- * O telefone editável fica para a 6.4.
+ * O nome e o telefone podem ser editados em Meus dados.
  */
 import Link from "next/link";
 import type { Perfil } from "@prisma/client";
 import { obterContexto } from "@/server/auth/contexto";
 import { buscarUsuario, listarAtribuicoesDetalhadas } from "@/lib/usuarios";
 import { listarAvisosQueVoceRecebe } from "@/lib/notificacoes";
-import { formatarCnpj, formatarCpf, formatarTelefone } from "@/lib/formatacao";
+import { formatarCnpj, formatarCpf } from "@/lib/formatacao";
 import { Cartao, Avatar } from "@/ui/cartao";
 import { Etiqueta } from "@/ui/campo";
 import { FormularioDados, FormularioSenha } from "./formularios";
@@ -58,9 +58,9 @@ export default async function MeuPerfilPage() {
             email={usuario.email}
             emailEditavel={ehAdministrador}
             cargo={usuario.cargo ?? null}
-            telefone={usuario.telefone ? formatarTelefone(usuario.telefone) : null}
+            telefone={usuario.telefone}
+            mostraDicaTelefone={ehAdministrador || ctx.perfil === "ADMIN_INTERNO"}
           />
-          {/* RF-042 dá ao próprio usuário apenas o nome para editar; os demais dados são definição da administração. */}
           {documentos.length > 0 && (
             <dl className="mt-5 grid grid-cols-1 gap-4 border-t border-linha pt-4 text-[13px] sm:grid-cols-2">
               {documentos.map((documento) => (

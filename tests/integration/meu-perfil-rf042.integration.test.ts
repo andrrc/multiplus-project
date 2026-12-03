@@ -10,8 +10,8 @@
  * apenas sobre o valor devolvido.
  */
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
-import { ownerDb, limparFixtures, fecharConexoes } from "./setup/helpers";
-import { alterarMinhaSenha, atualizarMeuNome } from "@/lib/usuarios";
+import { appDb, comoUsuario, ownerDb, limparFixtures, fecharConexoes } from "./setup/helpers";
+import { alterarMinhaSenha, atualizarMeusDados } from "@/lib/usuarios";
 import { hashSenha, verificarSenha } from "@/lib/senha";
 
 const SENHA_ATUAL = "multiplus2026";
@@ -116,7 +116,7 @@ describe("RF-042 — editar o próprio nome", () => {
     const usuario = await criarColaborador("nome.colaborador@teste.local");
     const ctx = { usuarioId: usuario.id, perfil: "ADMIN_INTERNO" as const };
 
-    expect(await atualizarMeuNome(ctx, "  Joana C. Silva  ")).toEqual({ sucesso: true });
+    expect(await atualizarMeusDados(ctx, { nome: "  Joana C. Silva  " })).toEqual({ sucesso: true });
 
     const depois = await ownerDb.usuario.findUniqueOrThrow({ where: { id: usuario.id } });
     expect(depois.nome).toBe("Joana C. Silva");
@@ -128,7 +128,7 @@ describe("RF-042 — editar o próprio nome", () => {
     });
     const ctx = { usuarioId: admin.id, perfil: "ADMIN" as const };
 
-    expect(await atualizarMeuNome(ctx, "Talita Múltiplus")).toEqual({ sucesso: true });
+    expect(await atualizarMeusDados(ctx, { nome: "Talita Múltiplus" })).toEqual({ sucesso: true });
 
     const depois = await ownerDb.usuario.findUniqueOrThrow({ where: { id: admin.id } });
     expect(depois.nome).toBe("Talita Múltiplus");
@@ -138,12 +138,93 @@ describe("RF-042 — editar o próprio nome", () => {
     const usuario = await criarColaborador("nome.branco@teste.local");
     const ctx = { usuarioId: usuario.id, perfil: "ADMIN_INTERNO" as const };
 
-    expect(await atualizarMeuNome(ctx, "   ")).toEqual({
+    expect(await atualizarMeusDados(ctx, { nome: "   " })).toEqual({
       sucesso: false,
       motivo: "nome_obrigatorio",
     });
 
     const depois = await ownerDb.usuario.findUniqueOrThrow({ where: { id: usuario.id } });
     expect(depois.nome).toBe("Joana Colaboradora");
+  });
+});
+
+describe("Fase 6.4 — editar o próprio telefone", () => {
+  it.each(["ADMIN", "ADMIN_INTERNO", "ADMIN_EXTERNO", "CLIENTE"] as const)(
+    "permite que %s edite e remova o telefone",
+    async (perfil) => {
+      const cliente = perfil === "CLIENTE"
+        ? await ownerDb.cliente.create({ data: { razaoSocial: "Cliente do perfil", segmento: "Teste", origemContato: "Teste" } })
+        : null;
+      const usuario = await ownerDb.usuario.create({
+        data: { nome: "Conta com telefone", email: "telefone@teste.local", perfil, clienteId: cliente?.id },
+      });
+      const ctx = { usuarioId: usuario.id, perfil };
+
+      expect(await atualizarMeusDados(ctx, { telefone: "+55 11 98765-4321" })).toEqual({ sucesso: true });
+      expect(await ownerDb.usuario.findUniqueOrThrow({ where: { id: usuario.id } })).toMatchObject({
+        nome: usuario.nome, telefone: "(11) 98765-4321",
+      });
+
+      expect(await atualizarMeusDados(ctx, { telefone: "" })).toEqual({ sucesso: true });
+      expect(await ownerDb.usuario.findUniqueOrThrow({ where: { id: usuario.id } })).toMatchObject({
+        nome: usuario.nome, telefone: null,
+      });
+    },
+  );
+
+  it("recusa um telefone inválido sem gravar o nome junto e preserva o número antigo ao editar só o nome", async () => {
+    const usuario = await criarColaborador("telefone.legado@teste.local", false);
+    const ctx = { usuarioId: usuario.id, perfil: usuario.perfil };
+    const where = { id: usuario.id };
+    await ownerDb.usuario.update({ where, data: { telefone: "1123456789" } });
+
+    expect(await atualizarMeusDados(ctx, { nome: "Nome novo", telefone: "112345678" })).toEqual({
+      sucesso: false,
+      motivo: "telefone_invalido",
+    });
+    expect(await ownerDb.usuario.findUniqueOrThrow({ where })).toMatchObject({ nome: usuario.nome, telefone: "1123456789" });
+
+    expect(await atualizarMeusDados(ctx, { nome: "Nome novo" })).toEqual({ sucesso: true });
+    expect(await ownerDb.usuario.findUniqueOrThrow({ where })).toMatchObject({ nome: "Nome novo", telefone: "1123456789" });
+  });
+
+  it("limita a edição à sessão e mantém a escrita direta na tabela restrita", async () => {
+    const usuario = await criarColaborador("telefone.eu@teste.local", false);
+    const outra = await criarColaborador("telefone.outra@teste.local", false);
+    const ctx = { usuarioId: usuario.id, perfil: usuario.perfil };
+
+    expect(await comoUsuario(ctx, (tx) => tx.usuario.updateMany({
+      where: { id: usuario.id },
+      data: { email: "alterado@teste.local", perfil: "ADMIN", ativo: false },
+    }))).toEqual({ count: 0 });
+    expect(await comoUsuario(ctx, (tx) => tx.usuario.updateMany({
+      where: { id: outra.id }, data: { telefone: "(11) 98765-4321" },
+    }))).toEqual({ count: 0 });
+    expect(await comoUsuario(ctx, (tx) => tx.$queryRaw`
+      SELECT public.atualizar_meus_dados('Nome novo', '123') AS salvou
+    `)).toEqual([{ salvou: false }]);
+
+    expect(await atualizarMeusDados(ctx, { nome: "Nome novo", telefone: "11987654321" })).toEqual({ sucesso: true });
+    expect(await ownerDb.usuario.findUniqueOrThrow({ where: { id: usuario.id } })).toMatchObject({
+      nome: "Nome novo", telefone: "(11) 98765-4321", email: usuario.email, perfil: usuario.perfil, ativo: true,
+    });
+    expect(await ownerDb.usuario.findUniqueOrThrow({ where: { id: outra.id } })).toMatchObject({
+      nome: outra.nome, telefone: null,
+    });
+  });
+
+  it("nega gravação sem contexto, com perfil divergente ou com conta inativa", async () => {
+    const usuario = await criarColaborador("telefone.inativo@teste.local", false);
+
+    expect(await appDb.$queryRaw`
+      SELECT public.atualizar_meus_dados(NULL, '(11) 98765-4321') AS salvou
+    `).toEqual([{ salvou: false }]);
+    expect(await atualizarMeusDados({ usuarioId: usuario.id, perfil: "ADMIN" }, { telefone: "11987654321" }))
+      .toEqual({ sucesso: false, motivo: "nao_atualizado" });
+
+    await ownerDb.usuario.update({ where: { id: usuario.id }, data: { ativo: false } });
+    expect(await atualizarMeusDados({ usuarioId: usuario.id, perfil: usuario.perfil }, { telefone: "11987654321" }))
+      .toEqual({ sucesso: false, motivo: "nao_atualizado" });
+    expect(await ownerDb.usuario.findUniqueOrThrow({ where: { id: usuario.id } })).toMatchObject({ telefone: null });
   });
 });
