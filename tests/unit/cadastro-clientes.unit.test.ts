@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { heredarDadosPontoContato, type DadosPessoa } from "@/lib/heranca-pessoa";
 import { validarCpf } from "@/lib/cpf";
 import { validarCnpj, consultarCnpj } from "@/lib/cnpj";
-import { mascararCpf, mascararCnpj } from "@/lib/formatacao";
+import { formatarCnpj, mascararCnpj, mascararCpf } from "@/lib/formatacao";
 
 describe("heredarDadosPontoContato (RF-027)", () => {
   it("copia todos os dados do Responsável Legal e usa o cargo informado", () => {
@@ -80,6 +80,15 @@ describe("validarCnpj (RF-001 — critério de aceite 'CNPJ válido')", () => {
     expect(validarCnpj("11222333000181")).toBe(true);
   });
 
+  it("preserva as letras do CNPJ alfanumérico na validação e na exibição", () => {
+    expect(validarCnpj("12.abc.345/01de-35")).toBe(true);
+    expect(validarCnpj("12.ABC.345/01DE-36")).toBe(false);
+    expect(validarCnpj("12.ABC.345/01DE-3A")).toBe(false);
+    expect(mascararCnpj("12abc34501de35")).toBe("12.ABC.345/01DE-35");
+    expect(mascararCnpj("12abc3450")).toBe("12.ABC.345/0");
+    expect(formatarCnpj("12ABC34501DE35")).toBe("12.ABC.345/01DE-35");
+  });
+
   it("rejeita CNPJ com dígito verificador incorreto", () => {
     expect(validarCnpj("11.222.333/0001-82")).toBe(false);
   });
@@ -127,6 +136,13 @@ describe("consultarCnpj — comportamento de falha (SRS 6.1, PDD Fluxo A)", () =
 
     const resultado = await consultarCnpj("11222333000181");
     expect(resultado).toEqual({ encontrado: false });
+  });
+
+  it("envia o CNPJ alfanumérico sem pontuação e permite preencher manualmente se o serviço retornar 404", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 404 }));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await consultarCnpj("12.abc.345/01de-35")).toBeNull();
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringMatching(/\/12ABC34501DE35$/), expect.anything());
   });
 
   it("retorna os dados quando a consulta funciona", async () => {

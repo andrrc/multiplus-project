@@ -1,31 +1,34 @@
 /**
  * Painel do cliente (protótipo cliente/01-painel), em `/portal`. Mostra só o que o portal já entrega ao cliente:
- * os projetos próprios com status, progresso, prazo e última atualização. Os dados vêm de `listarProjetosPortal`,
+ * os projetos próprios com status, progresso, prazo e última atualização. Os dados vêm de `carregarPainelPortal`,
  * que aplica o limite de dados do portal no servidor e no banco; esta página não amplia nada.
  */
 import { formatarDataHoraBrasilia } from "@/lib/datas";
 import Link from "next/link";
 import { auth } from "@/server/auth";
 import { exigirAcessoARota } from "@/server/auth/contexto";
-import { listarProjetosPortal } from "@/lib/portal-cliente";
-import { contarProjetosPorFiltro, interpretarFiltroProjetosPortal, projetoNoFiltroPortal, ROTULOS_FILTRO_PROJETOS_PORTAL } from "@/lib/portal-filtro-projetos";
+import { carregarPainelPortal } from "@/lib/portal-cliente";
+import { contarProjetosPorFiltro, hrefPortalProjetos, interpretarFiltroProjetosPortal, projetoNoFiltroPortal, ROTULOS_FILTRO_PROJETOS_PORTAL } from "@/lib/portal-filtro-projetos";
 import { IndicadorSemaforoProjeto } from "@/ui/indicador-dias-restantes";
 import { codigoProjeto } from "@/lib/identificadores-hierarquicos";
 import { Cartao } from "@/ui/cartao";
+import { Campo, inputClass } from "@/ui/campo";
+import { botaoSecundario } from "@/ui/botoes";
 import { AnelProgresso, StatusPonto, Vazio } from "@/ui/lista";
 
 const data = (valor: Date | null) => valor ? new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" }).format(valor) : null;
 const atualizacao = (valor: Date | null) => valor ? formatarDataHoraBrasilia(valor) : "Sem movimentação";
 const status: Record<string, string> = { A_INICIAR: "A iniciar", EM_ANDAMENTO: "Em andamento", CONCLUIDO: "Concluído", CANCELADO: "Cancelado" };
 
-export default async function PortalPage({ searchParams }: { searchParams: Promise<{ situacao?: string | string[] }> }) {
-  // A rota valida o perfil antes de buscar dados pelo vínculo clienteId da sessão.
-  const ctx = await exigirAcessoARota("/portal");
-  const [projetos, sessao] = await Promise.all([listarProjetosPortal(ctx), auth()]);
-  const filtro = interpretarFiltroProjetosPortal((await searchParams).situacao);
+export default async function PortalPage({ searchParams }: {
+  searchParams: Promise<{ situacao?: string | string[]; unidade?: string | string[] }>;
+}) {
+  const [ctx, parametros, sessao] = await Promise.all([exigirAcessoARota("/portal"), searchParams, auth()]);
+  const { projetos, unidades, unidadeId, unidadeIndisponivel } = await carregarPainelPortal(ctx, parametros.unidade);
+  const filtro = interpretarFiltroProjetosPortal(parametros.situacao);
   const primeiroNome = (sessao?.user?.name ?? "").trim().split(/\s+/)[0] || "cliente";
 
-  // O resumo acima da lista vale para todos os projetos; o filtro só escolhe o que a lista mostra.
+  // O resumo considera a unidade selecionada. A situação só filtra a lista.
   const contagemFiltro = contarProjetosPorFiltro(projetos);
   const projetosDaLista = projetos.filter((p) => projetoNoFiltroPortal(p.status, filtro));
   const emAndamento = projetos.filter((p) => p.status === "EM_ANDAMENTO");
@@ -33,7 +36,7 @@ export default async function PortalPage({ searchParams }: { searchParams: Promi
   const tarefasTotal = projetos.reduce((soma, p) => soma + p.conclusao.total, 0);
   const tarefasConcluidas = projetos.reduce((soma, p) => soma + p.conclusao.concluidas, 0);
   const percentual = tarefasTotal === 0 ? null : Math.round((tarefasConcluidas / tarefasTotal) * 100);
-  const ultima = projetos.map((p) => p.ultimaAtualizacao).filter((d): d is Date => d !== null).sort((a, b) => b.getTime() - a.getTime())[0] ?? null;
+  const ultima = projetos[0]?.ultimaAtualizacao ?? null;
 
   return (
     <div className="w-full max-w-[1280px]">
@@ -42,15 +45,35 @@ export default async function PortalPage({ searchParams }: { searchParams: Promi
         <p className="mt-1 text-sm text-cinza">Acompanhamento dos seus projetos{ultima ? ` · atualizado em ${atualizacao(ultima)}` : ""}.</p>
       </div>
 
-      {projetos.length === 0 ? (
-        <Vazio titulo="Nenhum projeto cadastrado ainda." descricao="Quando houver projetos, o andamento aparece aqui." />
+      {unidades.length > 0 && (
+        <form action="/portal" aria-label="Filtrar por unidade" className="mb-6 flex flex-wrap items-end gap-2">
+          {filtro !== "andamento" && <input type="hidden" name="situacao" value={filtro} />}
+          <div className="w-full min-w-0 sm:max-w-xs">
+            <Campo label="Unidade">
+              <select key={unidadeId} name="unidade" defaultValue={unidadeId ?? ""} className={inputClass}>
+                <option value="">Todas as unidades</option>
+                {unidades.map((unidade) => <option key={unidade.id} value={unidade.id}>{unidade.nome}</option>)}
+              </select>
+            </Campo>
+          </div>
+          <button className={botaoSecundario}>Aplicar</button>
+        </form>
+      )}
+
+      {unidadeIndisponivel ? (
+        <div>
+          <Vazio titulo="Unidade indisponível." descricao="Selecione uma unidade disponível para continuar." />
+          <Link href={hrefPortalProjetos(filtro)} className="mt-3 inline-block text-sm text-azul-esc underline">Ver todas as unidades</Link>
+        </div>
+      ) : projetos.length === 0 ? (
+        <Vazio titulo={unidadeId ? "Nenhum projeto nesta unidade." : "Nenhum projeto cadastrado ainda."} descricao="Quando houver projetos, o andamento aparece aqui." />
       ) : (
         <>
           <section aria-label="Resumo" className="mb-6 flex flex-wrap items-center gap-x-8 gap-y-4 rounded-cartao border border-linha bg-branco px-6 py-5">
             <AnelProgresso percentual={percentual} />
             <div className="min-w-0 flex-1 basis-[240px]">
               <p className="text-lg font-semibold">{tarefasConcluidas} de {tarefasTotal} tarefas concluídas</p>
-              <p className="mt-0.5 text-[13px] text-cinza">Somando todos os seus projetos ativos.</p>
+              <p className="mt-0.5 text-[13px] text-cinza">{unidadeId ? "Somando os projetos ativos desta unidade." : "Somando todos os seus projetos ativos."}</p>
             </div>
             <dl className="flex gap-8">
               <div><dt className="text-[12.5px] text-cinza">Em andamento</dt><dd className="mt-0.5 text-[26px] font-semibold leading-tight tabular-nums">{emAndamento.length}</dd></div>
@@ -62,7 +85,7 @@ export default async function PortalPage({ searchParams }: { searchParams: Promi
             {ROTULOS_FILTRO_PROJETOS_PORTAL.map(([valor, rotulo]) => (
               <Link
                 key={valor}
-                href={valor === "andamento" ? "/portal" : `/portal?situacao=${valor}`}
+                href={hrefPortalProjetos(valor, unidadeId)}
                 aria-current={filtro === valor ? "true" : undefined}
                 className="flex h-11 items-center justify-center whitespace-nowrap border-l border-linha px-3 font-[family-name:var(--font-interface)] text-[13px] font-medium text-cinza first:border-l-0 hover:bg-papel hover:text-ink aria-[current=true]:bg-selecionado aria-[current=true]:font-semibold aria-[current=true]:text-ink max-md:flex-1 md:h-9"
               >
@@ -84,11 +107,12 @@ export default async function PortalPage({ searchParams }: { searchParams: Promi
                 <li key={projeto.id} className="relative grid gap-3 border-t border-linha px-5 py-4 first:border-t-0 hover:bg-cabecalho md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] md:items-center md:gap-6">
                   <div className="min-w-0">
                     <h2 className="text-[15px] font-semibold">
-                      <Link href={`/portal/${projeto.id}`} className="break-words before:absolute before:inset-0 before:content-[''] hover:text-azul-esc">{projeto.nome}</Link>
+                      <Link href={hrefPortalProjetos(filtro, unidadeId, projeto.id)} className="break-words before:absolute before:inset-0 before:content-[''] hover:text-azul-esc">{projeto.nome}</Link>
                     </h2>
                     <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-cinza">
                       <span className="tabular-nums text-faint">{codigoProjeto(projeto.cliente.numeroIdentificacao, projeto.numeroLocal)}</span>
                       <StatusPonto status={projeto.status}>{status[projeto.status] ?? projeto.status}</StatusPonto>
+                      {projeto.unidade && <span className="break-words">{projeto.unidade.nome}</span>}
                     </p>
                     <p className="mt-1 text-xs text-cinza">Última atualização: <span className="tabular-nums">{atualizacao(projeto.ultimaAtualizacao)}</span></p>
                   </div>

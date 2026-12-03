@@ -191,9 +191,7 @@ export async function listarClientes(
   exigirAdministradorClientes(ctx);
   if (laudo && ctx.perfil !== "ADMIN") throw new Error("RF-051: filtro de laudos restrito ao Administrador.");
   const termo = busca?.trim();
-  // Só digitar números procura também pelo ID do cliente; sem dígitos, CNPJ e CPF não entram na busca
-  // (um "contém vazio" casaria com todos os clientes que têm documento).
-  const digitosCnpj = termo ? normalizarCnpj(termo) : "";
+  const cnpjBusca = termo && /^[a-z0-9./-]+$/i.test(termo) ? normalizarCnpj(termo) : "";
   const digitosCpf = termo ? normalizarCpf(termo) : "";
   const idDoCliente = termo && /^\d{1,9}$/.test(termo) ? Number(termo) : null;
   const clientes = await comContextoDeUsuario(ctx, (tx) =>
@@ -205,7 +203,7 @@ export async function listarClientes(
             ? {
                 OR: [
                   { razaoSocial: { contains: termo, mode: "insensitive" } },
-                  ...(digitosCnpj ? [{ cnpj: { contains: digitosCnpj } }] : []),
+                  ...(cnpjBusca ? [{ cnpj: { contains: cnpjBusca } }] : []),
                   ...(digitosCpf ? [{ cpf: { contains: digitosCpf } }] : []),
                   { municipio: { contains: termo, mode: "insensitive" } },
                   ...(idDoCliente !== null ? [{ numeroIdentificacao: idDoCliente }] : []),
@@ -313,7 +311,7 @@ export async function buscarClienteDetalheSeguro(
         }),
         tx.projeto.findMany({
           where: { clienteId, ...soAtivos },
-          select: { id: true, nome: true, status: true, ativo: true, dataPrevistaConclusao: true },
+          select: { id: true, nome: true, status: true, ativo: true, dataPrevistaConclusao: true, unidade: { select: { nome: true } } },
           orderBy: [{ ativo: "desc" }, { nome: "asc" }],
         }),
         tx.usuario.findFirst({

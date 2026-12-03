@@ -7,6 +7,7 @@ import { formatarDataHoraBrasilia } from "@/lib/datas";
 import { notFound } from "next/navigation";
 import { exigirAcessoARota } from "@/server/auth/contexto";
 import { buscarProjetoPortal } from "@/lib/portal-cliente";
+import { hrefPortalProjetos, interpretarFiltroProjetosPortal } from "@/lib/portal-filtro-projetos";
 import { EtiquetaStatusPortal } from "@/ui/etiqueta-status-portal";
 import { IndicadorSemaforoProjeto } from "@/ui/indicador-dias-restantes";
 import { codigoProjeto, codigoTarefa } from "@/lib/identificadores-hierarquicos";
@@ -22,24 +23,29 @@ const atualizacao = (valor: Date | null) => valor
 const projetoStatus: Record<string, string> = { A_INICIAR: "A iniciar", EM_ANDAMENTO: "Em andamento", CONCLUIDO: "Concluído", CANCELADO: "Cancelado" };
 const tarefaStatus: Record<string, string> = { A_INICIAR: "A iniciar", EM_ANDAMENTO: "Em andamento", AGUARDANDO_DOCUMENTO_CLIENTE: "Aguardando documento do cliente", VISITA_REUNIAO_AGENDADA: "Visita/reunião agendada", PROTOCOLADO: "Protocolado", SOB_ANALISE_ORGAO_AMBIENTAL: "Sob análise do órgão ambiental", COM_EXIGENCIA_A_CUMPRIR: "Com exigência a cumprir", CONCLUIDO: "Concluída", CANCELADO: "Cancelada" };
 
-export default async function PortalProjetoPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function PortalProjetoPage({ params, searchParams }: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ situacao?: string | string[]; unidade?: string | string[] }>;
+}) {
   // A verificação de rota é seguida de busca pelo id e pelo cliente da sessão, evitando IDOR.
   const ctx = await exigirAcessoARota("/portal");
   const { id } = await params;
-  const projeto = await buscarProjetoPortal(ctx, id);
+  const [projeto, { situacao, unidade }] = await Promise.all([buscarProjetoPortal(ctx, id), searchParams]);
   // A função retorna null tanto para item inexistente quanto fora do escopo do cliente.
   if (!projeto) notFound();
   const percentual = projeto.conclusao.percentual;
+  const voltar = hrefPortalProjetos(interpretarFiltroProjetosPortal(situacao), typeof unidade === "string" ? unidade : undefined);
 
   return (
     <div className="w-full max-w-[1280px]">
-      <Trilha itens={[{ rotulo: "Painel", href: "/portal" }, { rotulo: projeto.nome }]} />
+      <Trilha itens={[{ rotulo: "Painel", href: voltar }, { rotulo: projeto.nome }]} />
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <h1 className="break-words text-2xl">{projeto.nome}</h1>
           <p className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-cinza">
             <span className="break-all tabular-nums text-faint">{codigoProjeto(projeto.cliente.numeroIdentificacao, projeto.numeroLocal)}</span>
             <StatusPonto status={projeto.status}>{projetoStatus[projeto.status] ?? projeto.status}</StatusPonto>
+            {projeto.unidade && <span className="break-words">{projeto.unidade.nome}</span>}
           </p>
         </div>
       </div>

@@ -50,7 +50,13 @@ Os cartões de acompanhamento do cliente estão em adaptação visual, mantendo 
 
 ### C1b. Filtro da lista de projetos (18/11/2026)
 
-A lista do painel (`/portal`) tem os botões **Em andamento**, **Concluídos** e **Todos**, com contagem, como no protótipo `cliente/02-projetos`. "Em andamento" (o padrão) inclui o projeto que ainda vai começar; o cancelado só aparece em "Todos". O resumo acima da lista continua somando todos os projetos. O filtro vai na URL (`?situacao=concluidos` ou `?situacao=todos`) e só escolhe o que a lista mostra: os dados entregues ao cliente são os mesmos. `src/lib/portal-filtro-projetos.ts`, com teste unitário.
+A lista do painel (`/portal`) tem os botões **Em andamento**, **Concluídos** e **Todos**, com contagem, como no protótipo `cliente/02-projetos`. "Em andamento" (o padrão) inclui o projeto que ainda vai começar; o cancelado só aparece em "Todos". O resumo acima da lista soma os projetos ativos da unidade escolhida. O filtro de situação vai na URL (`?situacao=concluidos` ou `?situacao=todos`) e só escolhe o que a lista mostra. `src/lib/portal-filtro-projetos.ts`, com teste unitário.
+
+### C1c. Filtro de unidade (Fase 5.1)
+
+O seletor começa em **Todas as unidades**. Escolher uma unidade limita projetos, totais, progresso e última movimentação no servidor. A situação preserva a unidade na URL e afeta a lista. Os filtros continuam selecionados ao voltar do detalhe. Cartões e detalhes exibem o nome da unidade quando o projeto tem vínculo. O cliente PF segue sem seletor.
+
+A leitura usa o cadastro autorizado da sessão. As unidades retornam id e nome, e um identificador indisponível retorna um estado vazio. A visão **Todas as unidades** inclui os projetos antigos ainda sem vínculo. O resumo mensal segue por empresa. [Análise da 5.1](../analises/fase5-1-unidades-do-cliente.md)
 
 ### C2. Progresso e última atualização (RF-048/RF-049)
 
@@ -85,11 +91,13 @@ A lista do painel (`/portal`) tem os botões **Em andamento**, **Concluídos** e
 | # | Situação | Efeito |
 |---|---|---|
 | L1 | CLIENTE ainda não tem página própria para a central de notificações in-app. | Preferência in-app pode gravar avisos que não ficam visíveis em uma caixa do cliente; e-mail funciona conforme a preferência. |
+| L2 | Projetos existentes aguardam o mapa de CNPJs da Talita. | Esses projetos aparecem em **Todas as unidades** até a administração confirmar seus vínculos. |
 
 ## Histórico de alterações
 
 | Data | Commit | Alteração |
 |---|---|---|
+| 2026-12-03 | este commit | Fase 5.1: filtrar lista e resumo do portal por unidade do cliente. |
 | 2026-11-12 | este commit | Organizar o detalhe do projeto no portal |
 | 2026-11-10 | este commit | Simplificar a apresentação dos cartões do portal, preservando dados e acesso |
 | 2026-11-10 | este commit | Iniciar adaptação visual do acompanhamento do cliente |

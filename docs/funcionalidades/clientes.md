@@ -119,6 +119,10 @@ A listagem administrativa e os cabeçalhos das fichas de clientes para administr
   confirma que a consulta contextual não inclui `criadoEm`; `cadastro-clientes.smoke.test.ts`
   confirma que a leitura administrativa recebe o timestamp.
 
+### C10. Unidades da pessoa jurídica (Fase 5.1)
+
+A ficha administrativa lista os CNPJs, nomes, situação e quantidade de projetos ativos de cada unidade. A principal usa o CNPJ do cadastro. A administração pode cadastrar filiais, editar o nome das unidades e desativar ou reativar uma filial. A desativação exige resolver os vínculos dos projetos ativos. O CNPJ fica reservado, inclusive quando a filial está desativada. CNPJs numéricos e alfanuméricos usam os mesmos fluxos de cadastro, validação e máscara. [Análise da 5.1](../analises/fase5-1-unidades-do-cliente.md)
+
 ### C4. Pessoas envolvidas (RF-028, RF-033, ADR-007)
 
 **Como funciona.**
@@ -274,6 +278,7 @@ de cadastro. A situação do cliente continua controlada pelo filtro de clientes
 
 | Data | Commit | Alteração |
 |---|---|---|
+| 2026-12-03 | este commit | Fase 5.1: gerenciar unidades de PJ e aceitar CNPJs alfanuméricos. |
 | 2026-12-03 | este commit | "Criar acesso" da pessoa envolvida abre o cadastro de usuário preenchido, com a empresa travada ([análise](../analises/fase4-empresa-antes-do-perfil.md)) |
 | 2026-11-18 | este commit | Botão "Cadastro incompleto" (sem segmento ou sem cidade) na lista de clientes da administração |
 | 2026-11-16 | este commit | Botão "Com atraso" na lista de clientes da administração e do colaborador interno |

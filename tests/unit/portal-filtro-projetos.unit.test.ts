@@ -2,7 +2,7 @@
  * Filtro da lista de projetos do portal do cliente: Em andamento, Concluídos e Todos.
  */
 import { describe, expect, it } from "vitest";
-import { contarProjetosPorFiltro, interpretarFiltroProjetosPortal, projetoNoFiltroPortal } from "@/lib/portal-filtro-projetos";
+import { contarProjetosPorFiltro, hrefPortalProjetos, interpretarFiltroProjetosPortal, projetoNoFiltroPortal } from "@/lib/portal-filtro-projetos";
 
 describe("interpretarFiltroProjetosPortal", () => {
   it("aceita os três valores e cai em Em andamento nos demais casos", () => {
@@ -13,6 +13,14 @@ describe("interpretarFiltroProjetosPortal", () => {
     expect(interpretarFiltroProjetosPortal("qualquer")).toBe("andamento");
     expect(interpretarFiltroProjetosPortal(["todos", "concluidos"])).toBe("andamento");
   });
+});
+
+it("mantém a unidade ao mudar a situação e permite voltar para Todas as unidades", () => {
+  expect(hrefPortalProjetos("concluidos", "filial&id")).toBe("/portal?situacao=concluidos&unidade=filial%26id");
+  expect(hrefPortalProjetos("andamento", "filial")).toBe("/portal?unidade=filial");
+  expect(hrefPortalProjetos("todos")).toBe("/portal?situacao=todos");
+  expect(hrefPortalProjetos("andamento")).toBe("/portal");
+  expect(hrefPortalProjetos("todos", "filial", "projeto")).toBe("/portal/projeto?situacao=todos&unidade=filial");
 });
 
 describe("projetoNoFiltroPortal", () => {

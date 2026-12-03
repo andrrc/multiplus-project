@@ -318,7 +318,7 @@ export function UsuarioForm({
                   value={cnpj}
                   onChange={(evento) => setCnpj(mascararCnpj(evento.target.value))}
                   autoComplete="off"
-                  inputMode="numeric"
+                  autoCapitalize="characters"
                   placeholder="00.000.000/0000-00"
                   className={inputClass}
                   aria-invalid={estado.campo === "cnpj" || undefined}

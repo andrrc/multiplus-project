@@ -64,6 +64,9 @@ export default async function ProjetoDetalhePage({ params, searchParams }: { par
           <h1 className="break-words text-[26px]">{projeto.nome}</h1>
           <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[13.5px] text-cinza">
             <span>Cliente <Link href={`/clientes/${projeto.clienteId}`} className="font-medium text-ink hover:text-azul-esc hover:underline">{projeto.cliente.razaoSocial}</Link></span>
+            {projeto.cliente.tipo === "PESSOA_JURIDICA" && (
+              <span className="min-w-0 break-words">Unidade <Link href={`/clientes/${projeto.clienteId}#unidades`} className="font-medium text-ink hover:text-azul-esc hover:underline">{projeto.unidade?.nome ?? "pendente"}</Link></span>
+            )}
             <span>Proposta <b className="font-medium tabular-nums text-ink">{projeto.numeroProposta ?? "não informada"}</b></span>
             <span className="tabular-nums">{codigoProjeto(projeto.cliente.numeroIdentificacao, projeto.numeroLocal)}</span>
           </div>
@@ -92,6 +95,8 @@ export default async function ProjetoDetalhePage({ params, searchParams }: { par
               rotuloConfirmar="Desativar projeto"
               action={definirAtivoProjetoAction.bind(null, id, false)}
             />
+          ) : projeto.unidade && !projeto.unidade.ativo ? (
+            <Link href={`/clientes/${projeto.clienteId}#unidades`} className={botaoSecundario}>Reativar unidade primeiro</Link>
           ) : (
             <form action={definirAtivoProjetoAction.bind(null, id, true)}>
               <button className={botaoSecundario}>Reativar</button>

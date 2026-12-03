@@ -35,6 +35,7 @@ let projeto: { id: string; clienteId: string; status: StatusProjeto };
 let tarefa: { id: string; projetoId: string; serieId: string | null; periodicidade: Periodicidade | null; prazoOriginal: Date | null };
 const etiquetasGerenciadasNoTeste: string[] = [];
 
+const projetoUnidadeId = () => `principal-${cliente.id}`;
 const ctxAdmin = () => ({ usuarioId: admin.id, perfil: "ADMIN" as const });
 const ctxInterno = () => ({ usuarioId: interno.id, perfil: "ADMIN_INTERNO" as const });
 const ctxExterno = () => ({ usuarioId: externo.id, perfil: "ADMIN_EXTERNO" as const });
@@ -51,7 +52,7 @@ beforeAll(async () => {
   cliente = await ownerDb.cliente.create({
     data: {
       razaoSocial: "Cliente A4 Ltda",
-      cnpj: "44555566000105",
+      cnpj: "44555566000155",
       segmento: "Industrial",
       origemContato: "Indicação",
     },
@@ -79,6 +80,7 @@ describe("CRUD protegido no servidor", () => {
   it("Administrador cria projeto e tarefa recorrente com responsável", async () => {
     projeto = await criarProjeto(ctxAdmin(), {
       clienteId: cliente.id,
+      unidadeId: projetoUnidadeId(),
       nome: "Projeto A4",
       numeroProposta: "109/2026",
       descricao: "Projeto criado no teste da A4",
@@ -212,7 +214,7 @@ describe("CRUD protegido no servidor", () => {
     const projetoVisivel = await buscarProjetoAtribuido(ctxInterno(), projeto.id);
     expect(projetoVisivel?.cliente.razaoSocial).toBe(cliente.razaoSocial);
     expect(projetoVisivel?.tarefas.map((item) => item.id)).toEqual([tarefa.id]);
-    const outroProjeto = await criarProjeto(ctxAdmin(), { clienteId: cliente.id, nome: "Projeto sem menção" });
+    const outroProjeto = await criarProjeto(ctxAdmin(), { clienteId: cliente.id, unidadeId: projetoUnidadeId(), nome: "Projeto sem menção" });
     await criarTarefa(ctxAdmin(), { projetoId: outroProjeto.id, nome: "Tarefa de outra equipe", prazo: data("2026-07-01") });
     const projetos = await listarProjetosAtribuidos(ctxInterno());
     expect(projetos.map((item) => item.id)).toContain(projeto.id);
@@ -232,7 +234,7 @@ describe("CRUD protegido no servidor", () => {
   });
 
   it("responsável direto da tarefa vê apenas o projeto e a tarefa relacionados", async () => {
-    const projetoDireto = await criarProjeto(ctxAdmin(), { clienteId: cliente.id, nome: "Projeto de responsabilidade direta" });
+    const projetoDireto = await criarProjeto(ctxAdmin(), { clienteId: cliente.id, unidadeId: projetoUnidadeId(), nome: "Projeto de responsabilidade direta" });
     const minhaTarefa = await criarTarefa(ctxAdmin(), {
       projetoId: projetoDireto.id,
       nome: "Tarefa do colaborador interno",
@@ -252,7 +254,7 @@ describe("CRUD protegido no servidor", () => {
     const externoDireto = await ownerDb.usuario.create({
       data: { nome: "Externo de subtarefa", email: "externo-subtarefa@teste.local", perfil: "ADMIN_EXTERNO", pessoaEnvolvida: { create: { clienteId: cliente.id, nome: "Externo de subtarefa" } } },
     });
-    const projetoExterno = await criarProjeto(ctxAdmin(), { clienteId: cliente.id, nome: "Projeto de subtarefa externa" });
+    const projetoExterno = await criarProjeto(ctxAdmin(), { clienteId: cliente.id, unidadeId: projetoUnidadeId(), nome: "Projeto de subtarefa externa" });
     const minhaTarefa = await criarTarefa(ctxAdmin(), { projetoId: projetoExterno.id, nome: "Tarefa visível ao externo", prazo: data("2026-09-10") });
     await criarTarefa(ctxAdmin(), { projetoId: projetoExterno.id, nome: "Tarefa invisível ao externo", prazo: data("2026-09-11") });
     await criarSubtarefa(ctxAdmin(), { tarefaId: minhaTarefa.id, titulo: "Item externo", atribuidoAUsuarioId: externoDireto.id });

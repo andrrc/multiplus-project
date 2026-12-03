@@ -1,9 +1,10 @@
 /* eslint-disable @next/next/no-html-link-for-pages */
 import { exigirAcessoARota } from "@/server/auth/contexto";
-import { listarClientesParaProjeto } from "@/lib/projetos-tarefas";
+import { listarClientesComUnidadesParaProjeto } from "@/lib/projetos-tarefas";
 import { criarProjetoERedirecionarAction } from "../actions";
 import { Campo, SecaoNumerada, inputClass } from "@/ui/campo";
 import { CampoValorMonetario } from "@/ui/campo-valor-monetario";
+import { ClienteEUnidade } from "./cliente-e-unidade";
 
 export default async function NovoProjetoPage({
   searchParams,
@@ -11,7 +12,7 @@ export default async function NovoProjetoPage({
   searchParams: Promise<{ clienteId?: string | string[] }>;
 }) {
   const ctx = await exigirAcessoARota("/projetos/novo");
-  const clientes = await listarClientesParaProjeto(ctx);
+  const clientes = await listarClientesComUnidadesParaProjeto(ctx);
   const parametros = await searchParams;
   const clienteId = Array.isArray(parametros.clienteId) ? parametros.clienteId[0] : parametros.clienteId;
 
@@ -23,7 +24,7 @@ export default async function NovoProjetoPage({
       <form action={criarProjetoERedirecionarAction} className="mt-8 space-y-8">
         <SecaoNumerada numero="01" titulo="Identificação e contrato">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Campo label="Cliente" obrigatorio><select name="clienteId" required defaultValue={clienteId ?? ""} className={inputClass}><option value="">Selecione o cliente</option>{clientes.map(c => <option key={c.id} value={c.id}>{c.razaoSocial}</option>)}</select></Campo>
+            <ClienteEUnidade key={clienteId} clientes={clientes} clienteInicial={clienteId} />
             <Campo label="Nome do projeto" obrigatorio><input name="nome" required className={inputClass} placeholder="Ex.: Renovação da licença ambiental" /></Campo>
           </div>
           <div className="mt-4 max-w-md">

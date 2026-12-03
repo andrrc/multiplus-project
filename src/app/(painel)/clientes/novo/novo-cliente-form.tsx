@@ -340,7 +340,7 @@ export function NovoClienteForm({ responsaveisLaudo = [] }: { responsaveisLaudo?
                   required
                   value={cnpj}
                   onChange={(e) => setCnpj(mascararCnpj(e.target.value))}
-                  inputMode="numeric"
+                  autoCapitalize="characters"
                   className={`${inputClass} flex-1`}
                   placeholder="00.000.000/0000-00"
                 />
@@ -547,7 +547,7 @@ export function NovoClienteForm({ responsaveisLaudo = [] }: { responsaveisLaudo?
                         <input
                           value={pessoa.cnpj}
                           onChange={(e) => set("cnpj", mascararCnpj(e.target.value))}
-                          inputMode="numeric"
+                          autoCapitalize="characters"
                           placeholder="00.000.000/0000-00"
                           className={inputClass}
                         />

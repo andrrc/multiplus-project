@@ -1,5 +1,6 @@
 /** Formatação de exibição para dados armazenados com ou sem máscara. */
 import type { TipoCliente } from "@prisma/client";
+import { normalizarCnpj } from "@/lib/cnpj";
 
 /** RF-034 — CNPJ (PJ) ou CPF (PF), formatado, conforme o tipo do cliente. */
 export function documentoCliente(cliente: {
@@ -22,7 +23,7 @@ export function formatarCnpj(cnpj: string): string {
   // Não aplica a máscara se o valor não tiver o tamanho esperado.
   if (cnpj.length !== 14) return cnpj;
   // Separa raiz, filial e verificadores conforme a apresentação nacional.
-  return cnpj.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, "$1.$2.$3/$4-$5");
+  return cnpj.replace(/^([A-Z0-9]{2})([A-Z0-9]{3})([A-Z0-9]{3})([A-Z0-9]{4})(\d{2})$/, "$1.$2.$3/$4-$5");
 }
 
 export function formatarCpf(cpf: string): string {
@@ -89,12 +90,9 @@ export function mascararCpf(valor: string): string {
 
 /** Máscara ao vivo pro campo de CNPJ (onChange) — formata progressivamente enquanto digita. */
 export function mascararCnpj(valor: string): string {
-  // Limita o campo ao tamanho do CNPJ e formata cada grupo à medida que é digitado.
-  return valor
-    .replace(/\D/g, "")
-    .slice(0, 14)
-    .replace(/(\d{2})(\d)/, "$1.$2")
-    .replace(/(\d{3})(\d)/, "$1.$2")
-    .replace(/(\d{3})(\d)/, "$1/$2")
-    .replace(/(\d{4})(\d{1,2})$/, "$1-$2");
+  const cnpj = normalizarCnpj(valor).replace(/[^A-Z0-9]/g, "").slice(0, 14);
+  const raiz = [cnpj.slice(0, 2), cnpj.slice(2, 5), cnpj.slice(5, 8)].filter(Boolean).join(".");
+  const ordem = cnpj.slice(8, 12);
+  const verificadores = cnpj.slice(12);
+  return raiz + (ordem ? `/${ordem}` : "") + (verificadores ? `-${verificadores}` : "");
 }

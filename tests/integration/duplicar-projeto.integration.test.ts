@@ -42,7 +42,7 @@ beforeAll(async () => {
     usuarios.set(perfil, usuario.id);
   }
   const cliente = await ownerDb.cliente.create({
-    data: { razaoSocial: "Cliente da duplicação", segmento: "Teste", origemContato: "Teste" },
+    data: { razaoSocial: "Cliente da duplicação", cnpj: "13MULTI5000103", segmento: "Teste", origemContato: "Teste" },
   });
   clienteId = cliente.id;
   outroClienteId = (await ownerDb.cliente.create({
@@ -50,7 +50,7 @@ beforeAll(async () => {
   })).id;
   const projeto = await ownerDb.projeto.create({
     data: {
-      clienteId, nome: "Licenciamento", descricao: "Descrição do projeto", status: "CONCLUIDO",
+      clienteId, unidadeId: `principal-${clienteId}`, nome: "Licenciamento", descricao: "Descrição do projeto", status: "CONCLUIDO",
       dataInicio: prazo, dataPrevistaConclusao: prazo, numeroProposta: "12/2030",
       valorContratado: { create: { valorContratado: 500 } },
       comentarios: { create: { autorId: contexto("ADMIN").usuarioId, texto: "Comentário interno" } },
@@ -102,7 +102,7 @@ it("duplica só os itens ativos com nova numeração e preserva o original", asy
   const novo = await duplicarProjeto(contexto("ADMIN"), projetoId, clienteId);
   const copia = await buscar(novo.id);
   expect(copia).toMatchObject({
-    clienteId, nome: "Cópia de Licenciamento", descricao: "Descrição do projeto",
+    clienteId, unidadeId: `principal-${clienteId}`, nome: "Cópia de Licenciamento", descricao: "Descrição do projeto",
     numeroLocal: 3, ativo: true, status: "A_INICIAR", numeroProposta: null,
     dataInicio: null, dataPrevistaConclusao: null, valorContratado: null,
     documentos: [], comentarios: [],

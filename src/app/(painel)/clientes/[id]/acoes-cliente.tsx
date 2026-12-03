@@ -96,7 +96,7 @@ export function FormularioPessoaEnvolvida({ clienteId }: { clienteId: string }) 
           name="cnpj"
           value={cnpj}
           onChange={(evento) => setCnpj(mascararCnpj(evento.target.value))}
-          inputMode="numeric"
+          autoCapitalize="characters"
           placeholder="CNPJ (opcional): 00.000.000/0000-00"
           className={inputClass}
         />

@@ -58,7 +58,7 @@ const ler = (tipo: string, id: string) => GET(new Request("http://localhost"), {
 
 beforeAll(async () => {
   await limparFixtures();
-  clienteId = (await ownerDb.cliente.create({ data: { razaoSocial: "Cliente Foto Exemplo", cnpj: "55999999000199", segmento: "Industrial", origemContato: "Teste" } })).id;
+  clienteId = (await ownerDb.cliente.create({ data: { razaoSocial: "Cliente Foto Exemplo", cnpj: "55999999000116", segmento: "Industrial", origemContato: "Teste" } })).id;
   const pessoa = await ownerDb.pessoaEnvolvida.create({ data: { clienteId, nome: "Externo da foto", temAcesso: true } });
   const pessoaAlheia = await ownerDb.pessoaEnvolvida.create({ data: { clienteId, nome: "Outro externo da foto", temAcesso: true } });
   admin = await ownerDb.usuario.create({ data: { nome: "Admin Foto", email: "admin-foto@teste.local", perfil: "ADMIN" } });
@@ -67,7 +67,7 @@ beforeAll(async () => {
   externo = await ownerDb.usuario.create({ data: { nome: "Externo Foto", email: "externo-foto@teste.local", perfil: "ADMIN_EXTERNO", pessoaEnvolvidaId: pessoa.id } });
   externoAlheio = await ownerDb.usuario.create({ data: { nome: "Outro Externo Foto", email: "externo-alheio-foto@teste.local", perfil: "ADMIN_EXTERNO", pessoaEnvolvidaId: pessoaAlheia.id } });
   clienteUsuario = await ownerDb.usuario.create({ data: { nome: "Cliente Foto", email: "cliente-foto@teste.local", perfil: "CLIENTE", clienteId } });
-  projetoId = (await ownerDb.projeto.create({ data: { clienteId, nome: "Projeto Foto Exemplo" } })).id;
+  projetoId = (await ownerDb.projeto.create({ data: { clienteId, unidadeId: `principal-${clienteId}`, nome: "Projeto Foto Exemplo" } })).id;
   await ownerDb.atribuicao.create({ data: { usuarioId: interno.id, entidadeTipo: "PROJETO", entidadeId: projetoId } });
   const tarefa = await ownerDb.tarefa.create({ data: { projetoId, nome: "Tarefa com foto", comprovanteExigido: true, comprovanteQuantidade: 1, comprovanteExemploChave: chaveTarefa } });
   tarefaId = tarefa.id;

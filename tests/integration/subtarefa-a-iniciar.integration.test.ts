@@ -37,7 +37,7 @@ const situacao = async (id: string) => (await ownerDb.subtarefa.findUniqueOrThro
 
 beforeAll(async () => {
   await limparFixtures();
-  const empresa = await ownerDb.cliente.create({ data: { razaoSocial: "Empresa A iniciar", segmento: "Teste", origemContato: "Teste" } });
+  const empresa = await ownerDb.cliente.create({ data: { razaoSocial: "Empresa A iniciar", cnpj: "13MULTI5000286", segmento: "Teste", origemContato: "Teste" } });
   empresaId = empresa.id;
   projetoA = (await ownerDb.projeto.create({ data: { clienteId: empresa.id, nome: "Projeto A iniciar" } })).id;
   const projetoB = (await ownerDb.projeto.create({ data: { clienteId: empresa.id, nome: "Projeto de outro interno" } })).id;
@@ -178,7 +178,7 @@ describe("cascata, cópias e atraso", () => {
     const copia = await duplicarTarefaDoInterno(interno, origem, { nome: "Cópia da tarefa", prazo: PRAZO, responsavelUsuarioId: interno.usuarioId });
     expect((await ownerDb.subtarefa.findMany({ where: { tarefaId: copia.id } })).map((s) => s.status)).toEqual(["A_INICIAR"]);
 
-    const projetoOrigem = (await ownerDb.projeto.create({ data: { clienteId: empresaId, nome: "Projeto a duplicar" } })).id;
+    const projetoOrigem = (await ownerDb.projeto.create({ data: { clienteId: empresaId, unidadeId: `principal-${empresaId}`, nome: "Projeto a duplicar" } })).id;
     const tarefaDoProjeto = (await ownerDb.tarefa.create({ data: { projetoId: projetoOrigem, nome: "Tarefa do projeto", prazo: PRAZO, status: "EM_ANDAMENTO" } as never })).id;
     await subtarefa(tarefaDoProjeto, "Do projeto", { status: "EM_ANDAMENTO" });
     const novoProjeto = await duplicarProjeto(admin, projetoOrigem, empresaId);

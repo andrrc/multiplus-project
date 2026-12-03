@@ -24,10 +24,10 @@ test.beforeAll(async () => {
     },
   });
   clienteId = (await db.cliente.create({
-    data: { razaoSocial: `Cliente ${sufixo}`, segmento: "Teste", origemContato: "Teste" },
+    data: { razaoSocial: `Cliente ${sufixo}`, cnpj: "13MULTI5000367", segmento: "Teste", origemContato: "Teste" },
   })).id;
   projetoId = (await db.projeto.create({
-    data: { clienteId, nome, tarefas: { create: { nome: "Vistoria", subtarefas: { create: { titulo: "Fotografar" } } } } },
+    data: { clienteId, unidadeId: `principal-${clienteId}`, nome, tarefas: { create: { nome: "Vistoria", subtarefas: { create: { titulo: "Fotografar" } } } } },
   })).id;
 });
 
@@ -59,6 +59,7 @@ test("confirma a duplicação e abre o novo projeto, sem rolagem horizontal", as
   await page.getByRole("link", { name: "Duplicar", exact: true }).click();
   await expect(page.getByText(/a cópia inclui.*tarefas e subtarefas ativas/i)).toBeVisible();
   expect(await semRolagemLateral()).toBe(true);
+  await expect(page.getByLabel("Unidade")).toHaveValue(`principal-${clienteId}`);
   await page.getByRole("button", { name: "Duplicar projeto", exact: true }).click();
   await expect(page.getByRole("heading", { name: `Cópia de ${nome}`, exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Vistoria", exact: true })).toBeVisible();

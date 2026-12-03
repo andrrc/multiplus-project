@@ -250,6 +250,7 @@ model Cliente {
 
   usuarios          Usuario[]
   projetos          Projeto[]
+  unidades          UnidadeCliente[]
   responsavelLegal  ResponsavelLegal?
   pontoContato      PontoContato?
   pessoasEnvolvidas PessoaEnvolvida[]
@@ -262,6 +263,22 @@ model Cliente {
 
   @@index([ativo])
   @@map("clientes")
+}
+
+/// Estabelecimento de uma PJ. A unidade principal usa o CNPJ do cadastro.
+model UnidadeCliente {
+  id        String    @id @default(cuid())
+  clienteId String
+  cliente   Cliente   @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  nome      String
+  cnpj      String    @unique
+  principal Boolean   @default(false)
+  ativo     Boolean   @default(true)
+  projetos  Projeto[]
+  criadoEm  DateTime  @default(now())
+
+  @@unique([clienteId, id])
+  @@map("unidades_cliente")
 }
 
 /// RF-026 — dados do Responsável Legal da empresa. Telefone é campo sensível
@@ -415,6 +432,8 @@ model Projeto {
   clienteId             String
   numeroLocal           Int           @default(0)
   cliente               Cliente       @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  unidadeId             String?
+  unidade               UnidadeCliente? @relation(fields: [clienteId, unidadeId], references: [clienteId, id], onDelete: NoAction, onUpdate: NoAction)
   nome                  String
   numeroProposta        String?
   descricao             String?
@@ -436,6 +455,7 @@ model Projeto {
 
   @@index([ativo])
   @@unique([clienteId, numeroLocal])
+  @@index([clienteId, unidadeId])
   @@map("projetos")
 }
 

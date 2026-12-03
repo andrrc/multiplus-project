@@ -25,9 +25,11 @@ import { validarUrlHttp } from "@/lib/validacao-url";
 import { contaDaPessoaComAcesso, exigirResponsavelDoProjeto } from "@/lib/escrita-do-interno";
 import { MENSAGEM_OUTRA_EMPRESA, MENSAGEM_SEM_EMPRESA, situacaoDoExterno } from "@/lib/empresa-usuario";
 import { subtarefaAberta } from "@/lib/situacao-subtarefa";
+import { ErroUnidadeCliente, OPCOES_UNIDADE, unidadeParaProjeto } from "@/lib/unidades-cliente";
 
 export type DadosProjeto = {
   clienteId: string;
+  unidadeId?: string | null;
   nome: string;
   numeroProposta?: string | null;
   descricao?: string | null;
@@ -87,6 +89,16 @@ export async function listarClientesParaProjeto(ctx: ContextoUsuario) {
   return comContextoDeUsuario(ctx, (tx) =>
     tx.cliente.findMany({ where: { ativo: true }, select: { id: true, razaoSocial: true }, orderBy: { razaoSocial: "asc" } }),
   );
+}
+
+/** Dados para o seletor administrativo de unidade no cadastro de projeto. */
+export async function listarClientesComUnidadesParaProjeto(ctx: ContextoUsuario) {
+  exigirAdministrador(ctx);
+  return comContextoDeUsuario(ctx, (tx) => tx.cliente.findMany({
+    where: { ativo: true },
+    select: { id: true, razaoSocial: true, tipo: true, unidades: OPCOES_UNIDADE },
+    orderBy: { razaoSocial: "asc" },
+  }));
 }
 
 /** Carrega pessoas vinculadas ao cliente e usuários internos que podem ser responsáveis. */
@@ -520,7 +532,8 @@ export async function buscarProjeto(ctx: ContextoUsuario, projetoId: string, inc
     const projeto = await tx.projeto.findFirst({
       where: { id: projetoId, ...(incluirDesativados ? {} : { ativo: true }) },
       include: {
-        cliente: { select: { id: true, razaoSocial: true, numeroIdentificacao: true } },
+        cliente: { select: { id: true, razaoSocial: true, numeroIdentificacao: true, tipo: true, unidades: OPCOES_UNIDADE } },
+        unidade: { select: { id: true, nome: true, ativo: true } },
         tarefas: {
           where: incluirDesativados ? {} : { ativo: true },
           include: { responsavel: { select: { nome: true } }, responsavelUsuario: { select: { nome: true } }, solicitacoesConclusao: PEDIDO_PENDENTE_PARA_PRAZO, subtarefas: { where: incluirDesativados ? {} : { ativo: true }, include: { solicitacoesConclusao: PEDIDO_PENDENTE_PARA_PRAZO } } },
@@ -1038,10 +1051,12 @@ export async function criarProjeto(ctx: ContextoUsuario, dados: DadosProjeto) {
   exigirAdministrador(ctx);
   validarDatasProjeto(dados);
   return comContextoDeUsuario(ctx, async (tx) => {
+    const unidadeId = await unidadeParaProjeto(tx, dados.clienteId, dados.unidadeId);
     // Persiste explicitamente os campos aceitos pelo formulário, sem confiar em objetos arbitrários.
     const projeto = await tx.projeto.create({
       data: {
         clienteId: dados.clienteId,
+        unidadeId,
         nome: validarNome(dados.nome, "do projeto"),
         numeroProposta: dados.numeroProposta ?? null,
         descricao: dados.descricao ?? null,
@@ -1069,9 +1084,18 @@ export async function atualizarProjeto(
   exigirAdministrador(ctx);
   validarDatasProjeto({ ...dados, clienteId: "" });
   return comContextoDeUsuario(ctx, async (tx) => {
+    let unidadeId: string | undefined;
+    if (dados.unidadeId !== undefined) {
+      const anterior = await tx.projeto.findUnique({ where: { id: projetoId }, select: { clienteId: true, unidadeId: true } });
+      if (!anterior) throw new ErroUnidadeCliente("Projeto indisponível.");
+      if (dados.unidadeId !== anterior.unidadeId) {
+        unidadeId = (await unidadeParaProjeto(tx, anterior.clienteId, dados.unidadeId)) ?? undefined;
+      }
+    }
     const projeto = await tx.projeto.update({
       where: { id: projetoId },
       data: {
+        unidadeId,
         nome: validarNome(dados.nome, "do projeto"),
         numeroProposta: dados.numeroProposta ?? null,
         descricao: dados.descricao ?? null,

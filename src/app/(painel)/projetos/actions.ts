@@ -116,6 +116,7 @@ export async function criarProjetoAction(formData: FormData) {
   const ctx = await obterContexto();
   const projeto = await criarProjeto(ctx, {
     clienteId: texto(formData, "clienteId"),
+    unidadeId: texto(formData, "unidadeId") || null,
     nome: texto(formData, "nome"),
     numeroProposta: montarNumeroProposta(texto(formData, "propostaNumero"), texto(formData, "propostaAno")),
     descricao: texto(formData, "descricao") || null,
@@ -137,6 +138,7 @@ export async function criarProjetoERedirecionarAction(formData: FormData) {
 export async function atualizarProjetoAction(projetoId: string, formData: FormData) {
   const ctx = await obterContexto();
   const projeto = await atualizarProjeto(ctx, projetoId, {
+    unidadeId: formData.has("unidadeId") ? texto(formData, "unidadeId") || null : undefined,
     nome: texto(formData, "nome"),
     numeroProposta: montarNumeroProposta(texto(formData, "propostaNumero"), texto(formData, "propostaAno")),
     descricao: texto(formData, "descricao") || null,

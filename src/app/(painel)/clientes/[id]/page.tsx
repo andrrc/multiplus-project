@@ -6,6 +6,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { exigirAcessoARota } from "@/server/auth/contexto";
 import { buscarClienteDetalheSeguro } from "@/lib/clientes";
+import { listarUnidadesAdministracao } from "@/lib/unidades-cliente";
+import { UnidadesCliente } from "./unidades-cliente";
 import { formatarDataCadastro } from "@/lib/datas";
 import { documentoCliente, formatarCpf, formatarMoeda, formatarTelefone, numeroCliente } from "@/lib/formatacao";
 import { buscarLimitesSemaforo } from "@/lib/semaforo";
@@ -74,6 +76,7 @@ export default async function DetalheClientePage({
 
   const { cliente, responsavelLegal, pontoContato, pessoasEnvolvidas, documentos, projetos, usuarioAcesso, valorTotalProjetos } = detalhe;
   const souAdmin = ctx.perfil === "ADMIN";
+  const unidades = souAdmin && cliente.tipo === "PESSOA_JURIDICA" ? await listarUnidadesAdministracao(ctx, id) : null;
 
   const statusChave = !usuarioAcesso
     ? null
@@ -189,6 +192,7 @@ export default async function DetalheClientePage({
                       <Link href={`/projetos/${projeto.id}`} className="block truncate font-medium text-ink before:absolute before:inset-0 before:content-[''] hover:text-azul-esc">
                         {projeto.nome}
                       </Link>
+                      {unidades && <p className="mt-0.5 break-words text-xs text-cinza">{projeto.unidade?.nome ?? "Unidade pendente"}</p>}
                     </div>
                     <StatusPonto status={projeto.ativo ? projeto.status : "CANCELADO"}>
                       {projeto.ativo ? STATUS_PROJETO[projeto.status] ?? projeto.status : "Desativado"}
@@ -199,6 +203,8 @@ export default async function DetalheClientePage({
               </ul>
             )}
           </Cartao>
+
+          {unidades && <UnidadesCliente clienteId={id} ativo={cliente.ativo} unidades={unidades} />}
 
           <Cartao
             titulo="Pessoas envolvidas"

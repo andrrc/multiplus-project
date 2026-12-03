@@ -15,6 +15,15 @@ export function interpretarFiltroProjetosPortal(valor?: string | string[]): Filt
   return valor === "concluidos" || valor === "todos" ? valor : "andamento";
 }
 
+/** A situação filtra a lista e a unidade delimita também os indicadores do painel. */
+export function hrefPortalProjetos(filtro: FiltroProjetosPortal, unidadeId?: string, projetoId?: string) {
+  const caminho = projetoId ? `/portal/${encodeURIComponent(projetoId)}` : "/portal";
+  const parametros = new URLSearchParams();
+  if (filtro !== "andamento") parametros.set("situacao", filtro);
+  if (unidadeId) parametros.set("unidade", unidadeId);
+  return parametros.size ? `${caminho}?${parametros}` : caminho;
+}
+
 const ABERTOS = new Set(["A_INICIAR", "EM_ANDAMENTO"]);
 
 export function projetoNoFiltroPortal(status: string, filtro: FiltroProjetosPortal): boolean {

@@ -5,6 +5,7 @@ import { exigirAcessoARota } from "@/server/auth/contexto";
 import { botaoSecundario } from "@/ui/botoes";
 import { duplicarProjetoAction } from "./actions";
 import { FormularioDuplicacao } from "./formulario";
+import { SeletorUnidade } from "../../seletor-unidade";
 
 export default async function DuplicarProjetoPage({ params }: { params: Promise<{ id: string }> }) {
   const ctx = await exigirAcessoARota("/projetos");
@@ -23,7 +24,12 @@ export default async function DuplicarProjetoPage({ params }: { params: Promise<
             <li>A cópia inclui a descrição do projeto, as tarefas e subtarefas ativas, as etiquetas, a configuração de comprovantes, a antecedência e a opção de colaboradores criarem subtarefas.</li>
             <li>Os itens começam no status inicial, sem datas, responsáveis, recorrência, comprovantes enviados, pedidos de conclusão, comentários, documentos, valor contratado ou número da proposta.</li>
           </ul>
-          <FormularioDuplicacao action={duplicarProjetoAction.bind(null, id, projeto.clienteId)} voltarPara={`/projetos/${id}`} />
+          <FormularioDuplicacao action={duplicarProjetoAction.bind(null, id, projeto.clienteId)} voltarPara={`/projetos/${id}`}>
+            {projeto.cliente.tipo === "PESSOA_JURIDICA" && (
+              <SeletorUnidade clienteId={projeto.clienteId} unidades={projeto.cliente.unidades}
+                unidadeId={projeto.unidade?.ativo ? projeto.unidade.id : undefined} />
+            )}
+          </FormularioDuplicacao>
         </>
       ) : (
         <>

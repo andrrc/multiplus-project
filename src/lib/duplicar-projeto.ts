@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { comContextoDeUsuario, type ContextoUsuario } from "@/lib/prisma-app";
+import { unidadeParaProjeto } from "@/lib/unidades-cliente";
 
 const camposComprovante = {
   comprovanteExigido: true,
@@ -75,7 +76,7 @@ export class ProjetoIndisponivelParaDuplicacao extends Error {
   }
 }
 
-export async function duplicarProjeto(ctx: ContextoUsuario, projetoId: string, clienteId: string) {
+export async function duplicarProjeto(ctx: ContextoUsuario, projetoId: string, clienteId: string, unidadeId?: string | null) {
   if (ctx.perfil !== "ADMIN") throw new Error("Ação restrita ao Administrador.");
   if (typeof projetoId !== "string" || !projetoId.trim() || typeof clienteId !== "string" || !clienteId.trim()) {
     throw new ProjetoIndisponivelParaDuplicacao();
@@ -84,13 +85,14 @@ export async function duplicarProjeto(ctx: ContextoUsuario, projetoId: string, c
   return comContextoDeUsuario(ctx, async (tx) => {
     const origem = await tx.projeto.findFirst({
       where: { id: projetoId, clienteId, ativo: true, cliente: { ativo: true } },
-      select: camposOrigem,
+      select: { ...camposOrigem, unidadeId: true },
     });
     if (!origem) throw new ProjetoIndisponivelParaDuplicacao();
 
+    const destino = await unidadeParaProjeto(tx, origem.clienteId, unidadeId === undefined ? origem.unidadeId : unidadeId);
     const copia = prepararCopiaDoProjeto(origem, ctx.usuarioId);
     const projeto = await tx.projeto.create({
-      data: copia.projeto,
+      data: { ...copia.projeto, unidadeId: destino },
       select: { id: true, clienteId: true },
     });
 

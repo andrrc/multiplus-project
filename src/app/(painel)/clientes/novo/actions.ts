@@ -31,11 +31,11 @@ export async function criarClienteAction(dados: NovoClienteInput): Promise<Estad
     const cliente = await criarCliente(ctx, dadosResolvidos);
     clienteId = cliente.id;
   } catch (error) {
-    if (error instanceof Error && error.message.includes("Unique constraint")) {
+    if (error instanceof Error && (error.message.includes("Unique constraint") || error.message.includes("Este CNPJ já está cadastrado."))) {
       return {
         erro:
           dados.tipo === "PESSOA_JURIDICA"
-            ? "Já existe um cliente cadastrado com esse CNPJ."
+            ? "Esse CNPJ já está cadastrado em um cliente ou unidade."
             : "Já existe um cliente cadastrado com esse CPF.",
       };
     }

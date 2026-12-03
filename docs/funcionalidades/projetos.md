@@ -76,6 +76,8 @@ A listagem administrativa de projetos está em adaptação visual aos modelos da
   - `projetos-tarefas-a4.integration.test.ts`: "Administrador cria projeto…" e "mantém o
     valor contratado inacessível a colaboradores no banco".
 
+**Unidade do cliente (Fase 5.1).** Na criação e na cópia de um projeto de PJ, a administração escolhe uma unidade ativa do próprio cliente. A criação seleciona automaticamente a única opção quando houver uma. A cópia sugere a unidade ativa da origem. A edição permite reatribuir a unidade e registra a alteração no histórico. Projetos legados sem vínculo ficam sinalizados na ficha e no detalhe administrativos. A desativação do projeto preserva sua unidade. Se a unidade estiver desativada, ela precisa ser reativada primeiro. [Análise da 5.1](../analises/fase5-1-unidades-do-cliente.md)
+
 ### P2. Listar projetos (Administradora)
 
 **Como funciona.**
@@ -205,6 +207,7 @@ O detalhe do projeto (`/projetos/[id]` e `/meus-projetos/[id]`) tem o cartão **
 
 | Data | Commit | Alteração |
 |---|---|---|
+| 2026-12-03 | este commit | Fase 5.1: vincular o projeto de PJ à unidade na criação, na edição e na duplicação. |
 | 2026-12-03 | este commit | Fase 7: a cópia do projeto cria as subtarefas "A iniciar", e a subtarefa "A iniciar" vencida conta nas minhas pendências e atrasadas |
 | 2026-12-02 | este commit | Fase 4a-2: cartão "Comentários e histórico" (linha do tempo) no detalhe do projeto |
 | 2026-12-02 | este commit | Fase 4a-1: cartão "Histórico de alterações" no detalhe do projeto, alimentado por gatilho no banco |

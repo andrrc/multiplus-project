@@ -26,18 +26,28 @@ async function nomeResponsavel(tx: Prisma.TransactionClient, tarefaId: string) {
 }
 
 export async function listarProjetosPortal(ctx: ContextoUsuario) {
-  // A validação do perfil ocorre na função de domínio, além da guarda da interface.
+  return (await carregarPainelPortal(ctx)).projetos;
+}
+
+export async function carregarPainelPortal(ctx: ContextoUsuario, unidade?: string | string[]) {
   exigirCliente(ctx);
   return comContextoDeUsuario(ctx, async (tx) => {
     // O vínculo clienteId da própria sessão limita a busca ao cadastro associado.
     const usuario = await tx.usuario.findUnique({ where: { id: ctx.usuarioId }, select: { clienteId: true } });
-    if (!usuario?.clienteId) return [];
-    // Seleciona apenas projetos e tarefas ativas e os campos necessários ao resumo do portal.
+    const unidades = usuario?.clienteId ? await tx.unidadeCliente.findMany({
+      where: { clienteId: usuario.clienteId, ativo: true },
+      select: { id: true, nome: true },
+      orderBy: [{ principal: "desc" }, { nome: "asc" }, { id: "asc" }],
+    }) : [];
+    const unidadeId = unidades.find(({ id }) => id === unidade)?.id;
+    const unidadeIndisponivel = Boolean(unidade) && !unidadeId;
+    if (!usuario?.clienteId || unidadeIndisponivel) return { projetos: [], unidades, unidadeId, unidadeIndisponivel };
     const projetos = await tx.projeto.findMany({
-      where: projetosAtivosDoCliente(usuario.clienteId),
+      where: { ...projetosAtivosDoCliente(usuario.clienteId), unidadeId },
       select: {
         id: true, numeroLocal: true, nome: true, status: true, dataInicio: true, dataPrevistaConclusao: true,
         cliente: { select: { numeroIdentificacao: true } },
+        unidade: { select: { nome: true } },
         tarefas: { where: { ativo: true }, select: { id: true, status: true, ativo: true } },
       },
       orderBy: [{ atualizadoEm: "desc" }, { id: "asc" }],
@@ -49,7 +59,8 @@ export async function listarProjetosPortal(ctx: ContextoUsuario) {
       return { ...projeto, ultimaAtualizacao: atualizacoes[0]?.em ?? null, conclusao };
     }));
     // Ordena por atividade mais recente; projetos sem data ficam ao final.
-    return comAtividade.sort((a, b) => (b.ultimaAtualizacao?.getTime() ?? 0) - (a.ultimaAtualizacao?.getTime() ?? 0));
+    comAtividade.sort((a, b) => (b.ultimaAtualizacao?.getTime() ?? 0) - (a.ultimaAtualizacao?.getTime() ?? 0));
+    return { projetos: comAtividade, unidades, unidadeId, unidadeIndisponivel };
   });
 }
 
@@ -64,6 +75,7 @@ export async function buscarProjetoPortal(ctx: ContextoUsuario, projetoId: strin
       where: { id: projetoId, ...projetosAtivosDoCliente(usuario.clienteId) },
       select: {
         id: true, numeroLocal: true, nome: true, status: true, dataInicio: true, dataPrevistaConclusao: true,
+        unidade: { select: { nome: true } },
         documentos: { where: { ativo: true }, select: { id: true, nome: true, link: true }, orderBy: { criadoEm: "desc" } },
         cliente: { select: { numeroIdentificacao: true, documentos: { where: { ativo: true, projetoId: null }, select: { id: true, nome: true, link: true }, orderBy: { criadoEm: "desc" } } } },
         tarefas: {
