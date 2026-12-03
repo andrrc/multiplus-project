@@ -9,25 +9,14 @@ import type { EventoNotificacao } from "@prisma/client";
 import { formatarDataHoraBrasilia } from "@/lib/datas";
 import { agruparAvisos } from "@/lib/avisos-agrupamento";
 import { JANELA_DOS_AVISOS_DIAS, type RotuloDoBotaoDoAviso } from "@/lib/avisos-contexto";
+import { AVISOS, EVENTOS_NA_ORDEM } from "@/lib/avisos-por-perfil";
 import { botaoDiscretoPequeno, botaoSecundarioPequeno } from "@/ui/botoes";
 import type { TipoItemCobravel } from "@/lib/cobranca-regras";
 import { BotaoCobrar } from "../cobranca/botao-cobrar";
 import { marcarNotificacaoLidaAction, marcarNotificacaoNaoLidaAction } from "./actions";
 
-export const ROTULO_EVENTO: Record<EventoNotificacao, string> = {
-  PRAZO_PROXIMO: "Prazo próximo",
-  TAREFA_CONCLUIDA: "Tarefa concluída",
-  CONCLUSAO_SOLICITADA: "Solicitação de conclusão",
-  PROJETO_CONCLUIDO: "Projeto concluído",
-  NOVO_COMENTARIO: "Novo comentário",
-  ATRIBUICAO_RECEBIDA: "Atribuição recebida",
-  PEDIDO_PRAZO_RECEBIDO: "Pedido de prazo recebido",
-  PEDIDO_PRAZO_RESPONDIDO: "Pedido de prazo respondido",
-  MENSAGEM_ITEM: "Mensagem no item",
-  TAREFA_CANCELADA: "Item cancelado",
-  COBRANCA: "Cobrança",
-  PRAZO_VENCIDO: "Prazo vencido",
-};
+/** Rótulo de cada tipo de aviso, da lista única de `src/lib/avisos-por-perfil.ts` (Fase 6.3), na ordem da tabela. */
+export const ROTULO_EVENTO = Object.fromEntries(EVENTOS_NA_ORDEM.map((evento) => [evento, AVISOS[evento].rotulo])) as Record<EventoNotificacao, string>;
 
 export type ItemAviso = {
   id: string;

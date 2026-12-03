@@ -1,6 +1,6 @@
 /** RF-022/RF-023 — preferências por canal, menções e evento de atribuição recebida. */
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { EventoNotificacao } from "@prisma/client";
+import { EventoNotificacao, type Perfil } from "@prisma/client";
 
 vi.mock("@/lib/email", async (importOriginal) => {
   const mod = await importOriginal<typeof import("@/lib/email")>();
@@ -20,7 +20,7 @@ let externoId = "";
 let tarefaId = "";
 let clienteId = "";
 
-async function preferencia(perfil: "ADMIN" | "ADMIN_EXTERNO" | "CLIENTE", evento: EventoNotificacao, email: boolean, inApp: boolean) {
+async function preferencia(perfil: Perfil, evento: EventoNotificacao, email: boolean, inApp: boolean) {
   await ownerDb.preferenciaNotificacao.update({ where: { perfil_evento: { perfil, evento } }, data: { email, inApp } });
 }
 
@@ -60,6 +60,7 @@ afterEach(async () => {
   await ownerDb.notificacao.deleteMany();
   await Promise.all([
     preferencia("ADMIN", "NOVO_COMENTARIO", true, true),
+    preferencia("ADMIN_INTERNO", "NOVO_COMENTARIO", true, true),
     preferencia("ADMIN", "CONCLUSAO_SOLICITADA", true, true),
     preferencia("ADMIN", "PRAZO_PROXIMO", true, true),
     preferencia("ADMIN", "PRAZO_VENCIDO", true, true),
@@ -67,6 +68,8 @@ afterEach(async () => {
     preferencia("ADMIN_EXTERNO", "NOVO_COMENTARIO", true, true),
     preferencia("ADMIN_EXTERNO", "ATRIBUICAO_RECEBIDA", true, true),
     preferencia("ADMIN_EXTERNO", "CONCLUSAO_SOLICITADA", true, true),
+    preferencia("ADMIN", "MENSAGEM_ITEM", true, true),
+    preferencia("ADMIN_EXTERNO", "MENSAGEM_ITEM", true, true),
   ]);
   vi.clearAllMocks();
 });
@@ -139,27 +142,29 @@ describe("RF-022 — canais independentes por perfil e evento", () => {
   });
 
   it("limita e-mail e in-app à lista explícita de destinatários", async () => {
-    await preferencia("ADMIN", EventoNotificacao.NOVO_COMENTARIO, true, true);
-    await preferencia("ADMIN_EXTERNO", EventoNotificacao.NOVO_COMENTARIO, true, true);
+    // Desde a Fase 6.3 o externo não recebe "Novo comentário" (lista única de avisos por perfil): o teste usa a mensagem no item,
+    // que vale para a administração e para o externo.
+    await preferencia("ADMIN", EventoNotificacao.MENSAGEM_ITEM, true, true);
+    await preferencia("ADMIN_EXTERNO", EventoNotificacao.MENSAGEM_ITEM, true, true);
 
-    await dispararEventoNotificacao(EventoNotificacao.NOVO_COMENTARIO, {
-      titulo: "Novo comentário",
+    await dispararEventoNotificacao(EventoNotificacao.MENSAGEM_ITEM, {
+      titulo: "Mensagem no item",
       mensagem: "Aviso restrito",
       usuarioIds: [externoId],
     });
 
-    expect(await ownerDb.notificacao.count({ where: { usuarioId: adminId, evento: "NOVO_COMENTARIO" } })).toBe(0);
-    expect(await ownerDb.notificacao.count({ where: { usuarioId: externoId, evento: "NOVO_COMENTARIO" } })).toBe(1);
+    expect(await ownerDb.notificacao.count({ where: { usuarioId: adminId, evento: "MENSAGEM_ITEM" } })).toBe(0);
+    expect(await ownerDb.notificacao.count({ where: { usuarioId: externoId, evento: "MENSAGEM_ITEM" } })).toBe(1);
     expect(enviarEmail).toHaveBeenCalledTimes(1);
     expect(enviarEmail).toHaveBeenCalledWith(expect.objectContaining({ to: "externo.rf022@teste.local" }));
 
-    await dispararEventoNotificacao(EventoNotificacao.NOVO_COMENTARIO, {
-      titulo: "Novo comentário",
+    await dispararEventoNotificacao(EventoNotificacao.MENSAGEM_ITEM, {
+      titulo: "Mensagem no item",
       mensagem: "Audiência vazia",
       usuarioIds: [],
     });
     expect(enviarEmail).toHaveBeenCalledTimes(1);
-    expect(await ownerDb.notificacao.count({ where: { evento: "NOVO_COMENTARIO" } })).toBe(1);
+    expect(await ownerDb.notificacao.count({ where: { evento: "MENSAGEM_ITEM" } })).toBe(1);
   });
 
   it("usa somente usuários ativos com acesso ao alvo no aviso geral de comentário", async () => {
@@ -309,10 +314,12 @@ describe("RF-022 — canais independentes por perfil e evento", () => {
   });
 
   it("aplica NOVO_COMENTARIO aos canais da pessoa mencionada e à confirmação do autor", async () => {
+    const interno = await ownerDb.usuario.create({ data: { nome: "Interno RF022", email: "interno.rf022@teste.local", perfil: "ADMIN_INTERNO" } });
     await preferencia("ADMIN", "NOVO_COMENTARIO", false, true);
-    await preferencia("ADMIN_EXTERNO", "NOVO_COMENTARIO", true, false);
+    await preferencia("ADMIN_INTERNO", "NOVO_COMENTARIO", true, false);
+    await preferencia("ADMIN_EXTERNO", "NOVO_COMENTARIO", true, true);
     await dispararNotificacoesMencaoComentario({
-      destinatarioIds: [adminId, externoId],
+      destinatarioIds: [adminId, interno.id, externoId],
       autorId: adminId,
       comentario: "Comentário de teste",
       url: `/minhas-tarefas/${tarefaId}`,
@@ -320,10 +327,11 @@ describe("RF-022 — canais independentes por perfil e evento", () => {
     });
 
     expect(enviarEmail).toHaveBeenCalledTimes(1);
-    expect(enviarEmail).toHaveBeenCalledWith(expect.objectContaining({ to: "externo.rf022@teste.local" }));
+    expect(enviarEmail).toHaveBeenCalledWith(expect.objectContaining({ to: "interno.rf022@teste.local" }));
     expect(vi.mocked(enviarEmail).mock.calls[0][0].html).toMatch(new RegExp(`href=\"https?://[^\"]+/minhas-tarefas/${tarefaId}\"`));
     expect(await ownerDb.notificacao.count({ where: { usuarioId: adminId, evento: "NOVO_COMENTARIO" } })).toBe(1);
     expect(await ownerDb.notificacao.count({ where: { usuarioId: externoId, evento: "NOVO_COMENTARIO" } })).toBe(0);
+    expect(await ownerDb.notificacao.count({ where: { usuarioId: interno.id, evento: "NOVO_COMENTARIO" } })).toBe(0);
     const confirmacaoAdmin = await ownerDb.notificacao.findFirstOrThrow({ where: { usuarioId: adminId, evento: "NOVO_COMENTARIO" } });
     expect(confirmacaoAdmin.url).toBe(`/tarefas/${tarefaId}`);
   });

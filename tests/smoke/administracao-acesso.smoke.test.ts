@@ -35,6 +35,8 @@ import { telaInicial } from "@/lib/navegacao";
 import { PESSOA_VAZIA } from "@/lib/heranca-pessoa";
 import { enviarEmail } from "@/lib/email";
 import { prisma } from "@/lib/prisma";
+import { campoDaPreferencia } from "@/lib/avisos-por-perfil";
+import { atualizarPreferenciasNotificacao, listarAvisosQueVoceRecebe } from "@/lib/notificacoes";
 
 const emailMock = vi.mocked(enviarEmail);
 
@@ -63,6 +65,32 @@ async function criarAdmin(email: string) {
   });
   return { usuarioId: admin.id, perfil: "ADMIN" as const };
 }
+
+it("a preferência salva pela administração aparece no perfil do colaborador", async () => {
+  const admin = await criarAdmin("preferencias.smoke@teste.local");
+  const perfil = "ADMIN_INTERNO";
+  const evento = "COBRANCA";
+  const interno = await ownerDb.usuario.create({ data: { nome: "Colaborador", email: "interno.preferencias.smoke@teste.local", perfil } });
+  const preferencias = await ownerDb.preferenciaNotificacao.findMany();
+  const original = preferencias.find((p) => p.perfil === perfil && p.evento === evento);
+  if (!original) throw new Error("Preferência de cobrança ausente no banco de teste.");
+  const marcados = new Set<string>();
+  for (const p of preferencias) {
+    if (p.email) marcados.add(campoDaPreferencia("email", p.perfil, p.evento));
+    if (p.inApp) marcados.add(campoDaPreferencia("inApp", p.perfil, p.evento));
+  }
+  const campo = campoDaPreferencia("email", perfil, evento);
+  if (original.email) marcados.delete(campo);
+  else marcados.add(campo);
+
+  try {
+    await atualizarPreferenciasNotificacao(admin, marcados);
+    const quadro = await listarAvisosQueVoceRecebe({ usuarioId: interno.id, perfil });
+    expect(quadro.avisos.find((aviso) => aviso.evento === evento)).toMatchObject({ email: !original.email, inApp: original.inApp });
+  } finally {
+    await ownerDb.preferenciaNotificacao.update({ where: { id: original.id }, data: { email: original.email } });
+  }
+});
 
 describe("criar usuário interno → convite → definir senha → login → tela inicial", () => {
   it("percorre o fluxo inteiro e o colaborador entra vendo só o que lhe foi atribuído", async () => {

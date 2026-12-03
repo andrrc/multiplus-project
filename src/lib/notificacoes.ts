@@ -11,6 +11,7 @@ import {
 } from "@/lib/avisos-contexto";
 import { calcularDiasRestantes, dataDeHojeEmSaoPaulo } from "@/lib/datas";
 import { SEM_CONFERENCIA_EM_ANDAMENTO } from "@/lib/prazo-em-conferencia";
+import { AVISOS, avisoValeParaPerfil, avisosDoPerfil, campoDaPreferencia, perfilTemCaixaDeAvisos, PERFIS_DE_AVISO } from "@/lib/avisos-por-perfil";
 import {
   chaveDoMarco, ehAvisoDeEscalada, marcosDoDia, REGUA_PADRAO, textoDoAviso, validarConfiguracaoDaRegua,
   type ConfiguracaoDaRegua, type ItemDaRegua,
@@ -47,19 +48,8 @@ async function listarDestinatarios(evento: EventoNotificacao, usuarioIds: string
   const preferencias = await prisma.preferenciaNotificacao.findMany({
     where: { evento, OR: [{ email: true }, { inApp: true }] },
   });
-  const perfis = preferencias.map((preferencia) => preferencia.perfil).filter((perfil) => {
-    if (evento === EventoNotificacao.PEDIDO_PRAZO_RECEBIDO) return perfil === "ADMIN" || perfil === "ADMIN_INTERNO";
-    if (evento === EventoNotificacao.PEDIDO_PRAZO_RESPONDIDO) return perfil === "ADMIN_EXTERNO";
-    // A conversa é entre o externo e a equipe: o cliente nunca recebe.
-    if (evento === EventoNotificacao.MENSAGEM_ITEM) return perfil !== "CLIENTE";
-    // O cancelamento é assunto da equipe e de quem respondia pelo item: o cliente nunca recebe.
-    if (evento === EventoNotificacao.TAREFA_CANCELADA) return perfil !== "CLIENTE";
-    // A cobrança é entre a equipe e quem responde pelo item: o cliente nunca recebe.
-    if (evento === EventoNotificacao.COBRANCA) return perfil !== "CLIENTE";
-    // Atraso e escalada são assunto da equipe; o escalonamento ao cliente fica para a Fase 5 (decisão 4a da Fase 6).
-    if (evento === EventoNotificacao.PRAZO_VENCIDO) return perfil !== "CLIENTE";
-    return true;
-  });
+  // Só os perfis para os quais o aviso existe (lista única da Fase 6.3): fora dela, nem a preferência ligada faz o aviso sair.
+  const perfis = preferencias.map((preferencia) => preferencia.perfil).filter((perfil) => avisoValeParaPerfil(evento, perfil));
   // Deduplica ids e limita a consulta a contas ativas dos perfis com preferência configurada.
   const usuarios = await prisma.usuario.findMany({
     where: {
@@ -155,14 +145,11 @@ export async function dispararEventoNotificacao(evento: EventoNotificacao, dados
 /** Menções são direcionadas, mas respeitam os canais de NOVO_COMENTARIO do perfil. */
 export async function dispararNotificacoesMencaoComentario(dados: { destinatarioIds: string[]; autorId: string; comentario: string; url: string; entidadeId: string; alvo?: AlvoDoAviso | null }) {
   try {
-    // Deduplica menções e descarta usuários já inativos antes de preparar os canais.
-    const ids = [...new Set(dados.destinatarioIds)];
-    if (!ids.length) return;
-    const usuarios = await prisma.usuario.findMany({ where: { id: { in: ids }, ativo: true }, select: { id: true, nome: true, email: true, perfil: true } });
+    const destinatarios = await listarDestinatarios(EventoNotificacao.NOVO_COMENTARIO, dados.destinatarioIds);
+    if (destinatarios.length === 0) return;
     const autor = await prisma.usuario.findUnique({ where: { id: dados.autorId }, select: { nome: true } });
-    const preferencias = await prisma.preferenciaNotificacao.findMany({ where: { evento: EventoNotificacao.NOVO_COMENTARIO } });
-    await Promise.all(usuarios.map(async (usuario) => {
-      const preferencia = preferencias.find((item) => item.perfil === usuario.perfil);
+    await Promise.all(destinatarios.map(async (usuario) => {
+      const preferencia = usuario.preferenciasNotificacao[0];
       if (!preferencia) return;
       // A menção também confirma ao autor que o comentário foi publicado.
       const eAutor = usuario.id === dados.autorId;
@@ -634,6 +621,46 @@ export async function atualizarPreferenciaNotificacao(ctx: ContextoUsuario, perf
   // O servidor repete a checagem de ADMIN e atualiza o par único perfil/evento.
   if (ctx.perfil !== "ADMIN") throw new Error("Ação restrita ao Administrador.");
   return comContextoDeUsuario(ctx, (tx) => tx.preferenciaNotificacao.update({ where: { perfil_evento: { perfil, evento } }, data: canais }));
+}
+
+/**
+ * Fase 6.3: salva a tabela única de Configurações de uma vez. Os pares perfil × aviso vêm da lista única, nunca do formulário:
+ * o formulário só diz quais caixas estão marcadas (caixa desmarcada não é enviada). Par que não se aplica não é tocado.
+ */
+export async function atualizarPreferenciasNotificacao(ctx: ContextoUsuario, marcados: ReadonlySet<string>) {
+  if (ctx.perfil !== "ADMIN") throw new Error("Ação restrita ao Administrador.");
+  const pares = PERFIS_DE_AVISO.flatMap((perfil) => avisosDoPerfil(perfil)
+    .map((evento) => ({
+      perfil, evento,
+      email: marcados.has(campoDaPreferencia("email", perfil, evento)),
+      inApp: marcados.has(campoDaPreferencia("inApp", perfil, evento)),
+    })));
+  return comContextoDeUsuario(ctx, async (tx) => {
+    for (const { perfil, evento, email, inApp } of pares) {
+      await tx.preferenciaNotificacao.update({ where: { perfil_evento: { perfil, evento } }, data: { email, inApp } });
+    }
+    return pares.length;
+  });
+}
+
+export type AvisoQueVoceRecebe = { evento: EventoNotificacao; rotulo: string; descricao: string; email: boolean; inApp: boolean };
+
+/**
+ * "Avisos que você recebe" (Meu perfil, Fase 6.3): o que a administração configurou para o perfil da pessoa, só leitura. Lido sob
+ * o RLS de quem abre, que só deixa ler as preferências do próprio perfil. Para o cliente, sem caixa de avisos, `inApp` é falso.
+ */
+export async function listarAvisosQueVoceRecebe(ctx: ContextoUsuario): Promise<{ avisos: AvisoQueVoceRecebe[]; mostraSistema: boolean }> {
+  const preferencias = await comContextoDeUsuario(ctx, (tx) => tx.preferenciaNotificacao.findMany({ where: { perfil: ctx.perfil } }));
+  const porEvento = new Map(preferencias.map((preferencia) => [preferencia.evento, preferencia]));
+  const mostraSistema = perfilTemCaixaDeAvisos(ctx.perfil);
+  const avisos = avisosDoPerfil(ctx.perfil).map((evento) => ({
+    evento,
+    rotulo: AVISOS[evento].rotulo,
+    descricao: AVISOS[evento].descricao,
+    email: porEvento.get(evento)?.email ?? false,
+    inApp: mostraSistema && (porEvento.get(evento)?.inApp ?? false),
+  }));
+  return { avisos, mostraSistema };
 }
 
 export type ConfiguracaoDaReguaNaTela = ConfiguracaoDaRegua & { horarioEnvio: number };

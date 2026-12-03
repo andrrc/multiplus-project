@@ -41,6 +41,7 @@ por pedido e destinatário, inclusive quando só o e-mail está habilitado.
 | Ação | ADMIN | ADMIN_INTERNO | ADMIN_EXTERNO | CLIENTE |
 |---|---|---|---|---|
 | Ver a central de notificações | Sim | Sim, em `/minhas-notificacoes` | Sim, em `/minhas-notificacoes` | Não |
+| Consultar os avisos do próprio perfil em Meu perfil | Sim | Sim | Sim | Sim, por e-mail |
 | Configurar preferências por perfil e limites do semáforo | Sim | Não | Não | Não |
 
 ---
@@ -64,9 +65,7 @@ As caixas de notificações são apresentadas como **Avisos** no menu e no títu
   no pedido de conclusão ainda pendente com arquivos, o botão passa a se chamar "Ver comprovantes" (mesmo destino). O externo vê o botão como "Abrir". Tudo é lido na hora, com o acesso de quem abre a caixa:
   quem perde o acesso ao item deixa de ver os nomes. A caixa mostra só os **últimos 90 dias**, com uma nota na página; nada é apagado e o histórico de cada registro continua inteiro.
 - Em telas estreitas, o texto do aviso e a data ocupam linhas próprias quando necessário.
-  Nas preferências, o nome do evento fica acima dos controles quando falta espaço; E-mail,
-  App e Salvar permanecem juntos e alinhados. Com largura suficiente, o nome fica à esquerda
-  e os controles à direita, sempre em uma única linha.
+- O atalho "Preferências" abre Configurações para ADMIN e o quadro "Avisos que você recebe" em Meu perfil para os colaboradores.
 
 **Detalhes técnicos.**
 - **Rotas:** `/notificacoes` para ADMIN e `/minhas-notificacoes` para ADMIN_INTERNO e
@@ -117,9 +116,11 @@ A configuração visual é independente do prazo de antecedência dos e-mails. `
 
 ### N2. Preferências por perfil e canal (RF-022)
 
-**Como funciona.** Para cada perfil e cada evento, a Administradora liga ou desliga o
-aviso no sistema e o e-mail. A escolha vale para todas as pessoas ativas daquele perfil.
-Menções e confirmações em comentários seguem as mesmas opções de canal de “Novo comentário”.
+**Como funciona.** Em Configurações → Notificações por perfil, a administração escolhe os canais de cada aviso em uma tabela com um único botão de salvar. Cada aviso vira um bloco com os quatro perfis em telas estreitas. Onde o aviso é incompatível com o perfil, a tabela mostra "Não se aplica". A escolha vale para todas as pessoas ativas daquele perfil.
+
+Em **Meu perfil → Avisos que você recebe**, cada pessoa consulta os canais configurados para o próprio perfil. O cliente vê o e-mail, pois ainda não tem caixa de avisos (L2).
+
+Menções e confirmações em comentários seguem os perfis e canais de “Novo comentário”.
 Quando alguém recebe uma atribuição de projeto, tarefa ou subtarefa, o evento “Atribuição
 recebida” é enviado pelos canais configurados para o perfil da pessoa. O evento
 “Solicitação de conclusão” avisa ADMIN sobre pedidos novos e o solicitante sobre a decisão.
@@ -127,11 +128,10 @@ Os pedidos usam a fila em `/subtarefas`; somente a aprovação gera também o av
 concluída.
 
 **Detalhes técnicos.**
-- **Tabela:** `PreferenciaNotificacao`, com uma linha por perfil e evento.
-- **Funções:** `atualizarPreferenciaNotificacao`, `dispararEventoNotificacao`,
-  `dispararNotificacoesMencaoComentario` e `dispararNotificacaoAtribuicaoRecebida`.
-- **Teste:** `notificacoes-rf022.integration.test.ts`, com as combinações de canais, menção,
-  atribuição recebida e falha de envio no endpoint com fixture de prazo futuro.
+- **Tabela:** `PreferenciaNotificacao`, com uma linha por perfil e evento. A RLS permite ler as linhas do próprio perfil. A administração lê e altera todas.
+- **Lista de avisos por perfil:** `src/lib/avisos-por-perfil.ts`, usada pela tabela, pelo quadro de leitura, pelo envio e pelas menções.
+- **Gravação e leitura:** `atualizarPreferenciasNotificacao` grava os pares aplicáveis em uma transação. `listarAvisosQueVoceRecebe` lê os canais do perfil da sessão.
+- **Testes:** `notificacoes-rf022.integration.test.ts` cobre canais, menções e atribuições. A etapa 6.3 tem testes unitários e de integração em `avisos-por-perfil`, uma jornada no navegador e um smoke no módulo de Administração e Acesso.
 - **Falhas:** erro de e-mail não bloqueia a ação que gerou o aviso.
 - **Audiência:** `dispararEventoNotificacao` exige `usuarioIds`; lista vazia não envia. Comentários usam usuários ativos com acesso ao alvo. Eventos de conclusão direcionam somente à conta ADMIN da Talita e não notificam o executor. Preferências por perfil/canal continuam valendo.
 - **Aprovação:** `CONCLUSAO_SOLICITADA` usa preferências independentes para os canais; pedidos são enviados aos ADMIN ativos, e decisões ao solicitante. Quando o pedido é de um colaborador externo (envio de comprovante), o colaborador interno atribuído ao projeto recebe o aviso com link para a tarefa; a mensagem informa o número de comprovantes e, na devolução, o motivo. `TAREFA_CONCLUIDA` só é disparado depois da aprovação.
@@ -200,12 +200,13 @@ item, prazo, marco da régua e destinatário, e não é acessível pela role `mu
 | L1 | O código do agendador e o script estão prontos, mas a linha de cron ainda precisa ser instalada na VPS pelo usuário. Desde a Fase 6.1 ela é de hora em hora (`0 * * * *`); quem instalou a antiga (`0 8 * * *`) precisa trocá-la. | Avisos não serão disparados automaticamente até a ativação e confirmação da primeira execução. Ver [procedimento](../../ops/README.md#avisos-diários-de-prazo) e L1 em `tarefas.md`. |
 | L2 | CLIENTE ainda não tem uma caixa própria para notificações in-app. | Se o canal in-app for ligado para CLIENTE, o aviso é gravado, mas não aparece numa página do cliente; e-mail permanece funcional. |
 | L3 | O botão local de demonstração é temporário e continua no código até a revisão pré-produção. | Não aparece quando `NODE_ENV=production`; remover botão, evento e amostras antes do lançamento da VPS. |
-| L4 | A caixa de avisos segue o protótipo `10-avisos` só no visual (13/11/2026). | O botão "Cobrar responsável" dentro do aviso de escalada veio na Fase 6.1 (03/12/2026). Falta a página própria de preferências (as preferências continuam ao lado da lista). "Marcar como não lido", "Ver comprovantes", o contexto de cada aviso e a janela de 90 dias foram feitos até a 4b-2. |
+| L4 | A caixa de avisos segue o protótipo `10-avisos` só no visual (13/11/2026). | O botão "Cobrar responsável" dentro do aviso de escalada veio na Fase 6.1 (03/12/2026). Desde a Fase 6.3, o atalho "Preferências" leva a Configurações ou a Meu perfil, conforme o perfil. "Marcar como não lido", "Ver comprovantes", o contexto de cada aviso e a janela de 90 dias foram feitos até a 4b-2. |
 
 ## Histórico de alterações
 
 | Data | Commit | Alteração |
 |---|---|---|
+| 2026-12-03 | este commit | Fase 6.3. Tabela única em Configurações, "Avisos que você recebe" em Meu perfil, atalho nas caixas de avisos e leitura das preferências do próprio perfil sob RLS. |
 | 2026-12-03 | este commit | Régua de avisos de prazo (Fase 6.1): primeiro aviso e véspera também para subtarefas, evento `PRAZO_VENCIDO` (atraso a cada N dias e escalada à administração com "Cobrar responsável"), cartão "Avisos de prazo" em Configurações, horário do envio e cron de hora em hora (migrations `20261203190000_prazo_vencido_enum` e `20261203200000_regua_de_avisos`; [análise](../analises/fase6-avisos-e-preferencias.md)) |
 | 2026-12-03 | este commit | Avisos com contexto (Fase 4b-2): alvo do aviso (`alvoTipo`, `alvoId`, migration `20261203120000_avisos_com_contexto`), "Cliente · Projeto" e trecho do comentário lidos na hora sob o acesso de quem abre, "Ver comprovantes" nos pedidos pendentes com arquivos, "Abrir" para o externo e caixa dos últimos 90 dias ([análise](../analises/fase4-avisos-com-contexto.md)) |
 | 2026-12-02 | este commit | Novo evento `COBRANCA` (Fase 4b-1): aviso fixo ao responsável cobrado, sistema e e-mail ligados por padrão |

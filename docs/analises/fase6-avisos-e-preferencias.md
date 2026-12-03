@@ -254,3 +254,11 @@ Cada etapa atualiza `docs/funcionalidades/notificacoes.md` (e `usuarios.md` na 6
   cobrar pelo aviso com perfil negado e limite de 24 horas, cliente nunca recebe, configuração só da administração e CHECKs);
   `notificacoes-rf022` e `prazo-em-conferencia` adaptados à régua (inclusive o cron de hora em hora com relógio fixo);
   navegador `tests/browser/regua-de-avisos.spec.ts` (a administração salva a régua no celular e cobra pelo aviso).
+
+### 6.3 Avisos que você recebe e tabela única (03/12/2026)
+
+- A lista em `src/lib/avisos-por-perfil.ts` indica em quais perfis cada aviso se aplica. Configurações, Meu perfil e o envio, incluindo menções, consultam essa lista.
+- Configurações → Notificações por perfil salva os pares aplicáveis de uma vez, em uma transação. A lista de pares vem do servidor. O formulário informa quais canais foram marcados. As caixas de avisos levam a Configurações para ADMIN e ao quadro de Meu perfil para os colaboradores.
+- A migration `20261203220000_preferencias_do_proprio_perfil` permite que cada pessoa leia as preferências do próprio perfil. A administração continua com acesso à matriz inteira e é o único perfil que pode gravar.
+- O quadro do cliente exibe o canal de e-mail porque o portal ainda não tem caixa de avisos. A configuração administrativa do canal no sistema continua disponível (limitação L2 do módulo).
+- Os testes cobrem a tabela, a leitura sob RLS, a aplicação dos canais e das permissões, o envio de menções e o percurso de Configurações até Meu perfil, incluindo 375 px.

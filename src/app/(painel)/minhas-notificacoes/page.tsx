@@ -1,9 +1,10 @@
 /**
  * Página da rota `src/app/(painel)/minhas-notificacoes/page.tsx`. Recebe os parâmetros da URL ou da rota, valida o acesso no servidor, obtém os dados necessários e compõe a resposta visual; as regras de negócio permanecem nas funções de domínio chamadas por ela.
  */
+import Link from "next/link";
 import { listarNotificacoes } from "@/lib/notificacoes";
 import { exigirAcessoARota } from "@/server/auth/contexto";
-import { botaoSecundario } from "@/ui/botoes";
+import { botaoDiscreto, botaoSecundario } from "@/ui/botoes";
 import { marcarTodasNotificacoesLidasAction } from "../notificacoes/actions";
 import { FiltrosAvisos } from "../notificacoes/filtros-avisos";
 import { filtrarAvisos, ListaAvisos, OPCOES_TIPO_AVISO } from "../notificacoes/lista-avisos";
@@ -17,7 +18,11 @@ export default async function MinhasNotificacoesPage({ searchParams }: { searchP
   return <div className="w-full max-w-[900px]">
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <h1 className="text-2xl">Avisos</h1>
-      {naoLidas > 0 && <form action={marcarTodasNotificacoesLidasAction}><button className={botaoSecundario}>Marcar todos como lidos</button></form>}
+      <div className="flex flex-wrap items-center gap-2">
+        {naoLidas > 0 && <form action={marcarTodasNotificacoesLidasAction}><button className={botaoSecundario}>Marcar todos como lidos</button></form>}
+        {/* Fase 6.3: os avisos do perfil, só leitura, ficam em Meu perfil. */}
+        <Link href="/meu-perfil#avisos" className={botaoDiscreto}>Preferências</Link>
+      </div>
     </div>
     <FiltrosAvisos
       key={`${apenasNaoLidos}|${tipo}`}

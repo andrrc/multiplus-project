@@ -3,13 +3,10 @@
  * Actions do módulo `src/app/(painel)/notificacoes`. Recebem dados enviados pela interface, obtêm o contexto autenticado, validam as entradas no servidor e encaminham operações às funções de domínio; a interface não é a barreira de autorização.
  */
 
-import { EventoNotificacao } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { obterContexto } from "@/server/auth/contexto";
-import { atualizarConfiguracaoDaRegua, atualizarPreferenciaNotificacao, marcarNotificacaoLida, marcarNotificacaoNaoLida, marcarTodasNotificacoesLidas } from "@/lib/notificacoes";
+import { atualizarConfiguracaoDaRegua, atualizarPreferenciasNotificacao, marcarNotificacaoLida, marcarNotificacaoNaoLida, marcarTodasNotificacoesLidas } from "@/lib/notificacoes";
 import { atualizarLimitesSemaforo } from "@/lib/semaforo";
-
-const perfis = ["ADMIN", "ADMIN_INTERNO", "ADMIN_EXTERNO", "CLIENTE"] as const;
 
 export async function marcarNotificacaoLidaAction(id: string) {
   await marcarNotificacaoLida(await obterContexto(), id);
@@ -29,16 +26,27 @@ export async function marcarTodasNotificacoesLidasAction() {
   revalidatePath("/minhas-notificacoes");
 }
 
-export async function atualizarPreferenciaAction(formData: FormData) {
-  const perfil = String(formData.get("perfil"));
-  const evento = String(formData.get("evento"));
-  if (!perfis.includes(perfil as typeof perfis[number]) || !Object.values(EventoNotificacao).includes(evento as EventoNotificacao)) throw new Error("Preferência inválida.");
-  await atualizarPreferenciaNotificacao(await obterContexto(), perfil as typeof perfis[number], evento as EventoNotificacao, {
-    email: formData.get("email") === "on",
-    inApp: formData.get("inApp") === "on",
-  });
-  revalidatePath("/notificacoes");
+export type EstadoPreferencias = { ok?: boolean; erro?: string };
+
+/**
+ * Fase 6.3: a tabela única de Configurações, com um Salvar. Só os nomes das caixas marcadas são lidos; quais pares perfil × aviso
+ * existem vem da lista única, no servidor, e a função de domínio confere o perfil de quem salva.
+ */
+export async function atualizarPreferenciasAction(_estado: EstadoPreferencias, formData: FormData): Promise<EstadoPreferencias> {
+  const ctx = await obterContexto();
+  if (ctx.perfil !== "ADMIN") return { erro: "Ação restrita ao Administrador." };
+
+  const marcados = new Set<string>();
+  for (const [nome, valor] of formData.entries()) if (valor === "on") marcados.add(nome);
+  try {
+    await atualizarPreferenciasNotificacao(ctx, marcados);
+  } catch (erro) {
+    console.error("[preferencias] falha ao salvar:", erro);
+    return { erro: "Não foi possível salvar." };
+  }
   revalidatePath("/configuracoes");
+  revalidatePath("/meu-perfil");
+  return { ok: true };
 }
 
 export async function atualizarSemaforoAction(formData: FormData) {

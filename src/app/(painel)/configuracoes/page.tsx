@@ -1,11 +1,10 @@
 /**
  * Configurações (protótipo 08-configuracoes): reúne o que vale para todo o sistema e hoje existia
  * ao lado da caixa de avisos. Abas: Prazos e avisos (semáforo e último envio), Notificações por
- * perfil (canais por tipo de aviso) e Etiquetas (a página que já existe). A régua de avisos (primeiro
+ * perfil (tabela única aviso × perfil, com um Salvar, Fase 6.3) e Etiquetas (a página que já existe). A régua de avisos (primeiro
  * aviso, véspera, atraso, escalada e horário do envio) veio na Fase 6.1.
  */
 import Link from "next/link";
-import { EventoNotificacao } from "@prisma/client";
 import { exigirAcessoARota } from "@/server/auth/contexto";
 import { buscarConfiguracaoDaRegua, buscarStatusJobPrazo, listarPreferenciasNotificacao } from "@/lib/notificacoes";
 import { buscarLimitesSemaforo } from "@/lib/semaforo";
@@ -13,14 +12,11 @@ import { formatarDataHoraBrasilia } from "@/lib/datas";
 import { inputClass } from "@/ui/campo";
 import { botaoPrimario } from "@/ui/botoes";
 import { Cartao } from "@/ui/cartao";
-import { atualizarPreferenciaAction, atualizarSemaforoAction } from "../notificacoes/actions";
-import { ROTULO_EVENTO } from "../notificacoes/lista-avisos";
+import { atualizarSemaforoAction } from "../notificacoes/actions";
 import { AbaInstrucoes } from "./instrucoes-aba";
 import { FormRegua } from "./form-regua";
+import { FormPreferencias } from "./form-preferencias";
 
-const perfilLabel = { ADMIN: "Administração", ADMIN_INTERNO: "Colaborador interno", ADMIN_EXTERNO: "Colaborador externo", CLIENTE: "Cliente" } as const;
-const perfis = Object.keys(perfilLabel) as (keyof typeof perfilLabel)[];
-const eventos = Object.values(EventoNotificacao);
 const quando = (data: Date) => formatarDataHoraBrasilia(data);
 
 const COR_ESTADO_JOB: Record<string, string> = { SUCESSO: "text-verde-esc", EM_EXECUCAO: "text-ambar" };
@@ -39,7 +35,6 @@ export default async function ConfiguracoesPage({ searchParams }: { searchParams
   const abaAtual = aba === "notificacoes" || aba === "instrucoes" ? aba : "prazos";
   const prazos = abaAtual === "prazos" ? await Promise.all([buscarLimitesSemaforo(ctx), buscarStatusJobPrazo(), buscarConfiguracaoDaRegua(ctx)]) : null;
   const preferencias = abaAtual === "notificacoes" ? await listarPreferenciasNotificacao(ctx) : [];
-  const mapa = new Map(preferencias.map((preferencia) => [`${preferencia.perfil}:${preferencia.evento}`, preferencia]));
   const dias = prazos?.[0].diasAmareloAte;
   const statusJob = prazos?.[1];
   const regua = prazos?.[2];
@@ -112,31 +107,8 @@ export default async function ConfiguracoesPage({ searchParams }: { searchParams
 
       {abaAtual === "notificacoes" && (
         <Cartao titulo="Notificações por perfil">
-          <p className="text-[13px] leading-5 text-cinza">Escolha os canais por tipo de aviso. A preferência vale para todas as pessoas ativas do perfil e também controla as menções em comentários.</p>
-          <div className="@container mt-5 space-y-6">
-            {perfis.map((perfil) => (
-              <div key={perfil}>
-                <h3 className="font-[family-name:var(--font-interface)] text-[13px] font-semibold">{perfilLabel[perfil]}</h3>
-                <div className="mt-2 space-y-2">
-                  {eventos.map((evento) => {
-                    const p = mapa.get(`${perfil}:${evento}`);
-                    return (
-                      <form key={evento} action={atualizarPreferenciaAction} className="grid min-w-0 gap-2 border-b border-linha pb-2 text-[13px] @sm:grid-cols-[minmax(0,1fr)_200px] @sm:items-center @sm:gap-3">
-                        <input type="hidden" name="perfil" value={perfil} />
-                        <input type="hidden" name="evento" value={evento} />
-                        <span className="min-w-0 break-words">{ROTULO_EVENTO[evento]}</span>
-                        <span className="flex w-full flex-nowrap items-center justify-between gap-2 font-[family-name:var(--font-interface)] text-xs text-cinza @sm:w-[200px] @sm:shrink-0">
-                          <label className="flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap md:min-h-8"><input type="checkbox" name="email" defaultChecked={p?.email} className="accent-tinta" /> E-mail</label>
-                          <label className="flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap md:min-h-8"><input type="checkbox" name="inApp" defaultChecked={p?.inApp} className="accent-tinta" /> Sistema</label>
-                          <button className="min-h-11 shrink-0 whitespace-nowrap px-1 font-medium text-azul-esc hover:underline md:min-h-8">Salvar</button>
-                        </span>
-                      </form>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-          </div>
+          <p className="mb-4 text-[13px] leading-5 text-cinza">Vale para todas as pessoas ativas do perfil e também para as menções em comentários. Cada pessoa vê, em Meu perfil, os avisos do próprio perfil.</p>
+          <FormPreferencias valores={Object.fromEntries(preferencias.map((p) => [`${p.perfil}:${p.evento}`, { email: p.email, inApp: p.inApp }]))} />
         </Cartao>
       )}
       {abaAtual === "instrucoes" && <AbaInstrucoes ctx={ctx} />}

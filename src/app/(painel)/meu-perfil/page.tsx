@@ -2,11 +2,14 @@
  * Meu perfil (protótipos 09 do interno, 04 do externo e 04 do cliente): a mesma tela para os quatro
  * perfis. Cartões "Meus dados", "Senha" e "O que você acessa". Cada pessoa vê e edita só a própria
  * linha, identificada pela sessão (RF-042), por isso não usa `exigirAcessoARota` com restrição de perfil.
- * Telefone editável e a tabela de avisos recebidos dependem de dado novo e ficaram de fora.
+ * "Avisos que você recebe" (Fase 6.3) mostra, só para leitura, o que a administração configurou para o perfil.
+ * O telefone editável fica para a 6.4.
  */
+import Link from "next/link";
 import type { Perfil } from "@prisma/client";
 import { obterContexto } from "@/server/auth/contexto";
 import { buscarUsuario, listarAtribuicoesDetalhadas } from "@/lib/usuarios";
+import { listarAvisosQueVoceRecebe } from "@/lib/notificacoes";
 import { formatarCnpj, formatarCpf, formatarTelefone } from "@/lib/formatacao";
 import { Cartao, Avatar } from "@/ui/cartao";
 import { Etiqueta } from "@/ui/campo";
@@ -22,9 +25,10 @@ const NOME_PERFIL: Record<Perfil, string> = {
 export default async function MeuPerfilPage() {
   const ctx = await obterContexto();
 
-  const [usuario, atribuicoes] = await Promise.all([
+  const [usuario, atribuicoes, avisosRecebidos] = await Promise.all([
     buscarUsuario(ctx, ctx.usuarioId),
     listarAtribuicoesDetalhadas(ctx, ctx.usuarioId),
+    listarAvisosQueVoceRecebe(ctx),
   ]);
 
   if (!usuario) return null;
@@ -100,7 +104,46 @@ export default async function MeuPerfilPage() {
             )}
           </Cartao>
         )}
+
+        <Cartao
+          id="avisos"
+          titulo="Avisos que você recebe"
+          semMargem
+          acao={<span className="text-[13px] text-cinza">{ehAdministrador ? "Definidos em Configurações." : "Definidos pela administração para o seu perfil."}</span>}
+        >
+          <table className="w-full table-fixed text-sm">
+            <caption className="sr-only">Avisos que você recebe</caption>
+            <thead>
+              <tr className="border-b border-linha text-left font-[family-name:var(--font-interface)] text-xs font-semibold text-cinza">
+                <th scope="col" className="px-5 py-2.5">Aviso</th>
+                <th scope="col" className="w-20 px-2 py-2.5 text-center sm:w-28">E-mail</th>
+                {avisosRecebidos.mostraSistema && <th scope="col" className="w-20 px-2 py-2.5 pr-5 text-center sm:w-28">No sistema</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {avisosRecebidos.avisos.map((aviso) => (
+                <tr key={aviso.evento} className="border-b border-linha last:border-b-0">
+                  <th scope="row" className="px-5 py-3 text-left font-normal">
+                    <span className="block break-words font-[family-name:var(--font-interface)] font-medium">{aviso.rotulo}</span>
+                    <span className="mt-0.5 block break-words text-xs text-cinza">{aviso.descricao}</span>
+                  </th>
+                  <td className="px-2 py-3 text-center"><SimNao ligado={aviso.email} /></td>
+                  {avisosRecebidos.mostraSistema && <td className="px-2 py-3 pr-5 text-center"><SimNao ligado={aviso.inApp} /></td>}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {ehAdministrador
+            ? <p className="border-t border-linha px-5 py-3 text-[13px] text-cinza">Para mudar, use <Link href="/configuracoes?aba=notificacoes" className="font-medium text-azul-esc hover:underline">Configurações → Notificações por perfil</Link>.</p>
+            : <p className="border-t border-linha px-5 py-3 text-[13px] text-cinza">A escolha de avisos por pessoa ainda não existe: para mudar, fale com a administração.</p>}
+        </Cartao>
       </div>
     </div>
   );
+}
+
+function SimNao({ ligado }: { ligado: boolean }) {
+  return ligado
+    ? <span className="font-medium text-verde-esc">Sim</span>
+    : <span className="text-faint">Não</span>;
 }
