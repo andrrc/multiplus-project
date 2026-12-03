@@ -14,21 +14,26 @@ type EnviarEmailParams = {
   to: string;
   subject: string;
   html: string;
+  idempotencyKey?: string;
 };
 
-export async function enviarEmail({ to, subject, html }: EnviarEmailParams): Promise<void> {
+export async function enviarEmail({ to, subject, html, idempotencyKey }: EnviarEmailParams): Promise<void> {
   if (!resend) {
     // Não registrar o HTML aqui: ele contém um token que concede acesso à conta.
     throw new EmailNaoConfiguradoError();
   }
 
   // O remetente pode ser configurado por ambiente; o padrão identifica o serviço e não aceita respostas.
-  await resend.emails.send({
+  const mensagem = {
     from: process.env.EMAIL_FROM ?? "SGA Múltiplus Ambiental <nao-responda@multiplusambiental.com.br>",
     to,
     subject,
     html,
-  });
+  };
+  const resultado = idempotencyKey
+    ? await resend.emails.send(mensagem, { idempotencyKey })
+    : await resend.emails.send(mensagem);
+  if (resultado.error) throw new Error(`Falha no provedor de e-mail (${resultado.error.name}).`);
 }
 
 export function linkDefinirSenha(token: string): string {

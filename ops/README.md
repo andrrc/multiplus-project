@@ -90,6 +90,10 @@ horário escolhido em Configurações → Prazos e avisos (07:00, 08:00 ou 09:00
 endpoint responde `{"status":"AGUARDANDO"}` sem fazer nada; se a execução do horário falhar, a da hora
 seguinte tenta de novo. Quem já tinha a linha antiga (`0 8 * * *`) precisa trocá-la por esta.
 
+No primeiro dia útil do mês, o mesmo endpoint também processa o resumo mensal após o horário configurado. `resumoMensal` na
+resposta informa quantos resumos foram processados, os e-mails enviados e as falhas dessa execução. Uma falha no resumo
+pode ser tentada na hora seguinte do mesmo dia útil. O envio depende do provedor de e-mail configurado no ambiente.
+
 O script lê `.env` sem imprimir o segredo e chama o endpoint autenticado. Confira o
 resultado em `/notificacoes`; a linha L1 de tarefas/notificações só deve ser removida
 depois da primeira execução automática confirmada.

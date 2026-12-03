@@ -17,7 +17,7 @@ export const NOME_DO_PERFIL_NOS_AVISOS: Record<Perfil, string> = {
   CLIENTE: "Cliente",
 };
 
-type DefinicaoDoAviso = { rotulo: string; descricao: string; perfis: readonly Perfil[] };
+type DefinicaoDoAviso = { rotulo: string; descricao: string; perfis: readonly Perfil[]; somenteEmail?: boolean };
 
 /** Na ordem em que a tabela e o quadro mostram. */
 export const AVISOS: Record<EventoNotificacao, DefinicaoDoAviso> = {
@@ -80,6 +80,12 @@ export const AVISOS: Record<EventoNotificacao, DefinicaoDoAviso> = {
     rotulo: "Projeto concluído",
     descricao: "Quando o projeto muda para Concluído.",
     perfis: ["ADMIN", "CLIENTE"],
+  },
+  RESUMO_MENSAL: {
+    rotulo: "Resumo mensal",
+    descricao: "No 1º dia útil do mês. A administração pode receber uma cópia.",
+    perfis: ["ADMIN", "CLIENTE"],
+    somenteEmail: true,
   },
 };
 

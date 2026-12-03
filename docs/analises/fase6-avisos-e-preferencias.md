@@ -269,3 +269,12 @@ Cada etapa atualiza `docs/funcionalidades/notificacoes.md` (e `usuarios.md` na 6
 - A administração e o colaborador interno veem a orientação de número de trabalho. Nas Instruções, o externo tem acesso ao telefone dos coordenadores dos próprios itens conforme o vínculo existente.
 - O formulário envia só os campos alterados. A action usa a sessão para identificar a conta. A migration `20261203230000_atualizar_meus_dados` cria a função que grava nome e telefone apenas na conta ativa da sessão, preservando a escrita administrativa na tabela.
 - Os testes cobrem os quatro perfis, a recusa de campos e contextos indevidos, o telefone inválido, o número legado ao editar só o nome e a jornada de edição e remoção a 375 px.
+
+### 6.2 Resumo mensal por e-mail (03/12/2026)
+
+- A rotina usa o mesmo cron da régua e o horário escolhido em Configurações. Roda no primeiro dia útil de Brasília e tenta novamente na hora seguinte desse mesmo dia se houver falhas. O dia útil considera fins de semana, feriados nacionais fixos e a Sexta-Feira Santa. [Calendário federal](https://legis.sigepe.gov.br/sigepe-bgp-ws-legis/legis-service/download/?id=0026440285-ALPDF%2F2025#page=1)
+- O painel de projetos do cliente fornece o escopo dos dados. O e-mail resume a situação e o progresso dos projetos, as entregas com data de conclusão identificada no mês anterior e os vencimentos de projetos e tarefas abertos em 30 dias a partir do envio. A data real vem da transição registrada ou da aprovação disponível para tarefas legadas.
+- `RESUMO_MENSAL` usa apenas e-mail. A preferência do cliente nasce ligada e a cópia para a administração nasce desligada. A cópia é enviada depois que uma conta da empresa recebe o resumo.
+- `resumos_mensais` guarda o conteúdo por empresa e mês. Contas ativas elegíveis recebem individualmente. A chave por conta, o conteúdo fixado antes do primeiro envio e o registro interno em `envios_resumos_mensais` permitem retomar falhas sem repetir as entregas confirmadas. [Chaves de idempotência do Resend](https://resend.com/docs/dashboard/emails/idempotency-keys)
+- A administração lê todos os resumos. O cliente lê os enviados à sua empresa ativa. O histórico na tela Relatórios e o PDF ficam para a Fase 5.
+- Migrations `20261203231500_resumo_mensal_enum` e `20261203233000_resumos_mensais`. Testes cobrem calendário, permissões, paridade de dados com o portal, falhas do provedor, concorrência, histórico e configuração do e-mail no navegador.

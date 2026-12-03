@@ -15,8 +15,9 @@ describe("lista única de avisos por perfil", () => {
     }
   });
 
-  it("o cliente só tem comentário, tarefa concluída e projeto concluído", () => {
-    expect(avisosDoPerfil("CLIENTE")).toEqual(["NOVO_COMENTARIO", "TAREFA_CONCLUIDA", "PROJETO_CONCLUIDO"]);
+  it("o cliente vê comentário, conclusão de tarefa e projeto e resumo mensal", () => {
+    expect(avisosDoPerfil("CLIENTE")).toEqual(["NOVO_COMENTARIO", "TAREFA_CONCLUIDA", "PROJETO_CONCLUIDO", "RESUMO_MENSAL"]);
+    expect(AVISOS.RESUMO_MENSAL).toMatchObject({ perfis: ["ADMIN", "CLIENTE"], somenteEmail: true });
     for (const evento of ["PRAZO_PROXIMO", "PRAZO_VENCIDO", "COBRANCA", "MENSAGEM_ITEM", "TAREFA_CANCELADA", "PEDIDO_PRAZO_RECEBIDO", "PEDIDO_PRAZO_RESPONDIDO"] as const) {
       expect(avisoValeParaPerfil(evento, "CLIENTE")).toBe(false);
     }

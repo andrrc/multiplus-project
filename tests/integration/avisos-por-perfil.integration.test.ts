@@ -37,7 +37,8 @@ beforeEach(async () => {
   await ownerDb.notificacao.deleteMany();
   vi.clearAllMocks();
   // Tudo ligado, inclusive onde o aviso não se aplica, para o teste ver que a lista única decide.
-  await ownerDb.preferenciaNotificacao.updateMany({ data: { email: true, inApp: true } });
+  await ownerDb.preferenciaNotificacao.updateMany({ where: { evento: { not: "RESUMO_MENSAL" } }, data: { email: true, inApp: true } });
+  await ownerDb.preferenciaNotificacao.updateMany({ where: { evento: "RESUMO_MENSAL", perfil: { in: ["ADMIN", "CLIENTE"] } }, data: { email: true } });
 });
 
 afterAll(async () => {
@@ -65,7 +66,8 @@ describe("leitura das preferências pelo RLS", () => {
       expect(await comoUsuario(de(perfil), (tx) => tx.preferenciaNotificacao.updateMany({ where: { perfil }, data: { email: false } }))).toEqual({ count: 0 });
       await expect(atualizarPreferenciasNotificacao(de(perfil), new Set())).rejects.toThrow("Ação restrita ao Administrador.");
     }
-    expect(await ownerDb.preferenciaNotificacao.count({ where: { email: false } })).toBe(0);
+    expect(await ownerDb.preferenciaNotificacao.count({ where: { evento: { not: "RESUMO_MENSAL" }, email: false } })).toBe(0);
+    expect(await ownerDb.preferenciaNotificacao.count({ where: { evento: "RESUMO_MENSAL", email: true } })).toBe(2);
   });
 });
 
@@ -81,7 +83,7 @@ describe("Avisos que você recebe", () => {
   it("o cliente vê só o e-mail, porque ainda não tem caixa de avisos", async () => {
     const { avisos, mostraSistema } = await listarAvisosQueVoceRecebe(de("CLIENTE"));
     expect(mostraSistema).toBe(false);
-    expect(avisos.map((a) => a.evento)).toEqual(["NOVO_COMENTARIO", "TAREFA_CONCLUIDA", "PROJETO_CONCLUIDO"]);
+    expect(avisos.map((a) => a.evento)).toEqual(["NOVO_COMENTARIO", "TAREFA_CONCLUIDA", "PROJETO_CONCLUIDO", "RESUMO_MENSAL"]);
     expect(avisos.every((a) => a.email && !a.inApp)).toBe(true);
   });
 });
@@ -91,6 +93,8 @@ describe("tabela única de Configurações", () => {
     const marcados = new Set([
       campoDaPreferencia("email", "ADMIN_EXTERNO", "PRAZO_VENCIDO"),
       campoDaPreferencia("inApp", "ADMIN", "COBRANCA"),
+      campoDaPreferencia("email", "ADMIN", "RESUMO_MENSAL"),
+      campoDaPreferencia("inApp", "ADMIN", "RESUMO_MENSAL"),
       // Par que não se aplica, enviado à mão: ignorado.
       campoDaPreferencia("email", "CLIENTE", "PRAZO_PROXIMO"),
     ]);
@@ -103,6 +107,7 @@ describe("tabela única de Configurações", () => {
       ownerDb.preferenciaNotificacao.findUniqueOrThrow({ where: { perfil_evento: { perfil, evento } }, select: { email: true, inApp: true } });
     expect(await pref("ADMIN_EXTERNO", "PRAZO_VENCIDO")).toEqual({ email: true, inApp: false });
     expect(await pref("ADMIN", "COBRANCA")).toEqual({ email: false, inApp: true });
+    expect(await pref("ADMIN", "RESUMO_MENSAL")).toEqual({ email: true, inApp: false });
     expect(await pref("ADMIN_INTERNO", "ATRIBUICAO_RECEBIDA")).toEqual({ email: false, inApp: false });
     // Fora da lista: nem o par enviado à mão nem os demais mudam.
     expect(await pref("CLIENTE", "PRAZO_PROXIMO")).toEqual({ email: false, inApp: false });

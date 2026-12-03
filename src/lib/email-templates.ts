@@ -1,4 +1,6 @@
 import { EventoNotificacao } from "@prisma/client";
+import { formatarDataCadastro } from "@/lib/datas";
+import type { DadosResumoMensal } from "@/lib/resumo-mensal-regras";
 
 type DadosTemplateNotificacao = {
   nome: string;
@@ -99,8 +101,52 @@ export function renderTemplateConvite(nome: string, apresentacao: string, link: 
   });
 }
 
+const STATUS_DO_PROJETO = {
+  A_INICIAR: "A iniciar",
+  EM_ANDAMENTO: "Em andamento",
+  CONCLUIDO: "Concluído",
+  CANCELADO: "Cancelado",
+};
+
+export function tituloResumoMensal(mes: string): string {
+  const referencia = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" });
+  return `Resumo mensal de projetos · ${referencia.format(new Date(mes))}`;
+}
+
+function secaoDoResumo(titulo: string, linhas: string[], vazia: string): string {
+  const conteudo = linhas.length
+    ? `<ul style="margin:0 0 20px;padding-left:20px">${linhas.map((linha) => `<li style="margin-bottom:6px;overflow-wrap:anywhere">${escapar(linha)}</li>`).join("")}</ul>`
+    : `<p style="margin:0 0 20px">${escapar(vazia)}</p>`;
+  return `<h2 style="margin:20px 0 8px;font-size:18px;line-height:24px">${escapar(titulo)}</h2>${conteudo}`;
+}
+
+export function renderTemplateResumoMensal(dados: DadosResumoMensal, perfil: "ADMIN" | "CLIENTE"): string {
+  const data = (dia: string) => formatarDataCadastro(new Date(dia));
+  const projetos = dados.projetos.map((projeto) =>
+    `${projeto.nome} · ${STATUS_DO_PROJETO[projeto.status]} · ${projeto.concluidas} de ${projeto.total} tarefas concluídas`,
+  );
+  const entregas = dados.entregas.map((item) => `${data(item.data)} · ${item.projeto} · ${item.tarefa}`);
+  const vencimentos = dados.vencimentos.map((item) =>
+    `${data(item.data)} · ${item.projeto}${item.tarefa ? ` · ${item.tarefa}` : " · prazo do projeto"}`,
+  );
+  const conteudo = [
+    secaoDoResumo("Projetos e progresso", projetos, "Nenhum projeto ativo."),
+    secaoDoResumo("Entregas concluídas no mês", entregas, "Nenhuma entrega concluída no período."),
+    secaoDoResumo("Próximos vencimentos", vencimentos, "Nenhum vencimento nos próximos 30 dias."),
+  ].join("");
+
+  return renderLayoutEmail({
+    nome: perfil === "CLIENTE" ? dados.empresa : "administração",
+    titulo: tituloResumoMensal(dados.mes),
+    conteudo: perfil === "ADMIN" ? `<p>Cópia do resumo de ${escapar(dados.empresa)}.</p>${conteudo}` : conteudo,
+    acao: perfil === "CLIENTE" ? { url: "/portal", texto: "Abrir portal do cliente" } : undefined,
+    rodape: "Mensagem automática da Múltiplus Ambiental. As preferências de avisos são definidas pela administração.",
+  });
+}
+
 const chamadaPorEvento: Record<EventoNotificacao, string> = {
   PRAZO_PROXIMO: "Há uma tarefa ou subtarefa chegando ao prazo.",
+  RESUMO_MENSAL: "Veja o andamento dos projetos da sua empresa.",
   PRAZO_VENCIDO: "Há uma tarefa ou subtarefa com o prazo vencido. Abra o item no sistema para ver o que falta.",
   TAREFA_CONCLUIDA: "Uma tarefa foi concluída.",
   CONCLUSAO_SOLICITADA: "Há uma solicitação de conclusão aguardando decisão ou um resultado para consultar.",

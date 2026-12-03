@@ -16,6 +16,7 @@ avisado.
 | Evento | Quando acontece | ADMIN | ADMIN_INTERNO e ADMIN_EXTERNO | CLIENTE |
 |---|---|---|---|---|
 | Prazo próximo | Primeiro aviso ao entrar na antecedência e lembrete na véspera, para tarefa e subtarefa (régua da Fase 6.1) | Quando é a responsável ou não há responsável com conta | O responsável com conta | Não |
+| Resumo mensal | Primeiro dia útil de cada mês | Cópia opcional por e-mail, desligada por padrão | Não | E-mail para contas ativas, ligado por padrão |
 | Prazo vencido | Atraso: 1º dia e a cada N dias ao responsável; escalada única à administração depois de N dias (Fase 6.1) | Atraso, quando é a responsável ou não há responsável com conta; escalada, com "Cobrar responsável" | O responsável com conta | Nunca |
 | Solicitação de conclusão | Colaborador pede conclusão ou recebe a decisão de Talita | Pedido recebido, se habilitado | Resultado do próprio pedido, se habilitado | Não |
 | Tarefa concluída | Uma tarefa é confirmada como concluída | Somente Talita, se a preferência ADMIN estiver habilitada | Não | Cliente vinculado, se a preferência CLIENTE estiver habilitada |
@@ -168,6 +169,12 @@ cron de hora em hora em `GET /api/jobs/notificacoes-prazo`, que responde `AGUARD
 dia. Testes: `regua-prazo.unit.test.ts`, `regua-de-avisos.integration.test.ts`, `notificacoes-rf022.integration.test.ts`,
 `prazo-em-conferencia.integration.test.ts` e o navegador `regua-de-avisos.spec.ts`. [Análise](../analises/fase6-avisos-e-preferencias.md), seção 10.
 
+### N8. Resumo mensal por e-mail (Fase 6.2)
+
+O cron envia às contas ativas do cliente no primeiro dia útil do mês, a partir do horário configurado. O e-mail reúne projetos visíveis no portal e seu progresso, entregas concluídas no mês anterior com data registrada e os vencimentos dos próximos 30 dias de projetos e tarefas abertos. A administração controla o envio e a cópia administrativa em **Configurações → Notificações por perfil**.
+
+O sistema guarda o conteúdo em `resumos_mensais`, com uma linha por empresa e mês. A entrega a cada conta tem registro próprio. Falhas são tentadas novamente no mesmo dia útil e o resumo usa o mesmo conteúdo em cada tentativa. A administração pode consultar todos os registros e cada cliente ativo pode consultar no banco os resumos enviados da própria empresa. Relatórios e PDF entram na Fase 5. [Análise da Fase 6](../analises/fase6-avisos-e-preferencias.md#62-resumo-mensal-por-e-mail-03122026)
+
 ### N4. Conclusão de tarefa e projeto (RF-023)
 
 **Como funciona.** Concluir uma tarefa ou marcar um projeto como concluído gera um aviso
@@ -206,6 +213,7 @@ item, prazo, marco da régua e destinatário, e não é acessível pela role `mu
 
 | Data | Commit | Alteração |
 |---|---|---|
+| 2026-12-03 | este commit | Fase 6.2. Resumo mensal por e-mail, preferências por perfil, histórico por empresa e entrega por conta. |
 | 2026-12-03 | este commit | Fase 6.3. Tabela única em Configurações, "Avisos que você recebe" em Meu perfil, atalho nas caixas de avisos e leitura das preferências do próprio perfil sob RLS. |
 | 2026-12-03 | este commit | Régua de avisos de prazo (Fase 6.1): primeiro aviso e véspera também para subtarefas, evento `PRAZO_VENCIDO` (atraso a cada N dias e escalada à administração com "Cobrar responsável"), cartão "Avisos de prazo" em Configurações, horário do envio e cron de hora em hora (migrations `20261203190000_prazo_vencido_enum` e `20261203200000_regua_de_avisos`; [análise](../analises/fase6-avisos-e-preferencias.md)) |
 | 2026-12-03 | este commit | Avisos com contexto (Fase 4b-2): alvo do aviso (`alvoTipo`, `alvoId`, migration `20261203120000_avisos_com_contexto`), "Cliente · Projeto" e trecho do comentário lidos na hora sob o acesso de quem abre, "Ver comprovantes" nos pedidos pendentes com arquivos, "Abrir" para o externo e caixa dos últimos 90 dias ([análise](../analises/fase4-avisos-com-contexto.md)) |

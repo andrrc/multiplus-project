@@ -41,7 +41,7 @@ const SVG = (children: ReactNode) => (
 );
 
 /** Ícone e cores de cada tipo de aviso: a cor só carrega significado (atenção, conclusão, comentário). */
-const ESTILO_EVENTO: Record<EventoNotificacao, { icone: ReactNode; cores: string }> = {
+const ESTILO_EVENTO: Record<Exclude<EventoNotificacao, "RESUMO_MENSAL">, { icone: ReactNode; cores: string }> = {
   CONCLUSAO_SOLICITADA: { icone: SVG(<><path d="M9 11l3 3 8-8" /><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9" /></>), cores: "bg-ambar-cl text-ambar" },
   PRAZO_PROXIMO: { icone: SVG(<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>), cores: "bg-ambar-cl text-ambar" },
   ATRIBUICAO_RECEBIDA: { icone: SVG(<><circle cx="9" cy="8" r="4" /><path d="M2 21a7 7 0 0 1 14 0" /><path d="M19 8v6M16 11h6" /></>), cores: "bg-azul-cl text-azul-esc" },
@@ -82,7 +82,7 @@ export function ListaAvisos({ itens, filtrado }: { itens: ItemAviso[]; filtrado:
           <h2 className="border-t border-linha bg-cabecalho px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.04em] text-faint first:border-t-0">{periodo}</h2>
           <ul>
             {doPeriodo.map((item) => {
-              const estilo = ESTILO_EVENTO[item.evento];
+              const estilo = ESTILO_EVENTO[item.evento === "RESUMO_MENSAL" ? "PROJETO_CONCLUIDO" : item.evento];
               return (
                 <li key={item.id} className={`relative grid grid-cols-[36px_minmax(0,1fr)] gap-x-3.5 gap-y-2 border-t border-linha px-5 py-3.5 first:border-t-0 sm:grid-cols-[36px_minmax(0,1fr)_auto] sm:items-start ${item.lida ? "" : "bg-azul-cl/40"}`}>
                   {!item.lida && <span role="img" aria-label="Não lido" className="absolute left-2 top-7 size-[7px] rounded-full bg-azul" />}
@@ -115,7 +115,8 @@ export function ListaAvisos({ itens, filtrado }: { itens: ItemAviso[]; filtrado:
 }
 
 /** Opções do seletor de tipo, na ordem em que os tipos são declarados. */
-export const OPCOES_TIPO_AVISO = (Object.entries(ROTULO_EVENTO) as Array<[EventoNotificacao, string]>).map(([valor, rotulo]) => ({ valor, rotulo }));
+export const OPCOES_TIPO_AVISO = EVENTOS_NA_ORDEM.filter((evento) => !AVISOS[evento].somenteEmail)
+  .map((valor) => ({ valor, rotulo: ROTULO_EVENTO[valor] }));
 
 /**
  * Aplica os filtros da URL (`lidos=nao` e `tipo=<evento>`). Valores desconhecidos são ignorados

@@ -7,6 +7,7 @@ import { botaoPrimario } from "@/ui/botoes";
 import { atualizarPreferenciasAction, type EstadoPreferencias } from "../notificacoes/actions";
 
 type Canais = { email: boolean; inApp: boolean };
+const CANAIS = ["email", "inApp"] as const;
 const COLUNAS = "md:grid-cols-[minmax(0,1.4fr)_repeat(4,minmax(0,1fr))]";
 
 /**
@@ -52,7 +53,7 @@ function LinhaDoAviso({ evento, valores }: { evento: EventoNotificacao; valores:
               <span className="block text-xs text-faint md:hidden">{NOME_DO_PERFIL_NOS_AVISOS[perfil]}</span>
               {avisoValeParaPerfil(evento, perfil) ? (
                 <span className="flex flex-wrap gap-x-3 font-[family-name:var(--font-interface)] text-xs">
-                  {(["email", "inApp"] as const).map((canal) => (
+                  {CANAIS.filter((canal) => canal === "email" || !aviso.somenteEmail).map((canal) => (
                     <label key={canal} className="flex min-h-11 items-center gap-1.5 whitespace-nowrap md:min-h-8">
                       <input
                         type="checkbox"

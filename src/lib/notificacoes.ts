@@ -74,6 +74,8 @@ async function listarDestinatarios(evento: EventoNotificacao, usuarioIds: string
 export async function dispararEventoNotificacao(evento: EventoNotificacao, dados: DadosEvento) {
   // Métricas retornadas ao chamador indicam o resultado de cada canal sem interromper a ação original.
   const metricas = { emailsEnviados: 0, inAppCriadas: 0, falhas: 0 };
+  // O resumo tem conteúdo e controle de entrega próprios no agendador.
+  if (evento === "RESUMO_MENSAL") return metricas;
   try {
     // Destinatários são derivados no servidor; o formulário não controla canais ou perfis.
     const destinatarios = await listarDestinatarios(evento, dados.usuarioIds);
@@ -300,6 +302,7 @@ export async function lerConfiguracaoDaRegua() {
     horarioEnvio: configuracao?.horarioEnvio ?? 8,
     reguaIniciadaEm: configuracao?.reguaIniciadaEm ?? null,
     ultimoSucessoPrazoEm: configuracao?.ultimoSucessoPrazoEm ?? null,
+    ultimoSucessoResumoMensalEm: configuracao?.ultimoSucessoResumoMensalEm ?? null,
   };
 }
 
@@ -633,7 +636,7 @@ export async function atualizarPreferenciasNotificacao(ctx: ContextoUsuario, mar
     .map((evento) => ({
       perfil, evento,
       email: marcados.has(campoDaPreferencia("email", perfil, evento)),
-      inApp: marcados.has(campoDaPreferencia("inApp", perfil, evento)),
+      inApp: !AVISOS[evento].somenteEmail && marcados.has(campoDaPreferencia("inApp", perfil, evento)),
     })));
   return comContextoDeUsuario(ctx, async (tx) => {
     for (const { perfil, evento, email, inApp } of pares) {
@@ -658,7 +661,7 @@ export async function listarAvisosQueVoceRecebe(ctx: ContextoUsuario): Promise<{
     rotulo: AVISOS[evento].rotulo,
     descricao: AVISOS[evento].descricao,
     email: porEvento.get(evento)?.email ?? false,
-    inApp: mostraSistema && (porEvento.get(evento)?.inApp ?? false),
+    inApp: mostraSistema && !AVISOS[evento].somenteEmail && (porEvento.get(evento)?.inApp ?? false),
   }));
   return { avisos, mostraSistema };
 }

@@ -1,7 +1,7 @@
 /** RF-031, RF-032 e RF-022: o remetente é compartilhado por convites, recuperação e notificações. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const resendMock = vi.hoisted(() => ({ send: vi.fn(async () => ({ id: "email-1" })) }));
+const resendMock = vi.hoisted(() => ({ send: vi.fn<(...args: unknown[]) => Promise<{ data: { id: string } | null; error: { name: string } | null }>>() }));
 const emailFromOriginal = process.env.EMAIL_FROM;
 
 vi.mock("resend", () => ({
@@ -16,7 +16,7 @@ describe("remetente dos e-mails", () => {
     vi.stubEnv("RESEND_API_KEY", "resend-test-key");
     if (emailFromOriginal === undefined) delete process.env.EMAIL_FROM;
     else vi.stubEnv("EMAIL_FROM", emailFromOriginal);
-    resendMock.send.mockClear();
+    resendMock.send.mockReset().mockResolvedValue({ data: { id: "email-1" }, error: null });
   });
 
   afterEach(() => {
@@ -33,6 +33,18 @@ describe("remetente dos e-mails", () => {
     expect(resendMock.send).toHaveBeenCalledWith(expect.objectContaining({
       from: "SGA Múltiplus Ambiental <nao-responda@multiplusambiental.com.br>",
     }));
+  });
+
+  it("encaminha a chave de idempotência e sinaliza a recusa do provedor", async () => {
+    resendMock.send.mockResolvedValueOnce({ data: null, error: { name: "validation_error" } });
+    const { enviarEmail } = await import("@/lib/email");
+    await expect(enviarEmail({
+      to: "destino@teste.local", subject: "Teste", html: "<p>Teste</p>", idempotencyKey: "resumo/empresa/conta",
+    })).rejects.toThrow("Falha no provedor de e-mail (validation_error).");
+    expect(resendMock.send).toHaveBeenCalledWith(
+      expect.objectContaining({ to: "destino@teste.local" }),
+      { idempotencyKey: "resumo/empresa/conta" },
+    );
   });
 
   it("mantém o endereço definido em EMAIL_FROM e substitui somente o nome documentado", async () => {

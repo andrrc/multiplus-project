@@ -7,6 +7,11 @@ function exigirCliente(ctx: ContextoUsuario) {
   if (ctx.perfil !== "CLIENTE") throw new Error("Visão exclusiva do cliente.");
 }
 
+/** Escopo de projetos do portal, reutilizado na preparação do resumo mensal sob o RLS do cliente. */
+export function projetosAtivosDoCliente(clienteId: string) {
+  return { clienteId, ativo: true, cliente: { ativo: true } } satisfies Prisma.ProjetoWhereInput;
+}
+
 async function contarSubtarefas(tx: Prisma.TransactionClient, tarefaId: string) {
   // A função SQL aplica o limite de dados permitido ao portal no banco.
   const rows = await tx.$queryRaw<Array<{ total: number; concluidas: number }>>`SELECT * FROM contar_subtarefas_portal(${tarefaId})`;
@@ -29,7 +34,7 @@ export async function listarProjetosPortal(ctx: ContextoUsuario) {
     if (!usuario?.clienteId) return [];
     // Seleciona apenas projetos e tarefas ativas e os campos necessários ao resumo do portal.
     const projetos = await tx.projeto.findMany({
-      where: { clienteId: usuario.clienteId, ativo: true, cliente: { ativo: true } },
+      where: projetosAtivosDoCliente(usuario.clienteId),
       select: {
         id: true, numeroLocal: true, nome: true, status: true, dataInicio: true, dataPrevistaConclusao: true,
         cliente: { select: { numeroIdentificacao: true } },
@@ -56,7 +61,7 @@ export async function buscarProjetoPortal(ctx: ContextoUsuario, projetoId: strin
     if (!usuario?.clienteId) return null;
     // O identificador da URL só retorna resultado quando pertence ao cliente da sessão.
     const projeto = await tx.projeto.findFirst({
-      where: { id: projetoId, clienteId: usuario.clienteId, ativo: true, cliente: { ativo: true } },
+      where: { id: projetoId, ...projetosAtivosDoCliente(usuario.clienteId) },
       select: {
         id: true, numeroLocal: true, nome: true, status: true, dataInicio: true, dataPrevistaConclusao: true,
         documentos: { where: { ativo: true }, select: { id: true, nome: true, link: true }, orderBy: { criadoEm: "desc" } },

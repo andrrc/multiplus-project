@@ -51,6 +51,7 @@ enum EventoNotificacao {
   COBRANCA
   /// Fase 6.1: aviso de atraso ao responsável e escalada à administração.
   PRAZO_VENCIDO
+  RESUMO_MENSAL
 }
 
 /// A que nível da hierarquia um aviso se refere (Fase 4b-2).
@@ -197,6 +198,7 @@ model Usuario {
   historicoEscrito      HistoricoItem[]        @relation("HistoricoItemAutor")
   arquivosComprovante   ArquivoComprovante[]   @relation("ArquivoComprovanteAutor")
   notificacoes          Notificacao[]
+  enviosResumosMensais   EnvioResumoMensal[]
   modelosInstrucao      ModeloInstrucao[]
   tokensAcesso          TokenAcesso[]
 
@@ -253,6 +255,7 @@ model Cliente {
   pessoasEnvolvidas PessoaEnvolvida[]
   documentos        Documento[]
   laudoTecnico      LaudoTecnico?
+  resumosMensais    ResumoMensal[]
 
   criadoEm     DateTime @default(now())
   atualizadoEm DateTime @updatedAt
@@ -758,6 +761,7 @@ model ConfiguracaoNotificacao {
   ultimoSucessoPrazoTarefas        Int?
   ultimoSucessoPrazoEmailsEnviados Int?
   ultimoSucessoPrazoInAppCriados   Int?
+  ultimoSucessoResumoMensalEm      DateTime?
   atualizadoEm                     DateTime @updatedAt
 
   @@map("configuracoes_notificacao")
@@ -771,6 +775,34 @@ model RegistroEnvioPrazo {
   criadoEm  DateTime @default(now())
 
   @@map("registros_envio_prazo")
+}
+
+/// Conteúdo enviado ao cliente, na forma em que foi preparado para o mês de referência.
+model ResumoMensal {
+  id        String             @id @default(cuid())
+  clienteId String
+  cliente   Cliente            @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  mes       DateTime           @db.Date
+  dados     Json
+  criadoEm  DateTime           @default(now()) @db.Timestamptz(3)
+  enviadoEm DateTime?          @db.Timestamptz(3)
+  envios    EnvioResumoMensal[]
+
+  @@unique([clienteId, mes])
+  @@map("resumos_mensais")
+}
+
+/// Registro de entrega por conta, usado exclusivamente pelo agendador.
+model EnvioResumoMensal {
+  resumoId  String
+  resumo    ResumoMensal @relation(fields: [resumoId], references: [id], onDelete: Cascade)
+  usuarioId String
+  usuario   Usuario     @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  enviadoEm DateTime?   @db.Timestamptz(3)
+
+  @@id([resumoId, usuarioId])
+  @@index([usuarioId])
+  @@map("envios_resumos_mensais")
 }
 
 /// RF-009 — limites globais de cor para os indicadores de prazo.

@@ -59,6 +59,12 @@ test("a administração salva a tabela única e o externo vê seus canais em Meu
   await expect(form.getByRole("button", { name: /Salvar/ })).toHaveCount(1);
   const prazo = form.getByRole("row", { name: /^Prazo vencido/ });
   await expect(prazo.getByText("Não se aplica", { exact: true })).toHaveCount(1);
+  const mensal = form.getByRole("row", { name: /^Resumo mensal/ });
+  const copia = mensal.getByRole("checkbox", { name: "E-mail: Resumo mensal, Administração" });
+  await expect(mensal.getByRole("checkbox", { name: "E-mail: Resumo mensal, Cliente" })).toBeVisible();
+  await expect(mensal.getByRole("checkbox", { name: /^Sistema:/ })).toHaveCount(0);
+  await expect(mensal.getByText("Não se aplica", { exact: true })).toHaveCount(2);
+  await copia.check();
   const email = prazo.getByRole("checkbox", { name: "E-mail: Prazo vencido, Colaborador externo" });
   const sistema = prazo.getByRole("checkbox", { name: "Sistema: Prazo vencido, Colaborador externo" });
   await expect(email).not.toBeChecked();
@@ -70,6 +76,7 @@ test("a administração salva a tabela única e o externo vê seus canais em Meu
   await page.reload();
   await expect(email).toBeChecked();
   await expect(sistema).not.toBeChecked();
+  await expect(copia).toBeChecked();
   await page.setViewportSize({ width: 375, height: 812 });
   expect(await semRolagemLateral(page)).toBe(true);
 
