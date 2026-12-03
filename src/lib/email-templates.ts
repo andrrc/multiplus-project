@@ -100,7 +100,8 @@ export function renderTemplateConvite(nome: string, apresentacao: string, link: 
 }
 
 const chamadaPorEvento: Record<EventoNotificacao, string> = {
-  PRAZO_PROXIMO: "Há uma tarefa chegando ao prazo.",
+  PRAZO_PROXIMO: "Há uma tarefa ou subtarefa chegando ao prazo.",
+  PRAZO_VENCIDO: "Há uma tarefa ou subtarefa com o prazo vencido. Abra o item no sistema para ver o que falta.",
   TAREFA_CONCLUIDA: "Uma tarefa foi concluída.",
   CONCLUSAO_SOLICITADA: "Há uma solicitação de conclusão aguardando decisão ou um resultado para consultar.",
   PEDIDO_PRAZO_RECEBIDO: "Há um pedido de prazo ou impedimento aguardando sua decisão.",

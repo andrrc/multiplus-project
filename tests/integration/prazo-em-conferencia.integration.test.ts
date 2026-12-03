@@ -12,7 +12,7 @@ vi.mock("@/lib/email", async (importOriginal) => {
 });
 
 import { listarClientes, listarClientesContextuais } from "@/lib/clientes";
-import { dispararPrazoProximo } from "@/lib/notificacoes";
+import { dispararReguaDePrazo } from "@/lib/notificacoes";
 import { comContextoDeUsuario } from "@/lib/prisma-app";
 import {
   cancelarSolicitacaoConclusao,
@@ -251,26 +251,23 @@ describe("aviso de prazo próximo", () => {
     const normal = await ownerDb.tarefa.create({ data: { projetoId: projetoConferencia.id, nome: "Prazo próximo normal", prazo: prazoProximo, status: "EM_ANDAMENTO", responsavelUsuarioId: admin.id } });
     const envio = await enviarPedido({ tarefaId: emConferencia.id }, 1);
 
-    const primeira = await dispararPrazoProximo(7, hoje);
-    const avisados = async () => (await ownerDb.notificacao.findMany({ where: { evento: "PRAZO_PROXIMO" }, select: { entidadeId: true } })).map((a) => a.entidadeId);
-    expect(primeira.encontradas).toBe(1);
-    expect(await avisados()).toContain(normal.id);
-    expect(await avisados()).not.toContain(emConferencia.id);
+    // Desde a Fase 6.1 a régua também olha os atrasados (aviso PRAZO_VENCIDO), então a conta é feita pelos avisos de prazo próximo.
+    await dispararReguaDePrazo(hoje);
+    const avisados = async () => (await ownerDb.notificacao.findMany({ where: { evento: "PRAZO_PROXIMO" }, select: { entidadeId: true } })).map((a) => a.entidadeId).sort();
+    expect(await avisados()).toEqual([normal.id]);
 
     // Devolvido, o item deixa de estar em conferência e o aviso passa a valer.
     await devolver(envio.id);
-    const segunda = await dispararPrazoProximo(7, hoje);
-    expect(segunda.encontradas).toBe(2);
-    expect(await avisados()).toContain(emConferencia.id);
+    await dispararReguaDePrazo(hoje);
+    expect(await avisados()).toEqual([emConferencia.id, normal.id].sort());
   });
 
   it("pedido pendente sem arquivo (item que não exige comprovante) continua recebendo o aviso", async () => {
     const tarefa = await ownerDb.tarefa.create({ data: { projetoId: projetoConferencia.id, nome: "Prazo próximo sem arquivo", prazo: prazoProximo, status: "EM_ANDAMENTO", responsavelUsuarioId: admin.id } });
     await enviarPedido({ tarefaId: tarefa.id }, 0);
-    const resultado = await dispararPrazoProximo(7, hoje);
-    expect(resultado.encontradas).toBe(1);
+    await dispararReguaDePrazo(hoje);
     const avisos = await ownerDb.notificacao.findMany({ where: { evento: "PRAZO_PROXIMO" }, select: { entidadeId: true } });
-    expect(avisos.map((a) => a.entidadeId)).toContain(tarefa.id);
+    expect(avisos.map((a) => a.entidadeId)).toEqual([tarefa.id]);
   });
 });
 

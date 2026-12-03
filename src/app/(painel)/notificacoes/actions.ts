@@ -6,7 +6,7 @@
 import { EventoNotificacao } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { obterContexto } from "@/server/auth/contexto";
-import { atualizarPreferenciaNotificacao, marcarNotificacaoLida, marcarNotificacaoNaoLida, marcarTodasNotificacoesLidas } from "@/lib/notificacoes";
+import { atualizarConfiguracaoDaRegua, atualizarPreferenciaNotificacao, marcarNotificacaoLida, marcarNotificacaoNaoLida, marcarTodasNotificacoesLidas } from "@/lib/notificacoes";
 import { atualizarLimitesSemaforo } from "@/lib/semaforo";
 
 const perfis = ["ADMIN", "ADMIN_INTERNO", "ADMIN_EXTERNO", "CLIENTE"] as const;
@@ -47,4 +47,25 @@ export async function atualizarSemaforoAction(formData: FormData) {
   });
   revalidatePath("/notificacoes");
   revalidatePath("/configuracoes");
+}
+
+export type EstadoRegua = { ok?: boolean; erro?: string };
+
+/** Fase 6.1: salva a régua de avisos. Os campos são lidos um a um; a função de domínio confere o perfil e os limites. */
+export async function atualizarReguaAction(_estado: EstadoRegua, formData: FormData): Promise<EstadoRegua> {
+  try {
+    await atualizarConfiguracaoDaRegua(await obterContexto(), {
+      antecedenciaPadrao: Number(formData.get("antecedenciaPadrao")),
+      lembreteVespera: formData.get("lembreteVespera") === "on",
+      avisoAtrasoACadaDias: Number(formData.get("avisoAtrasoACadaDias")),
+      escalarAdminAposDias: Number(formData.get("escalarAdminAposDias")),
+      horarioEnvio: Number(formData.get("horarioEnvio")),
+    });
+  } catch (erro) {
+    // Mostra só as mensagens da validação e da permissão; erro do banco (com `code`) vira mensagem genérica.
+    const mensagemPropria = erro instanceof Error && !("code" in erro);
+    return { erro: mensagemPropria ? erro.message : "Não foi possível salvar." };
+  }
+  revalidatePath("/configuracoes");
+  return { ok: true };
 }

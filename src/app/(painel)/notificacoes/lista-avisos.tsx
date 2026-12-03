@@ -10,6 +10,8 @@ import { formatarDataHoraBrasilia } from "@/lib/datas";
 import { agruparAvisos } from "@/lib/avisos-agrupamento";
 import { JANELA_DOS_AVISOS_DIAS, type RotuloDoBotaoDoAviso } from "@/lib/avisos-contexto";
 import { botaoDiscretoPequeno, botaoSecundarioPequeno } from "@/ui/botoes";
+import type { TipoItemCobravel } from "@/lib/cobranca-regras";
+import { BotaoCobrar } from "../cobranca/botao-cobrar";
 import { marcarNotificacaoLidaAction, marcarNotificacaoNaoLidaAction } from "./actions";
 
 export const ROTULO_EVENTO: Record<EventoNotificacao, string> = {
@@ -24,6 +26,7 @@ export const ROTULO_EVENTO: Record<EventoNotificacao, string> = {
   MENSAGEM_ITEM: "Mensagem no item",
   TAREFA_CANCELADA: "Item cancelado",
   COBRANCA: "Cobrança",
+  PRAZO_VENCIDO: "Prazo vencido",
 };
 
 export type ItemAviso = {
@@ -40,6 +43,8 @@ export type ItemAviso = {
   trecho?: string | null;
   /** Rótulo do botão que abre o registro ("Abrir registro", "Ver comprovantes" ou, para o externo, "Abrir"). */
   rotuloAcao?: RotuloDoBotaoDoAviso;
+  /** Só na escalada de item atrasado, para a administração, com o item aberto (Fase 6.1). */
+  cobrar?: { tarefaId: string; tipo: TipoItemCobravel; itemId: string } | null;
 };
 
 const SVG = (children: ReactNode) => (
@@ -59,6 +64,7 @@ const ESTILO_EVENTO: Record<EventoNotificacao, { icone: ReactNode; cores: string
   TAREFA_CANCELADA: { icone: SVG(<><circle cx="12" cy="12" r="9" /><path d="m9 9 6 6M15 9l-6 6" /></>), cores: "bg-ambar-cl text-ambar" },
   COBRANCA: { icone: SVG(<><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.7 21a2 2 0 0 1-3.4 0" /></>), cores: "bg-ambar-cl text-ambar" },
   PROJETO_CONCLUIDO: { icone: SVG(<path d="m5 12 5 5 9-10" />), cores: "bg-verde-cl text-verde-esc" },
+  PRAZO_VENCIDO: { icone: SVG(<><circle cx="12" cy="12" r="9" /><path d="M12 7v6M12 16.5h.01" /></>), cores: "bg-critico-cl text-critico" },
 };
 
 /** Nota do arquivamento: a caixa mostra só os últimos 90 dias, e nada é apagado (RF-039). */
@@ -102,6 +108,7 @@ export function ListaAvisos({ itens, filtrado }: { itens: ItemAviso[]; filtrado:
                   </div>
                   <div className="col-span-full flex flex-wrap items-center gap-1.5 sm:col-span-1 sm:col-start-3 sm:justify-end">
                     {item.url && <Link href={item.url} className={botaoSecundarioPequeno}>{item.rotuloAcao ?? "Abrir registro"}</Link>}
+                    {item.cobrar && <BotaoCobrar pequeno tarefaId={item.cobrar.tarefaId} tipo={item.cobrar.tipo} itemId={item.cobrar.itemId} />}
                     <form action={(item.lida ? marcarNotificacaoNaoLidaAction : marcarNotificacaoLidaAction).bind(null, item.id)}>
                       <button className={botaoDiscretoPequeno}>{item.lida ? "Marcar como não lido" : "Marcar como lido"}</button>
                     </form>

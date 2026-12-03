@@ -1,13 +1,13 @@
 /**
  * Configurações (protótipo 08-configuracoes): reúne o que vale para todo o sistema e hoje existia
  * ao lado da caixa de avisos. Abas: Prazos e avisos (semáforo e último envio), Notificações por
- * perfil (canais por tipo de aviso) e Etiquetas (a página que já existe). A régua de avisos
- * (primeiro aviso, lembrete, escalonamento) do protótipo depende de regras novas e não foi criada.
+ * perfil (canais por tipo de aviso) e Etiquetas (a página que já existe). A régua de avisos (primeiro
+ * aviso, véspera, atraso, escalada e horário do envio) veio na Fase 6.1.
  */
 import Link from "next/link";
 import { EventoNotificacao } from "@prisma/client";
 import { exigirAcessoARota } from "@/server/auth/contexto";
-import { buscarStatusJobPrazo, listarPreferenciasNotificacao } from "@/lib/notificacoes";
+import { buscarConfiguracaoDaRegua, buscarStatusJobPrazo, listarPreferenciasNotificacao } from "@/lib/notificacoes";
 import { buscarLimitesSemaforo } from "@/lib/semaforo";
 import { formatarDataHoraBrasilia } from "@/lib/datas";
 import { inputClass } from "@/ui/campo";
@@ -16,6 +16,7 @@ import { Cartao } from "@/ui/cartao";
 import { atualizarPreferenciaAction, atualizarSemaforoAction } from "../notificacoes/actions";
 import { ROTULO_EVENTO } from "../notificacoes/lista-avisos";
 import { AbaInstrucoes } from "./instrucoes-aba";
+import { FormRegua } from "./form-regua";
 
 const perfilLabel = { ADMIN: "Administração", ADMIN_INTERNO: "Colaborador interno", ADMIN_EXTERNO: "Colaborador externo", CLIENTE: "Cliente" } as const;
 const perfis = Object.keys(perfilLabel) as (keyof typeof perfilLabel)[];
@@ -36,11 +37,12 @@ export default async function ConfiguracoesPage({ searchParams }: { searchParams
   const ctx = await exigirAcessoARota("/configuracoes");
   const { aba } = await searchParams;
   const abaAtual = aba === "notificacoes" || aba === "instrucoes" ? aba : "prazos";
-  const prazos = abaAtual === "prazos" ? await Promise.all([buscarLimitesSemaforo(ctx), buscarStatusJobPrazo()]) : null;
+  const prazos = abaAtual === "prazos" ? await Promise.all([buscarLimitesSemaforo(ctx), buscarStatusJobPrazo(), buscarConfiguracaoDaRegua(ctx)]) : null;
   const preferencias = abaAtual === "notificacoes" ? await listarPreferenciasNotificacao(ctx) : [];
   const mapa = new Map(preferencias.map((preferencia) => [`${preferencia.perfil}:${preferencia.evento}`, preferencia]));
   const dias = prazos?.[0].diasAmareloAte;
   const statusJob = prazos?.[1];
+  const regua = prazos?.[2];
 
   return (
     <div className="w-full max-w-[1080px]">
@@ -85,14 +87,21 @@ export default async function ConfiguracoesPage({ searchParams }: { searchParams
             </form>
           </Cartao>
 
+          {regua && (
+            <Cartao titulo="Avisos de prazo">
+              <p className="text-[13px] text-cinza">Quando o responsável é avisado, por e-mail e no sistema, e quando a administração é chamada.</p>
+              <FormRegua regua={regua} />
+            </Cartao>
+          )}
+
           <Cartao titulo="Envio diário de prazos">
-            <p className="text-[13px] text-cinza">Rotina que verifica os prazos e dispara os avisos. Execução diária prevista para 08:00 (horário de Brasília).</p>
+            <p className="text-[13px] text-cinza">Rotina que verifica os prazos e dispara os avisos. Execução diária a partir de {String(regua?.horarioEnvio ?? 8).padStart(2, "0")}:00 (horário de Brasília).</p>
             {!statusJob?.ultimaExecucaoPrazoEm ? <p className="mt-4 text-[13px] text-cinza">Ainda não executado.</p> : (
               <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 text-[13px] sm:grid-cols-3">
                 <div><dt className="text-cinza">Estado</dt><dd className={`mt-0.5 font-semibold ${COR_ESTADO_JOB[statusJob.ultimaExecucaoPrazoStatus ?? ""] ?? "text-critico"}`}>{ROTULO_ESTADO_JOB[statusJob.ultimaExecucaoPrazoStatus ?? ""] ?? "Falha"}</dd></div>
                 <div><dt className="text-cinza">Última tentativa</dt><dd className="mt-0.5 tabular-nums">{quando(statusJob.ultimaExecucaoPrazoEm)}</dd></div>
                 <div><dt className="text-cinza">Último sucesso</dt><dd className="mt-0.5 tabular-nums">{statusJob.ultimoSucessoPrazoEm ? quando(statusJob.ultimoSucessoPrazoEm) : "—"}</dd></div>
-                <div><dt className="text-cinza">Tarefas processadas</dt><dd className="mt-0.5 tabular-nums">{statusJob.ultimoSucessoPrazoTarefas ?? 0}</dd></div>
+                <div><dt className="text-cinza">Itens avisados</dt><dd className="mt-0.5 tabular-nums">{statusJob.ultimoSucessoPrazoTarefas ?? 0}</dd></div>
                 <div><dt className="text-cinza">E-mails enviados</dt><dd className="mt-0.5 tabular-nums">{statusJob.ultimoSucessoPrazoEmailsEnviados ?? 0}</dd></div>
                 <div><dt className="text-cinza">Avisos no sistema</dt><dd className="mt-0.5 tabular-nums">{statusJob.ultimoSucessoPrazoInAppCriados ?? 0}</dd></div>
               </dl>

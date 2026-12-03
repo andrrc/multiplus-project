@@ -11,7 +11,7 @@ import { enviarEmail } from "@/lib/email";
 import { adicionarAtribuicao } from "@/lib/usuarios";
 import { criarSubtarefa, criarTarefa } from "@/lib/projetos-tarefas";
 import { listarUsuariosMencionaveis } from "@/lib/comentarios";
-import { atualizarPreferenciaNotificacao, buscarStatusJobPrazo, contarNotificacoesNaoLidas, dispararEventoNotificacao, dispararNotificacaoAtribuicaoRecebida, dispararNotificacoesMencaoComentario, dispararPrazoProximo, executarJobPrazo, listarAdministradoresAtivos } from "@/lib/notificacoes";
+import { atualizarPreferenciaNotificacao, buscarStatusJobPrazo, contarNotificacoesNaoLidas, dispararEventoNotificacao, dispararNotificacaoAtribuicaoRecebida, dispararNotificacoesMencaoComentario, dispararReguaDePrazo, executarJobPrazo, listarAdministradoresAtivos } from "@/lib/notificacoes";
 import { fecharConexoes, limparFixtures, ownerDb, appDb } from "./setup/helpers";
 import { GET } from "@/app/api/jobs/notificacoes-prazo/route";
 
@@ -29,6 +29,11 @@ beforeEach(async () => {
   await ownerDb.notificacao.deleteMany();
   await limparFixtures();
   vi.clearAllMocks();
+  // Régua no padrão e já iniciada (sem a escalada agregada da primeira execução), sem sucesso anterior do cron.
+  await ownerDb.configuracaoNotificacao.update({ where: { id: 1 }, data: {
+    diasAntecedenciaPadrao: 7, lembreteVespera: true, avisoAtrasoACadaDias: 3, escalarAdminAposDias: 3, horarioEnvio: 8,
+    reguaIniciadaEm: new Date("2026-01-01T00:00:00.000Z"), ultimoSucessoPrazoEm: null,
+  } });
   const admin = await ownerDb.usuario.create({ data: { nome: "Talita RF022", email: "talita.rf022@teste.local", perfil: "ADMIN" } });
   const cliente = await ownerDb.cliente.create({ data: { razaoSocial: "Cliente RF022 Ltda", cnpj: "22333444000192", segmento: "Indústria", origemContato: "Indicação" } });
   // Externo da empresa do projeto (Fase 4, empresa antes do perfil): só assim recebe itens novos.
@@ -49,6 +54,7 @@ afterAll(async () => {
 });
 
 afterEach(async () => {
+  vi.useRealTimers();
   delete process.env.CRON_SECRET;
   await ownerDb.registroEnvioPrazo.deleteMany();
   await ownerDb.notificacao.deleteMany();
@@ -56,6 +62,7 @@ afterEach(async () => {
     preferencia("ADMIN", "NOVO_COMENTARIO", true, true),
     preferencia("ADMIN", "CONCLUSAO_SOLICITADA", true, true),
     preferencia("ADMIN", "PRAZO_PROXIMO", true, true),
+    preferencia("ADMIN", "PRAZO_VENCIDO", true, true),
     preferencia("ADMIN_EXTERNO", "PRAZO_PROXIMO", true, true),
     preferencia("ADMIN_EXTERNO", "NOVO_COMENTARIO", true, true),
     preferencia("ADMIN_EXTERNO", "ATRIBUICAO_RECEBIDA", true, true),
@@ -205,14 +212,14 @@ describe("RF-022 — canais independentes por perfil e evento", () => {
       data: { projetoId, nome: "Tarefa cancelada RF022", prazo, status: "CANCELADO" },
     });
 
-    const resultado = await dispararPrazoProximo(7, new Date("2026-10-01T12:00:00.000Z"));
+    const resultado = await dispararReguaDePrazo(new Date("2026-10-01T12:00:00.000Z"));
 
     expect(resultado.encontradas).toBe(1);
     expect(await ownerDb.notificacao.count({ where: { usuarioId: adminId, evento: "PRAZO_PROXIMO", entidadeId: tarefaElegivel.id } })).toBe(1);
     expect(await ownerDb.notificacao.count({ where: { usuarioId: adminId, evento: "PRAZO_PROXIMO", entidadeId: tarefaCancelada.id } })).toBe(0);
   });
 
-  it("usa antecedência individual e fallback global, e deduplica os dois canais no mesmo dia", async () => {
+  it("usa antecedência individual e fallback global, e o primeiro aviso não se repete no mesmo dia nem nos seguintes", async () => {
     await preferencia("ADMIN", "PRAZO_PROXIMO", true, true);
     await preferencia("ADMIN_EXTERNO", "PRAZO_PROXIMO", false, false);
     await ownerDb.configuracaoNotificacao.update({ where: { id: 1 }, data: { diasAntecedenciaPadrao: 5 } });
@@ -222,17 +229,21 @@ describe("RF-022 — canais independentes por perfil e evento", () => {
     const fallback = await ownerDb.tarefa.create({ data: { projetoId, nome: "Fallback global", prazo: prazo(5) } });
     const fora = await ownerDb.tarefa.create({ data: { projetoId, nome: "Antecedência individual", prazo: prazo(8), diasAntecedencia: 10 } });
 
-    const primeira = await dispararPrazoProximo(undefined, new Date("2026-10-01T12:00:00.000Z"));
-    const segunda = await dispararPrazoProximo(undefined, new Date("2026-10-01T12:00:00.000Z"));
+    const primeira = await dispararReguaDePrazo(new Date("2026-10-01T12:00:00.000Z"));
+    const segunda = await dispararReguaDePrazo(new Date("2026-10-01T12:00:00.000Z"));
+    // No dia seguinte os três seguem na janela (dois deles longe da véspera), mas o primeiro aviso já saiu.
+    const diaSeguinte = await dispararReguaDePrazo(new Date("2026-10-02T12:00:00.000Z"));
 
     expect(primeira.encontradas).toBe(3);
     expect(primeira.emailsEnviados).toBe(3);
     expect(primeira.inAppCriadas).toBe(3);
     expect(segunda.emailsEnviados).toBe(0);
     expect(segunda.inAppCriadas).toBe(0);
-    expect(await ownerDb.notificacao.count({ where: { evento: "PRAZO_PROXIMO" } })).toBe(3);
+    expect(diaSeguinte.inAppCriadas).toBe(1);
+    expect(await ownerDb.notificacao.findFirst({ where: { evento: "PRAZO_PROXIMO", titulo: { startsWith: "Vence amanhã" } }, select: { entidadeId: true } })).toEqual({ entidadeId: tarefaId });
+    expect(await ownerDb.notificacao.count({ where: { evento: "PRAZO_PROXIMO" } })).toBe(4);
     expect(await ownerDb.notificacao.count({ where: { evento: "PRAZO_PROXIMO", entidadeId: fallback.id } })).toBe(1);
-    expect(await ownerDb.registroEnvioPrazo.count()).toBe(3);
+    expect(await ownerDb.registroEnvioPrazo.count()).toBe(4);
     expect(await ownerDb.notificacao.findFirst({ where: { entidadeId: fora.id } })).not.toBeNull();
     await expect(appDb.registroEnvioPrazo.count()).rejects.toThrow(/permission denied/i);
   });
@@ -254,6 +265,8 @@ describe("RF-022 — canais independentes por perfil e evento", () => {
   });
 
   it("protege o endpoint do cron e retorna erro quando o envio falha", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-10-01T12:00:00.000Z")); // 09:00 em Brasília, depois do horário padrão (08:00).
     process.env.CRON_SECRET = "x".repeat(32);
     const negada = await GET(new Request("https://app.test/api/jobs/notificacoes-prazo"));
     expect(negada.status).toBe(401);
@@ -261,15 +274,38 @@ describe("RF-022 — canais independentes por perfil e evento", () => {
     expect(invalida.status).toBe(401);
 
     await preferencia("ADMIN", "PRAZO_PROXIMO", true, false);
-    const prazoFuturo = new Date();
-    prazoFuturo.setUTCHours(12, 0, 0, 0);
-    prazoFuturo.setUTCDate(prazoFuturo.getUTCDate() + 1);
-    await ownerDb.tarefa.update({ where: { id: tarefaId }, data: { prazo: prazoFuturo, status: "EM_ANDAMENTO" } });
+    await ownerDb.tarefa.update({ where: { id: tarefaId }, data: { prazo: new Date("2026-10-02T00:00:00.000Z"), status: "EM_ANDAMENTO" } });
     vi.mocked(enviarEmail).mockRejectedValueOnce(new Error("Falha simulada do provedor"));
     const autorizada = await GET(new Request("https://app.test/api/jobs/notificacoes-prazo", { headers: { authorization: `Bearer ${process.env.CRON_SECRET}` } }));
     expect(enviarEmail).toHaveBeenCalledOnce();
     expect(autorizada.status).toBe(500);
     delete process.env.CRON_SECRET;
+  });
+
+  it("o cron chama de hora em hora, mas a régua roda uma vez por dia a partir do horário escolhido", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    process.env.CRON_SECRET = "x".repeat(32);
+    const chamar = async (instante: string) => {
+      vi.setSystemTime(new Date(instante));
+      const resposta = await GET(new Request("https://app.test/api/jobs/notificacoes-prazo", { headers: { authorization: `Bearer ${process.env.CRON_SECRET}` } }));
+      return { status: resposta.status, corpo: await resposta.json() };
+    };
+    await ownerDb.configuracaoNotificacao.update({ where: { id: 1 }, data: { horarioEnvio: 9 } });
+    await ownerDb.tarefa.update({ where: { id: tarefaId }, data: { prazo: new Date("2026-10-03T00:00:00.000Z"), status: "EM_ANDAMENTO" } });
+
+    // 08:00 em Brasília: antes do horário escolhido (09:00), nada sai.
+    expect(await chamar("2026-10-01T11:00:00.000Z")).toEqual({ status: 200, corpo: { status: "AGUARDANDO" } });
+    expect(await ownerDb.notificacao.count()).toBe(0);
+    // 09:00: roda e avisa.
+    expect((await chamar("2026-10-01T12:00:00.000Z")).corpo).toMatchObject({ status: "SUCESSO", inAppCriadas: 1 });
+    // 10:00 do mesmo dia: já rodou com sucesso hoje.
+    expect((await chamar("2026-10-01T13:00:00.000Z")).corpo).toEqual({ status: "AGUARDANDO" });
+    // 23:59 de Brasília ainda é o mesmo dia; 00:00 do dia seguinte é antes do horário.
+    expect((await chamar("2026-10-02T02:59:00.000Z")).corpo).toEqual({ status: "AGUARDANDO" });
+    expect((await chamar("2026-10-02T03:00:00.000Z")).corpo).toEqual({ status: "AGUARDANDO" });
+    // 09:00 do dia seguinte: roda de novo e manda o lembrete da véspera.
+    expect((await chamar("2026-10-02T12:00:00.000Z")).corpo).toMatchObject({ status: "SUCESSO", inAppCriadas: 1 });
+    expect(await ownerDb.notificacao.count({ where: { evento: "PRAZO_PROXIMO" } })).toBe(2);
   });
 
   it("aplica NOVO_COMENTARIO aos canais da pessoa mencionada e à confirmação do autor", async () => {
@@ -334,26 +370,26 @@ describe("RF-022 — canais independentes por perfil e evento", () => {
   });
 });
 
-// RF-007/RF-022 — janela de prazo e deduplicação seguem o dia de Brasília.
-describe("avisos na virada do dia de Brasília", () => {
-  it("preserva o prazo de hoje após 21h e deduplica até a meia-noite de Brasília", async () => {
+// RF-007/RF-022 — a régua vira o dia à meia-noite de Brasília, como o semáforo.
+describe("régua de avisos na virada do dia de Brasília", () => {
+  it("véspera, dia do prazo e primeiro dia de atraso seguem o dia de Brasília, não o UTC", async () => {
     await preferencia("ADMIN", "PRAZO_PROXIMO", false, true);
-    await ownerDb.tarefa.update({ where: { id: tarefaId }, data: { prazo: new Date("2026-12-31T00:00:00Z") } });
-    expect((await dispararPrazoProximo(0, new Date("2026-12-31T23:59:00Z"))).inAppCriadas).toBe(1);
-    expect((await dispararPrazoProximo(0, new Date("2027-01-01T02:59:59Z"))).encontradas).toBe(1);
-    const avisos = await ownerDb.notificacao.findMany({ where: { evento: "PRAZO_PROXIMO" } });
-    expect(avisos).toHaveLength(1);
-    expect(avisos[0].mensagem).toBe("A tarefa vence em 31/12/2026.");
-    expect((await dispararPrazoProximo(0, new Date("2027-01-01T03:00:00Z"))).encontradas).toBe(0);
-  });
-
-  it("não antecipa amanhã às 21h e permite novo aviso só no próximo dia de Brasília", async () => {
-    await preferencia("ADMIN", "PRAZO_PROXIMO", false, true);
-    await ownerDb.tarefa.update({ where: { id: tarefaId }, data: { prazo: new Date("2027-01-01T00:00:00Z") } });
-    expect((await dispararPrazoProximo(0, new Date("2027-01-01T00:00:00Z"))).encontradas).toBe(0);
-    expect((await dispararPrazoProximo(1, new Date("2026-12-31T23:59:00Z"))).inAppCriadas).toBe(1);
-    expect((await dispararPrazoProximo(1, new Date("2027-01-01T02:59:59Z"))).inAppCriadas).toBe(0);
-    expect((await dispararPrazoProximo(1, new Date("2027-01-01T03:00:00Z"))).inAppCriadas).toBe(1);
-    expect(await ownerDb.notificacao.count({ where: { evento: "PRAZO_PROXIMO" } })).toBe(2);
+    await preferencia("ADMIN", "PRAZO_VENCIDO", false, true);
+    await ownerDb.tarefa.update({ where: { id: tarefaId }, data: { prazo: new Date("2027-01-01T00:00:00Z"), status: "EM_ANDAMENTO" } });
+    // 31/12 às 20:59 em Brasília (já 01/01 no UTC): véspera.
+    expect((await dispararReguaDePrazo(new Date("2026-12-31T23:59:00Z"))).inAppCriadas).toBe(1);
+    // 31/12 às 23:59: o mesmo lembrete, não repete.
+    expect((await dispararReguaDePrazo(new Date("2027-01-01T02:59:59Z"))).inAppCriadas).toBe(0);
+    // 01/01 à meia-noite: dia do prazo, nenhum aviso novo (ainda não está atrasado).
+    expect((await dispararReguaDePrazo(new Date("2027-01-01T03:00:00Z"))).encontradas).toBe(0);
+    // 01/01 às 23:59: ainda no prazo.
+    expect((await dispararReguaDePrazo(new Date("2027-01-02T02:59:59Z"))).encontradas).toBe(0);
+    // 02/01 à meia-noite: primeiro dia de atraso.
+    expect((await dispararReguaDePrazo(new Date("2027-01-02T03:00:00Z"))).inAppCriadas).toBe(1);
+    const avisos = await ownerDb.notificacao.findMany({ orderBy: { criadaEm: "asc" }, select: { evento: true, titulo: true, mensagem: true } });
+    expect(avisos).toEqual([
+      { evento: "PRAZO_PROXIMO", titulo: "Vence amanhã: Tarefa RF022", mensagem: "A tarefa vence amanhã, 01/01/2027." },
+      { evento: "PRAZO_VENCIDO", titulo: "Prazo vencido: Tarefa RF022", mensagem: "A tarefa venceu em 01/01/2027 e está atrasada há 1 dia." },
+    ]);
   });
 });

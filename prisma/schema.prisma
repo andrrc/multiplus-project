@@ -49,6 +49,8 @@ enum EventoNotificacao {
   MENSAGEM_ITEM
   TAREFA_CANCELADA
   COBRANCA
+  /// Fase 6.1: aviso de atraso ao responsável e escalada à administração.
+  PRAZO_VENCIDO
 }
 
 /// A que nível da hierarquia um aviso se refere (Fase 4b-2).
@@ -742,6 +744,14 @@ model PreferenciaNotificacao {
 model ConfiguracaoNotificacao {
   id                               Int      @id @default(1)
   diasAntecedenciaPadrao           Int      @default(7)
+  /// Régua de avisos (Fase 6.1): lembrete na véspera, atraso a cada N dias, escalada à administração após N dias de atraso.
+  lembreteVespera                  Boolean  @default(true)
+  avisoAtrasoACadaDias             Int      @default(3)
+  escalarAdminAposDias             Int      @default(3)
+  /// Hora (Brasília) a partir da qual a rotina diária roda; o cron chama de hora em hora.
+  horarioEnvio                     Int      @default(8)
+  /// Primeira execução da régua: nela, a escalada sai num aviso só, com a contagem.
+  reguaIniciadaEm                  DateTime?
   ultimaExecucaoPrazoEm            DateTime?
   ultimaExecucaoPrazoStatus        String?
   ultimoSucessoPrazoEm             DateTime?

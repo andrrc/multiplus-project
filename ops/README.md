@@ -82,8 +82,13 @@ Depois que o código estiver implantado, instale no crontab do usuário que exec
 
 ```cron
 CRON_TZ=America/Sao_Paulo
-0 8 * * * /opt/multiplus-project/ops/disparar-notificacoes-prazo.sh
+0 * * * * /opt/multiplus-project/ops/disparar-notificacoes-prazo.sh
 ```
+
+Desde a Fase 6.1 a chamada é **de hora em hora**: a régua de avisos roda uma vez por dia, a partir do
+horário escolhido em Configurações → Prazos e avisos (07:00, 08:00 ou 09:00). Nas outras chamadas o
+endpoint responde `{"status":"AGUARDANDO"}` sem fazer nada; se a execução do horário falhar, a da hora
+seguinte tenta de novo. Quem já tinha a linha antiga (`0 8 * * *`) precisa trocá-la por esta.
 
 O script lê `.env` sem imprimir o segredo e chama o endpoint autenticado. Confira o
 resultado em `/notificacoes`; a linha L1 de tarefas/notificações só deve ser removida

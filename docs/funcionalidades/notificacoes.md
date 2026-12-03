@@ -1,6 +1,6 @@
 # Notificações
 
-- **Última revisão:** 2026-11-03.
+- **Última revisão:** 2026-12-03.
 - **Requisitos:** RF-007, RF-022, RF-023, RF-050.
 - **Módulos relacionados:** Tarefas, Projetos, Comentários.
 
@@ -15,7 +15,8 @@ avisado.
 
 | Evento | Quando acontece | ADMIN | ADMIN_INTERNO e ADMIN_EXTERNO | CLIENTE |
 |---|---|---|---|---|
-| Prazo próximo | A tarefa vence dentro da antecedência | Sim | Sim | Não |
+| Prazo próximo | Primeiro aviso ao entrar na antecedência e lembrete na véspera, para tarefa e subtarefa (régua da Fase 6.1) | Quando é a responsável ou não há responsável com conta | O responsável com conta | Não |
+| Prazo vencido | Atraso: 1º dia e a cada N dias ao responsável; escalada única à administração depois de N dias (Fase 6.1) | Atraso, quando é a responsável ou não há responsável com conta; escalada, com "Cobrar responsável" | O responsável com conta | Nunca |
 | Solicitação de conclusão | Colaborador pede conclusão ou recebe a decisão de Talita | Pedido recebido, se habilitado | Resultado do próprio pedido, se habilitado | Não |
 | Tarefa concluída | Uma tarefa é confirmada como concluída | Somente Talita, se a preferência ADMIN estiver habilitada | Não | Cliente vinculado, se a preferência CLIENTE estiver habilitada |
 | Projeto concluído | O projeto é marcado como concluído | Somente Talita, se a preferência ADMIN estiver habilitada | Não | Cliente vinculado, se a preferência CLIENTE estiver habilitada |
@@ -144,15 +145,28 @@ concluída.
   O evento de atribuição também cobre atribuições de subtarefas. Concluir uma subtarefa não
   dispara e-mail atualmente; não existe evento `SUBTAREFA_CONCLUIDA`.
 
-### N3. Aviso de prazo próximo (RF-007)
+### N3. Régua de avisos de prazo (RF-007, Fase 6.1)
 
-Descrito em `tarefas.md`, na seção T9. A antecedência global pode ser alterada nesta tela;
-quando a tarefa define sua própria antecedência, ela prevalece. O job é preparado para
-execução diária às 08:00 (horário de Brasília). A última tentativa e as métricas do último
-sucesso aparecem nesta página, exclusiva do ADMIN. Desde 23/11/2026 o job ignora a tarefa em
-conferência (pedido de conclusão pendente com comprovantes): o item já foi entregue e o aviso volta se
-ele for devolvido ([análise](../analises/comprovantes-etapa2-prazo.md)). O job cobre só tarefas, não subtarefas, e não existe
-aviso de "prazo vencido"; a régua da Fase 6 deve usar a mesma função, `src/lib/prazo-em-conferencia.ts`.
+**Como funciona.** Uma vez por dia, a partir do horário escolhido (07:00, 08:00 ou 09:00 de Brasília), a rotina olha cada
+tarefa e subtarefa aberta com prazo:
+- **primeiro aviso** quando o item entra na antecedência (a da tarefa ou a padrão; a subtarefa usa a da tarefa dela);
+- **lembrete na véspera**, se ligado (sem ele, a véspera ainda conta como janela do primeiro aviso);
+- nada no dia do prazo;
+- **aviso de atraso** (`PRAZO_VENCIDO`) ao responsável no 1º dia de atraso e a cada N dias;
+- **escalada** à administração, uma vez por prazo, quando o atraso passa de N dias e quem responde é uma conta fora da
+  administração. O aviso de escalada traz o botão **"Cobrar responsável"** enquanto o item estiver aberto.
+
+Cada aviso sai uma vez (chave por item, prazo e marco); prorrogar o prazo recomeça a régua. Item em conferência, fechado,
+desativado, de projeto ou cliente desativado, e subtarefa de tarefa fechada ficam fora. Sem responsável com conta, os avisos
+vão à administração. Na primeira execução, as escaladas viram um aviso só ("N itens atrasados há mais de N dias").
+
+**Configuração.** Configurações → Prazos e avisos → "Avisos de prazo", só a administração. "Escalonar ao cliente" aparece
+desligado até o portal do cliente (Fase 5). As Instruções do externo citam os valores configurados.
+
+**Detalhes técnicos.** Regras puras em `src/lib/regua-prazo.ts`; rotina `dispararReguaDePrazo` em `src/lib/notificacoes.ts`;
+cron de hora em hora em `GET /api/jobs/notificacoes-prazo`, que responde `AGUARDANDO` fora do horário ou depois do sucesso do
+dia. Testes: `regua-prazo.unit.test.ts`, `regua-de-avisos.integration.test.ts`, `notificacoes-rf022.integration.test.ts`,
+`prazo-em-conferencia.integration.test.ts` e o navegador `regua-de-avisos.spec.ts`. [Análise](../analises/fase6-avisos-e-preferencias.md), seção 10.
 
 ### N4. Conclusão de tarefa e projeto (RF-023)
 
@@ -169,7 +183,7 @@ conforme as preferências.
 e entrega o segredo ao container. `ops/disparar-notificacoes-prazo.sh` pode ser agendado
 após o deploy. A observabilidade grava tentativa/estado e, no sucesso, tarefas processadas,
 e-mails enviados e notificações in-app criadas. `RegistroEnvioPrazo` impede repetição por
-tarefa/dia/destinatário e não é acessível pela role `multiplus_app`.
+item, prazo, marco da régua e destinatário, e não é acessível pela role `multiplus_app`.
 
 ---
 
@@ -177,21 +191,22 @@ tarefa/dia/destinatário e não é acessível pela role `multiplus_app`.
 
 **Como funciona.** Avisos recentes e últimas execuções mostram data e hora de Brasília. A janela dos avisos e a contagem de um envio por dia só viram à meia-noite de Brasília.
 
-**Detalhes técnicos.** `formatarDataHoraBrasilia` formata os instantes; `dispararPrazoProximo` usa `dataDeHojeEmSaoPaulo` para a janela e a chave de deduplicação. Não altera destinatários, preferências, datas dos vencimentos ou agenda de execução. Cobertura em `datas.unit.test.ts` e `notificacoes-rf022.integration.test.ts`.
+**Detalhes técnicos.** `formatarDataHoraBrasilia` formata os instantes; `dispararReguaDePrazo` usa `dataDeHojeEmSaoPaulo` para a janela e `calcularDiasRestantes` para os marcos; o horário do envio usa a hora de Brasília (`horaEmSaoPaulo`). Não altera destinatários, preferências, datas dos vencimentos ou agenda de execução. Cobertura em `datas.unit.test.ts` e `notificacoes-rf022.integration.test.ts`.
 
 ## Limitações e pendências conhecidas
 
 | # | Situação | Efeito |
 |---|---|---|
-| L1 | O código do agendador e o script estão prontos, mas a linha de cron ainda precisa ser instalada na VPS pelo usuário. | Avisos não serão disparados automaticamente até a ativação e confirmação da primeira execução. Ver [procedimento](../../ops/README.md#avisos-diários-de-prazo) e L1 em `tarefas.md`. |
+| L1 | O código do agendador e o script estão prontos, mas a linha de cron ainda precisa ser instalada na VPS pelo usuário. Desde a Fase 6.1 ela é de hora em hora (`0 * * * *`); quem instalou a antiga (`0 8 * * *`) precisa trocá-la. | Avisos não serão disparados automaticamente até a ativação e confirmação da primeira execução. Ver [procedimento](../../ops/README.md#avisos-diários-de-prazo) e L1 em `tarefas.md`. |
 | L2 | CLIENTE ainda não tem uma caixa própria para notificações in-app. | Se o canal in-app for ligado para CLIENTE, o aviso é gravado, mas não aparece numa página do cliente; e-mail permanece funcional. |
 | L3 | O botão local de demonstração é temporário e continua no código até a revisão pré-produção. | Não aparece quando `NODE_ENV=production`; remover botão, evento e amostras antes do lançamento da VPS. |
-| L4 | A caixa de avisos segue o protótipo `10-avisos` só no visual (13/11/2026). | Faltam o botão "Cobrar responsável" dentro do aviso (a cobrança em si existe desde a 4b-1, nas telas da tarefa e da aba "Da equipe"; o botão no aviso vai com o aviso de item atrasado, na Fase 6) e a página própria de preferências (as preferências continuam ao lado da lista). "Marcar como não lido", "Ver comprovantes", o contexto de cada aviso e a janela de 90 dias foram feitos até a 4b-2. |
+| L4 | A caixa de avisos segue o protótipo `10-avisos` só no visual (13/11/2026). | O botão "Cobrar responsável" dentro do aviso de escalada veio na Fase 6.1 (03/12/2026). Falta a página própria de preferências (as preferências continuam ao lado da lista). "Marcar como não lido", "Ver comprovantes", o contexto de cada aviso e a janela de 90 dias foram feitos até a 4b-2. |
 
 ## Histórico de alterações
 
 | Data | Commit | Alteração |
 |---|---|---|
+| 2026-12-03 | este commit | Régua de avisos de prazo (Fase 6.1): primeiro aviso e véspera também para subtarefas, evento `PRAZO_VENCIDO` (atraso a cada N dias e escalada à administração com "Cobrar responsável"), cartão "Avisos de prazo" em Configurações, horário do envio e cron de hora em hora (migrations `20261203190000_prazo_vencido_enum` e `20261203200000_regua_de_avisos`; [análise](../analises/fase6-avisos-e-preferencias.md)) |
 | 2026-12-03 | este commit | Avisos com contexto (Fase 4b-2): alvo do aviso (`alvoTipo`, `alvoId`, migration `20261203120000_avisos_com_contexto`), "Cliente · Projeto" e trecho do comentário lidos na hora sob o acesso de quem abre, "Ver comprovantes" nos pedidos pendentes com arquivos, "Abrir" para o externo e caixa dos últimos 90 dias ([análise](../analises/fase4-avisos-com-contexto.md)) |
 | 2026-12-02 | este commit | Novo evento `COBRANCA` (Fase 4b-1): aviso fixo ao responsável cobrado, sistema e e-mail ligados por padrão |
 | 2026-11-23 | este commit | O aviso de prazo próximo não vale para tarefa em conferência de um envio com comprovante (etapa 2) |

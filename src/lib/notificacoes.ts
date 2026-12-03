@@ -9,8 +9,14 @@ import {
   inicioDaJanelaDosAvisos, linhaDeContexto, cortarTrecho, perfilVeTrechoDoComentario, rotuloDoBotaoDoAviso,
   type AlvoDoAviso, type RotuloDoBotaoDoAviso,
 } from "@/lib/avisos-contexto";
-import { dataDeHojeEmSaoPaulo } from "@/lib/datas";
+import { calcularDiasRestantes, dataDeHojeEmSaoPaulo } from "@/lib/datas";
 import { SEM_CONFERENCIA_EM_ANDAMENTO } from "@/lib/prazo-em-conferencia";
+import {
+  chaveDoMarco, ehAvisoDeEscalada, marcosDoDia, REGUA_PADRAO, textoDoAviso, validarConfiguracaoDaRegua,
+  type ConfiguracaoDaRegua, type ItemDaRegua,
+} from "@/lib/regua-prazo";
+import { SITUACOES_ABERTAS_SUBTAREFA, subtarefaAberta } from "@/lib/situacao-subtarefa";
+import type { TipoItemCobravel } from "@/lib/cobranca-regras";
 import { prisma } from "@/lib/prisma";
 import { comContextoDeUsuario, type ContextoUsuario } from "@/lib/prisma-app";
 
@@ -50,6 +56,8 @@ async function listarDestinatarios(evento: EventoNotificacao, usuarioIds: string
     if (evento === EventoNotificacao.TAREFA_CANCELADA) return perfil !== "CLIENTE";
     // A cobrança é entre a equipe e quem responde pelo item: o cliente nunca recebe.
     if (evento === EventoNotificacao.COBRANCA) return perfil !== "CLIENTE";
+    // Atraso e escalada são assunto da equipe; o escalonamento ao cliente fica para a Fase 5 (decisão 4a da Fase 6).
+    if (evento === EventoNotificacao.PRAZO_VENCIDO) return perfil !== "CLIENTE";
     return true;
   });
   // Deduplica ids e limita a consulta a contas ativas dos perfis com preferência configurada.
@@ -88,7 +96,7 @@ export async function dispararEventoNotificacao(evento: EventoNotificacao, dados
         destinatario.perfil,
       );
 
-      const reservaEnvio = evento === EventoNotificacao.PRAZO_PROXIMO ||
+      const reservaEnvio = evento === EventoNotificacao.PRAZO_PROXIMO || evento === EventoNotificacao.PRAZO_VENCIDO ||
         evento === EventoNotificacao.PEDIDO_PRAZO_RECEBIDO || evento === EventoNotificacao.PEDIDO_PRAZO_RESPONDIDO ||
         evento === EventoNotificacao.MENSAGEM_ITEM;
       if (dados.dedupeKey && reservaEnvio) {
@@ -272,68 +280,166 @@ export async function dispararNotificacaoAtribuicaoRecebida(usuarioId: string, e
   }
 }
 
-export async function dispararPrazoProximo(dias?: number, hoje = new Date()) {
-  // Parâmetro explícito facilita execuções controladas; fora delas vale a configuração global.
+type ContaDoItem = { id: string; nome: string; perfil: Perfil; ativo: boolean } | null | undefined;
+
+/** Quem responde pelo item com conta ativa: o usuário escolhido direto ou a conta ligada à pessoa envolvida. */
+function responsavelComConta(direto: ContaDoItem, daPessoa: ContaDoItem) {
+  if (direto?.ativo) return direto;
+  if (daPessoa?.ativo) return daPessoa;
+  return null;
+}
+
+type ItemNaRegua = ItemDaRegua & {
+  nome: string;
+  prazo: Date;
+  antecedencia: number;
+  url: string;
+  responsavel: { id: string; nome: string; perfil: Perfil } | null;
+};
+
+const CONTA_DO_RESPONSAVEL = { select: { id: true, nome: true, perfil: true, ativo: true } } as const;
+
+/** Configuração da régua lida do banco, com os padrões quando a linha ainda não existe. */
+export async function lerConfiguracaoDaRegua() {
   const configuracao = await prisma.configuracaoNotificacao.findUnique({ where: { id: 1 } });
-  const antecedencia = dias ?? configuracao?.diasAntecedenciaPadrao ?? 7;
+  const regua: ConfiguracaoDaRegua = {
+    antecedenciaPadrao: configuracao?.diasAntecedenciaPadrao ?? REGUA_PADRAO.antecedenciaPadrao,
+    lembreteVespera: configuracao?.lembreteVespera ?? REGUA_PADRAO.lembreteVespera,
+    avisoAtrasoACadaDias: configuracao?.avisoAtrasoACadaDias ?? REGUA_PADRAO.avisoAtrasoACadaDias,
+    escalarAdminAposDias: configuracao?.escalarAdminAposDias ?? REGUA_PADRAO.escalarAdminAposDias,
+  };
+  return {
+    regua,
+    horarioEnvio: configuracao?.horarioEnvio ?? 8,
+    reguaIniciadaEm: configuracao?.reguaIniciadaEm ?? null,
+    ultimoSucessoPrazoEm: configuracao?.ultimoSucessoPrazoEm ?? null,
+  };
+}
+
+/**
+ * Régua de avisos de prazo (Fase 6.1). Para cada tarefa e subtarefa aberta com prazo: primeiro aviso ao entrar na janela de
+ * antecedência, lembrete na véspera, aviso de atraso a cada N dias e uma escalada à administração quando o atraso passa de N dias.
+ * Cada aviso tem chave própria (`chaveDoMarco`), então rodar de novo no mesmo dia, ou em dias seguintes, não repete nada.
+ * Fica fora quem está em conferência, fechado, desativado, de projeto ou cliente desativado, e a subtarefa de tarefa fechada.
+ */
+export async function dispararReguaDePrazo(hoje = new Date()) {
+  const { regua, reguaIniciadaEm } = await lerConfiguracaoDaRegua();
   // Usa o início do dia de São Paulo para que avisos e semáforo mudem de data juntos.
   const inicio = new Date(dataDeHojeEmSaoPaulo(hoje));
-  // Item em conferência (pedido pendente com comprovante) já foi entregue: o aviso de prazo próximo não vale.
-  const whereBase: Prisma.TarefaWhereInput = { ativo: true, prazo: { gte: inicio }, status: { notIn: ["CONCLUIDO", "CANCELADO"] }, projeto: { ativo: true, cliente: { ativo: true } }, ...SEM_CONFERENCIA_EM_ANDAMENTO };
-  // A janela ampla precisa cobrir também tarefas com antecedência maior que o padrão.
-  const maiorAntecedencia = await prisma.tarefa.aggregate({ where: whereBase, _max: { diasAntecedencia: true } });
+  const tarefaAberta: Prisma.TarefaWhereInput = {
+    ativo: true, status: { notIn: ["CONCLUIDO", "CANCELADO"] }, projeto: { ativo: true, cliente: { ativo: true } },
+  };
+  // A janela cobre também as tarefas com antecedência maior que o padrão; atrasados não têm limite inferior.
+  const maiorAntecedencia = await prisma.tarefa.aggregate({ where: { ...tarefaAberta, prazo: { not: null } }, _max: { diasAntecedencia: true } });
   const fim = new Date(inicio);
-  fim.setUTCDate(fim.getUTCDate() + Math.max(antecedencia, maiorAntecedencia._max?.diasAntecedencia ?? 0));
+  fim.setUTCDate(fim.getUTCDate() + Math.max(regua.antecedenciaPadrao, maiorAntecedencia._max?.diasAntecedencia ?? 0));
   fim.setUTCHours(23, 59, 59, 999);
-  const tarefas = await prisma.tarefa.findMany({
-    where: {
-      ...whereBase,
-      prazo: { gte: inicio, lte: fim },
-    },
-    select: {
-      id: true,
-      nome: true,
-      prazo: true,
-      diasAntecedencia: true,
-      responsavel: { select: { usuario: { select: { id: true, ativo: true } } } },
-      responsavelUsuario: { select: { id: true, ativo: true } },
-    },
-  });
 
-  let processadas = 0;
-  let emailsEnviados = 0;
-  let inAppCriadas = 0;
-  let falhas = 0;
-  const administradores = await prisma.usuario.findMany({ where: { ativo: true, perfil: "ADMIN" }, select: { id: true } });
-  // Cada tarefa aplica sua antecedência própria, com o parâmetro explícito tendo prioridade.
-  const elegiveis = tarefas.filter((tarefa) => {
-    const limite = new Date(inicio);
-    limite.setUTCDate(limite.getUTCDate() + (dias ?? tarefa.diasAntecedencia ?? antecedencia));
-    limite.setUTCHours(23, 59, 59, 999);
-    return tarefa.prazo !== null && tarefa.prazo <= limite;
-  });
-  for (const tarefa of elegiveis) {
-    // O aviso vai ao responsável ativo; sem responsável elegível, vai à ADMIN.
-    const alvo = tarefa.responsavelUsuario?.ativo
-      ? [tarefa.responsavelUsuario.id]
-      : tarefa.responsavel?.usuario?.ativo
-      ? [tarefa.responsavel.usuario.id]
-      : administradores.map((administrador) => administrador.id);
-    const metricas = await dispararEventoNotificacao(EventoNotificacao.PRAZO_PROXIMO, {
-      titulo: `Prazo próximo: ${tarefa.nome}`,
-      mensagem: `A tarefa vence em ${tarefa.prazo ? new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "UTC" }).format(tarefa.prazo) : "data não definida"}.`,
-      url: `/tarefas/${tarefa.id}`,
-      entidadeId: tarefa.id,
-      alvo: { tipo: "TAREFA", id: tarefa.id },
-      dedupeKey: `prazo:${tarefa.id}:${inicio.toISOString().slice(0, 10)}`,
-      usuarioIds: alvo,
-    });
-    emailsEnviados += metricas.emailsEnviados;
-    inAppCriadas += metricas.inAppCriadas;
-    falhas += metricas.falhas;
-    processadas += 1;
+  const [tarefas, subtarefas, administradores] = await Promise.all([
+    prisma.tarefa.findMany({
+      where: { ...tarefaAberta, ...SEM_CONFERENCIA_EM_ANDAMENTO, prazo: { lte: fim } },
+      select: {
+        id: true, nome: true, prazo: true, diasAntecedencia: true,
+        responsavel: { select: { usuario: CONTA_DO_RESPONSAVEL } },
+        responsavelUsuario: CONTA_DO_RESPONSAVEL,
+      },
+      orderBy: { prazo: "asc" },
+    }),
+    // Decisão 2a: a subtarefa entra na régua com a antecedência da tarefa dela, ou a padrão.
+    prisma.subtarefa.findMany({
+      where: { ativo: true, status: { in: [...SITUACOES_ABERTAS_SUBTAREFA] }, prazo: { lte: fim }, tarefa: tarefaAberta, ...SEM_CONFERENCIA_EM_ANDAMENTO },
+      select: {
+        id: true, titulo: true, prazo: true, tarefaId: true,
+        tarefa: { select: { diasAntecedencia: true } },
+        atribuidoA: { select: { usuario: CONTA_DO_RESPONSAVEL } },
+        atribuidoAUsuario: CONTA_DO_RESPONSAVEL,
+      },
+      orderBy: { prazo: "asc" },
+    }),
+    listarAdministradoresAtivos(),
+  ]);
+
+  const itens: ItemNaRegua[] = [
+    ...tarefas.filter((t) => t.prazo).map((t) => ({
+      tipo: "TAREFA" as const, id: t.id, nome: t.nome, prazo: t.prazo as Date,
+      antecedencia: t.diasAntecedencia ?? regua.antecedenciaPadrao,
+      url: `/tarefas/${t.id}`,
+      responsavel: responsavelComConta(t.responsavelUsuario, t.responsavel?.usuario),
+    })),
+    ...subtarefas.filter((s) => s.prazo).map((s) => ({
+      tipo: "SUBTAREFA" as const, id: s.id, nome: s.titulo, prazo: s.prazo as Date,
+      antecedencia: s.tarefa.diasAntecedencia ?? regua.antecedenciaPadrao,
+      url: `/tarefas/${s.tarefaId}?subtarefa=${s.id}#subtarefa-${s.id}`,
+      responsavel: responsavelComConta(s.atribuidoAUsuario, s.atribuidoA?.usuario),
+    })),
+  ];
+
+  // Na primeira execução, os itens já atrasados além do limite viram um aviso só, em vez de um por item (seção 7 da análise).
+  const primeiraExecucao = !reguaIniciadaEm;
+  const escaladasIniciais: string[] = [];
+  const totais = { encontradas: 0, processadas: 0, emailsEnviados: 0, inAppCriadas: 0, falhas: 0 };
+
+  for (const item of itens) {
+    const marcos = marcosDoDia(calcularDiasRestantes(item.prazo, hoje), item.antecedencia, regua);
+    if (marcos.length === 0) continue;
+    totais.encontradas += 1;
+    let enviouAlgo = false;
+    for (const marco of marcos) {
+      const chave = chaveDoMarco(item, item.prazo, marco);
+      let destinatarios: string[];
+      if (marco.tipo === "escalada") {
+        // A escalada só faz sentido quando alguém fora da administração responde pelo item: sem responsável com conta, o
+        // próprio aviso de atraso já foi à administração; com a administração responsável, não há a quem escalar.
+        if (!item.responsavel || item.responsavel.perfil === "ADMIN" || administradores.length === 0) continue;
+        if (primeiraExecucao) { escaladasIniciais.push(chave); continue; }
+        destinatarios = administradores;
+      } else {
+        // O aviso vai ao responsável com conta ativa; sem ele, vai à administração.
+        destinatarios = item.responsavel ? [item.responsavel.id] : administradores;
+      }
+      const metricas = await dispararEventoNotificacao(
+        marco.tipo === "atraso" || marco.tipo === "escalada" ? EventoNotificacao.PRAZO_VENCIDO : EventoNotificacao.PRAZO_PROXIMO,
+        {
+          ...textoDoAviso({ tipo: item.tipo, nome: item.nome, prazo: item.prazo, marco, responsavel: item.responsavel?.nome }),
+          url: item.url,
+          entidadeId: item.id,
+          alvo: { tipo: item.tipo, id: item.id },
+          dedupeKey: chave,
+          usuarioIds: destinatarios,
+        },
+      );
+      totais.emailsEnviados += metricas.emailsEnviados;
+      totais.inAppCriadas += metricas.inAppCriadas;
+      totais.falhas += metricas.falhas;
+      if (metricas.emailsEnviados + metricas.inAppCriadas > 0) enviouAlgo = true;
+    }
+    if (enviouAlgo) totais.processadas += 1;
   }
-  return { encontradas: elegiveis.length, processadas, emailsEnviados, inAppCriadas, falhas };
+
+  if (primeiraExecucao) {
+    if (escaladasIniciais.length > 0) {
+      // Reserva as escaladas de cada item, para que não saiam de novo amanhã, e manda um aviso só com o total.
+      await prisma.registroEnvioPrazo.createMany({
+        data: escaladasIniciais.flatMap((chave) => administradores.map((id) => ({ chave: `${chave}:${id}` }))),
+        skipDuplicates: true,
+      });
+      const total = escaladasIniciais.length;
+      const metricas = await dispararEventoNotificacao(EventoNotificacao.PRAZO_VENCIDO, {
+        titulo: `${total} ${total === 1 ? "item atrasado" : "itens atrasados"} há mais de ${regua.escalarAdminAposDias} ${regua.escalarAdminAposDias === 1 ? "dia" : "dias"}`,
+        mensagem: "Os avisos de atraso começaram hoje. Os itens que já estavam atrasados foram reunidos neste aviso; daqui em diante, cada item que passar do limite gera um aviso próprio.",
+        url: "/tarefas?situacao=atrasado",
+        dedupeKey: `escalada-inicial:${inicio.toISOString().slice(0, 10)}`,
+        usuarioIds: administradores,
+      });
+      totais.emailsEnviados += metricas.emailsEnviados;
+      totais.inAppCriadas += metricas.inAppCriadas;
+      totais.falhas += metricas.falhas;
+    }
+    await prisma.configuracaoNotificacao.upsert({
+      where: { id: 1 }, create: { id: 1, reguaIniciadaEm: new Date() }, update: { reguaIniciadaEm: new Date() },
+    });
+  }
+  return totais;
 }
 
 export async function executarJobPrazo(hoje = new Date()) {
@@ -341,8 +447,7 @@ export async function executarJobPrazo(hoje = new Date()) {
   const inicio = new Date();
   await prisma.configuracaoNotificacao.upsert({ where: { id: 1 }, create: { id: 1, ultimaExecucaoPrazoEm: inicio, ultimaExecucaoPrazoStatus: "EM_EXECUCAO" }, update: { ultimaExecucaoPrazoEm: inicio, ultimaExecucaoPrazoStatus: "EM_EXECUCAO" } });
   try {
-    // `undefined` instrui a rotina a respeitar as antecedências de cada tarefa.
-    const resultado = await dispararPrazoProximo(undefined, hoje);
+    const resultado = await dispararReguaDePrazo(hoje);
     const sucesso = resultado.falhas === 0;
     // O último sucesso só é substituído quando todos os envios terminaram sem falhas.
     await prisma.configuracaoNotificacao.update({ where: { id: 1 }, data: {
@@ -371,6 +476,8 @@ export type AvisoComContexto = Notificacao & {
   contexto: string | null;
   trecho: string | null;
   rotuloAcao: RotuloDoBotaoDoAviso;
+  /** Escalada de item atrasado, para a administração, com o item ainda aberto: o aviso mostra "Cobrar responsável". */
+  cobrar: { tarefaId: string; tipo: TipoItemCobravel; itemId: string } | null;
 };
 
 /**
@@ -382,11 +489,11 @@ async function anexarContexto(tx: Prisma.TransactionClient, perfil: Perfil, avis
   const ids = (tipo: AlvoAviso) => [...new Set(avisos.filter((a) => a.alvoTipo === tipo && a.alvoId).map((a) => a.alvoId as string))];
   const idsSubtarefa = ids("SUBTAREFA");
   const subtarefas = idsSubtarefa.length > 0
-    ? await tx.subtarefa.findMany({ where: { id: { in: idsSubtarefa } }, select: { id: true, tarefaId: true } })
+    ? await tx.subtarefa.findMany({ where: { id: { in: idsSubtarefa } }, select: { id: true, tarefaId: true, status: true, ativo: true } })
     : [];
   const idsTarefa = [...new Set([...ids("TAREFA"), ...subtarefas.map((s) => s.tarefaId)])];
   const tarefas = idsTarefa.length > 0
-    ? await tx.tarefa.findMany({ where: { id: { in: idsTarefa } }, select: { id: true, projetoId: true } })
+    ? await tx.tarefa.findMany({ where: { id: { in: idsTarefa } }, select: { id: true, projetoId: true, status: true, ativo: true } })
     : [];
   const idsProjeto = [...new Set([...ids("PROJETO"), ...tarefas.map((t) => t.projetoId)])];
   const projetos = idsProjeto.length > 0
@@ -416,6 +523,27 @@ async function anexarContexto(tx: Prisma.TransactionClient, perfil: Perfil, avis
 
   const tarefaPorId = new Map(tarefas.map((t) => [t.id, t]));
   const tarefaDaSubtarefa = new Map(subtarefas.map((s) => [s.id, s.tarefaId]));
+  const subtarefaPorId = new Map(subtarefas.map((s) => [s.id, s]));
+  const tarefaAberta = (id: string | undefined) => {
+    const tarefa = id ? tarefaPorId.get(id) : undefined;
+    return Boolean(tarefa?.ativo && tarefa.status !== "CONCLUIDO" && tarefa.status !== "CANCELADO");
+  };
+  /**
+   * O botão só aparece na escalada, para a administração, e enquanto o item segue aberto. Quem pode cobrar, o item em conferência
+   * e o limite de 24 horas continuam sendo conferidos pela função `cobrar_responsavel`, no banco, quando o botão é usado.
+   */
+  const cobrarDoAviso = (aviso: Notificacao): AvisoComContexto["cobrar"] => {
+    if (perfil !== "ADMIN" || aviso.evento !== "PRAZO_VENCIDO" || !ehAvisoDeEscalada(aviso.dedupeKey) || !aviso.alvoId) return null;
+    if (aviso.alvoTipo === "TAREFA") {
+      return tarefaAberta(aviso.alvoId) ? { tarefaId: aviso.alvoId, tipo: "TAREFA", itemId: aviso.alvoId } : null;
+    }
+    if (aviso.alvoTipo === "SUBTAREFA") {
+      const subtarefa = subtarefaPorId.get(aviso.alvoId);
+      if (!subtarefa?.ativo || !subtarefaAberta(subtarefa.status) || !tarefaAberta(subtarefa.tarefaId)) return null;
+      return { tarefaId: subtarefa.tarefaId, tipo: "SUBTAREFA", itemId: subtarefa.id };
+    }
+    return null;
+  };
   const projetoPorId = new Map(projetos.map((p) => [p.id, p]));
   const clientePorId = new Map(clientes.map((c) => [c.id, c.razaoSocial]));
   const textoDoComentario = new Map(comentarios.map((c) => [c.id, c.texto]));
@@ -437,6 +565,7 @@ async function anexarContexto(tx: Prisma.TransactionClient, perfil: Perfil, avis
         perfil,
         pedidoPendenteComArquivos: Boolean(aviso.entidadeId && pedidosComArquivos.has(aviso.entidadeId)),
       }),
+      cobrar: cobrarDoAviso(aviso),
     };
   });
 }
@@ -505,4 +634,36 @@ export async function atualizarPreferenciaNotificacao(ctx: ContextoUsuario, perf
   // O servidor repete a checagem de ADMIN e atualiza o par único perfil/evento.
   if (ctx.perfil !== "ADMIN") throw new Error("Ação restrita ao Administrador.");
   return comContextoDeUsuario(ctx, (tx) => tx.preferenciaNotificacao.update({ where: { perfil_evento: { perfil, evento } }, data: canais }));
+}
+
+export type ConfiguracaoDaReguaNaTela = ConfiguracaoDaRegua & { horarioEnvio: number };
+
+/** A régua de avisos como a tela de Configurações mostra, lida sob o RLS de quem abre (só a administração vê a linha). */
+export async function buscarConfiguracaoDaRegua(ctx: ContextoUsuario): Promise<ConfiguracaoDaReguaNaTela> {
+  if (ctx.perfil !== "ADMIN") throw new Error("Ação restrita ao Administrador.");
+  const configuracao = await comContextoDeUsuario(ctx, (tx) => tx.configuracaoNotificacao.findUnique({ where: { id: 1 } }));
+  return {
+    antecedenciaPadrao: configuracao?.diasAntecedenciaPadrao ?? REGUA_PADRAO.antecedenciaPadrao,
+    lembreteVespera: configuracao?.lembreteVespera ?? REGUA_PADRAO.lembreteVespera,
+    avisoAtrasoACadaDias: configuracao?.avisoAtrasoACadaDias ?? REGUA_PADRAO.avisoAtrasoACadaDias,
+    escalarAdminAposDias: configuracao?.escalarAdminAposDias ?? REGUA_PADRAO.escalarAdminAposDias,
+    horarioEnvio: configuracao?.horarioEnvio ?? 8,
+  };
+}
+
+/** Salva a régua (Fase 6.1). Só a administração; o servidor repete os limites da tela, e o banco, os da CHECK. */
+export async function atualizarConfiguracaoDaRegua(ctx: ContextoUsuario, dados: ConfiguracaoDaReguaNaTela) {
+  if (ctx.perfil !== "ADMIN") throw new Error("Ação restrita ao Administrador.");
+  const erro = validarConfiguracaoDaRegua(dados);
+  if (erro) throw new Error(erro);
+  return comContextoDeUsuario(ctx, (tx) => tx.configuracaoNotificacao.update({
+    where: { id: 1 },
+    data: {
+      diasAntecedenciaPadrao: dados.antecedenciaPadrao,
+      lembreteVespera: dados.lembreteVespera,
+      avisoAtrasoACadaDias: dados.avisoAtrasoACadaDias,
+      escalarAdminAposDias: dados.escalarAdminAposDias,
+      horarioEnvio: dados.horarioEnvio,
+    },
+  }));
 }

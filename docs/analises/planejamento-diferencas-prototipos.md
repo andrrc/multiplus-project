@@ -21,7 +21,7 @@
 1. **Fase 3**, permissões do colaborador interno: **entregas A, B e C feitas em 01/12/2026** (comentários da tarefa e do projeto, aba "Da equipe" e PDF do colaborador), com a [análise aprovada](fase3-permissoes-colaborador-interno.md). A **Fase 3b** (escrita do interno em tarefas) tem [análise aprovada em 01/12/2026](fase3b-escrita-do-colaborador-interno.md), com as respostas da Talita: **3b-1 (criar tarefa e subtarefa pelo "Novo" e duplicar tarefa) feita em 02/12/2026**; **3b-2 (editar, trocar status e cartão de histórico) e 3b-3 (cancelar com motivo, cascata e aviso) feitas em 02/12/2026**, o que fecha a Fase 3b. O "Cobrar" fica na Fase 4.
 2. **Fase 4**, administração: **concluída em 03/12/2026** (histórico automático: 4a-1 e 4a-2 em 02/12; cobrar responsável: 4b-1 em 02/12; avisos com contexto: 4b-2 em 03/12; [empresa antes do perfil](fase4-empresa-antes-do-perfil.md) em 03/12). O botão "Cobrar responsável" dentro do aviso foi para a Fase 6.
 3. **Fase 7**, status "A iniciar" de subtarefa: **concluída em 03/12/2026** ([análise aprovada](fase7-subtarefa-a-iniciar.md) com as cinco recomendações). A subtarefa nasce "A iniciar" e começa pelo botão "Começar", pelo primeiro comprovante ou pelo pedido de conclusão.
-4. **Fase 6**, avisos e preferências (régua, escalonamento, resumo mensal, telefone editável).
+4. **Fase 6**, avisos e preferências: [análise aprovada em 03/12/2026](fase6-avisos-e-preferencias.md) com as sete recomendações. **6.1 (régua, atraso e escalada com "Cobrar responsável" no aviso) feita em 03/12/2026**; faltam 6.3 ("Avisos que você recebe" e tabela única), 6.4 (telefone editável) e 6.2 (resumo mensal), nesta ordem.
 5. **Fase 5**, portal do cliente. É a maior e a que mais depende da Talita; "Ver como cliente" fica por último, com análise de segurança própria.
 
 **Pendências que não são fase**
@@ -153,7 +153,7 @@ Itens: unidades e seletor, Drive, trilha de etapas e atualizações, Relatórios
 - "Ver como cliente" fica por último e com análise de segurança própria.
 
 ### Fase 6: avisos e preferências
-Itens: régua de avisos, escalonamento, resumo mensal, "Avisos que você recebe", telefone editável e o aviso de item atrasado para a administração, com o botão "Cobrar responsável" dentro do aviso (adiado da 4b-2 em 03/12/2026).
+Itens: régua de avisos, escalonamento, resumo mensal, "Avisos que você recebe", telefone editável e o aviso de item atrasado para a administração, com o botão "Cobrar responsável" dentro do aviso (adiado da 4b-2 em 03/12/2026). **6.1 feita em 03/12/2026** ([análise](fase6-avisos-e-preferencias.md), seção 10): primeiro aviso e véspera também para subtarefas, atraso a cada N dias, escalada única à administração com o botão de cobrar, cartão em Configurações e cron de hora em hora (a linha da VPS precisa ser trocada).
 - Mexe no agendador de avisos e nas notificações em tempo real. Reaproveitar as análises `agendador-avisos-prazo` e `controle-total-notificacoes`.
 
 ### Fase 7: status "A iniciar" de subtarefa
@@ -183,7 +183,7 @@ Item isolado porque muda o enum e vários cálculos (progresso, semáforo, pain�
 
 ## 5. Riscos e dependências
 
-- **Prazo:** a etapa 2 (inclusive a pausa do interno) foi feita em 23/11/2026, com a função única `src/lib/prazo-em-conferencia.ts`. O "A iniciar" da subtarefa e a régua de avisos da Fase 6 devem reaproveitá-la: o job de prazo hoje cobre só tarefas e não existe aviso de "prazo vencido".
+- **Prazo:** a etapa 2 (inclusive a pausa do interno) foi feita em 23/11/2026, com a função única `src/lib/prazo-em-conferencia.ts`. O "A iniciar" da subtarefa (Fase 7) e a régua de avisos (Fase 6.1) a reaproveitaram; a régua cobre tarefas e subtarefas e tem o aviso de prazo vencido.
 - **RLS:** todo item que amplia leitura (Da equipe, Quem acessa, Relatórios) exige testar o perfil negado. Itens de portal têm risco de vazar dado interno.
 - **Migrations:** o timestamp de cada migration nova precisa ser posterior à última da `origin/staging`; migration publicada é imutável.
 - **Dependência de respostas:** as Fases 2, 4, 5 e 6 só andam depois da Fase 0.

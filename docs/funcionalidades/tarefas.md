@@ -443,21 +443,22 @@ O botão **Exportar PDF** (Minhas tarefas, Meus projetos e a página do projeto)
 ### T9. Aviso de prazo próximo (RF-007)
 
 **Como funciona.**
-- **O que dispara:** tarefas que vencem dentro da antecedência configurada geram um aviso
-  no sistema e por e-mail.
+- **O que dispara:** desde a Fase 6.1, a régua de avisos ([notificacoes.md](notificacoes.md), N3):
+  primeiro aviso na antecedência, lembrete na véspera, aviso de atraso a cada N dias e escalada à
+  administração. Vale para tarefas e subtarefas.
 - **Exclusões:** tarefas concluídas, canceladas ou inativas não geram aviso.
 - **Destinatário:** o responsável recebe o aviso. Sem responsável com acesso, o aviso vai
   para a Administradora.
 - **Configuração:** a antecedência padrão é de 7 dias e pode ser alterada em
-  Notificações. O valor definido na tarefa prevalece; sem valor próprio, aplica-se o
+  Configurações → Prazos e avisos, com o resto da régua. O valor definido na tarefa prevalece; sem valor próprio, aplica-se o
   padrão global.
 
 **Detalhes técnicos.**
-- **Código:** `dispararPrazoProximo` (`src/lib/notificacoes.ts`), exposto em
+- **Código:** `dispararReguaDePrazo` (`src/lib/notificacoes.ts`, regras em `src/lib/regua-prazo.ts`), exposto em
   `GET /api/jobs/notificacoes-prazo`. Exige `Authorization: Bearer $CRON_SECRET`.
-- **Deduplicação:** um aviso por tarefa, dia e destinatário; cobre e-mail e in-app.
-- **Execução:** endpoint autenticado por `CRON_SECRET`; procedimento diário às 08:00
-  (horário de Brasília) em `ops/README.md`. A página `/notificacoes` mostra tentativas e
+- **Deduplicação:** um aviso por item, prazo, marco da régua e destinatário; cobre e-mail e in-app.
+- **Execução:** endpoint autenticado por `CRON_SECRET`; cron de hora em hora em
+  `ops/README.md`; a régua roda uma vez por dia a partir do horário escolhido (07:00, 08:00 ou 09:00). A página `/notificacoes` mostra tentativas e
   contagens do último sucesso.
 - **Situação atual:** código pronto; ativação manual do cron na VPS pendente.
 

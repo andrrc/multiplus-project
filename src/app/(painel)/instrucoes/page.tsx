@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { EXTENSAO_POR_TIPO, type TipoComprovante } from "@/lib/comprovantes-arquivos";
 import { buscarInstrucoesDoExterno } from "@/lib/instrucoes";
 import { linkWhatsApp, urlDeIncorporacao, urlHttps } from "@/lib/instrucoes-regras";
+import { lerConfiguracaoDaRegua } from "@/lib/notificacoes";
+import { fraseDosAvisosDePrazo } from "@/lib/regua-prazo";
 import { exigirAcessoARota } from "@/server/auth/contexto";
 import { botaoSecundarioPequeno } from "@/ui/botoes";
 import { Avatar } from "@/ui/cartao";
@@ -68,7 +70,7 @@ function BotaoWhatsApp({ telefone, nome }: { telefone: string | null; nome: stri
 
 export default async function InstrucoesPage() {
   const ctx = await exigirAcessoARota("/instrucoes");
-  const { configuracao, modelos, contatos } = await buscarInstrucoesDoExterno(ctx);
+  const [{ configuracao, modelos, contatos }, { regua }] = await Promise.all([buscarInstrucoesDoExterno(ctx), lerConfiguracaoDaRegua()]);
   const video = configuracao.videoUrl ? urlDeIncorporacao(configuracao.videoUrl) : null;
   const politica = configuracao.politicaPrivacidadeUrl ? urlHttps(configuracao.politicaPrivacidadeUrl) : null;
   const { contatoGeralNome, contatoGeralTelefone, contatoGeralEmail } = configuracao;
@@ -125,7 +127,7 @@ export default async function InstrucoesPage() {
 
         <Secao id="prazos" titulo="Prazos e avisos">
           <ul className={LISTA}>
-            <li>Você recebe avisos por e-mail e no sistema quando uma tarefa é atribuída a você e quando o prazo se aproxima.</li>
+            <li>{fraseDosAvisosDePrazo(regua)}</li>
             <li>O prazo para de contar no momento em que você envia o comprovante.</li>
             <li>Se não puder cumprir, use &ldquo;Não consigo cumprir este prazo&rdquo; na tarefa, de preferência antes do vencimento. Você pode pedir mais prazo ou informar um impedimento.</li>
           </ul>
