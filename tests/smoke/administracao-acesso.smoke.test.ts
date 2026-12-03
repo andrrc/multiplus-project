@@ -88,6 +88,7 @@ describe("criar usuário interno → convite → definir senha → login → tel
       nome: "Joana Colaboradora",
       email: "joana.smoke-admacesso@teste.local",
       perfil: "ADMIN_INTERNO",
+      empresa: { tipo: "EQUIPE" },
       atribuicoes: [{ entidadeTipo: "PROJETO", entidadeId: projeto.id }],
     });
 
@@ -156,6 +157,7 @@ describe("criar usuário interno → convite → definir senha → login → tel
       nome: "Sem Atribuição",
       email: "semvinculo.smoke@teste.local",
       perfil: "ADMIN_INTERNO",
+      empresa: { tipo: "EQUIPE" },
       atribuicoes: [],
     });
     expect(criacao.sucesso).toBe(true);
@@ -175,11 +177,16 @@ describe("RF-040 — falha do Resend não impede a criação do usuário", () =>
     const ctxAdmin = await criarAdmin("talita.smoke-resend@teste.local");
 
     emailMock.mockRejectedValueOnce(new Error("Resend indisponível"));
+    // O externo pertence a uma empresa cliente (Fase 4).
+    const empresa = await ownerDb.cliente.create({
+      data: { tipo: "PESSOA_JURIDICA", razaoSocial: "Empresa do Convite", cnpj: "11222333000181", segmento: "Indústria", origemContato: "Indicação" },
+    });
 
     const criacao = await criarUsuarioInterno(ctxAdmin, {
       nome: "Pessoa Convidada",
       email: "convidada.smoke@teste.local",
       perfil: "ADMIN_EXTERNO",
+      empresa: { tipo: "CLIENTE", clienteId: empresa.id },
       atribuicoes: [],
     });
 

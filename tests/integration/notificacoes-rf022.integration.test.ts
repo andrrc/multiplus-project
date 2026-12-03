@@ -30,8 +30,9 @@ beforeEach(async () => {
   await limparFixtures();
   vi.clearAllMocks();
   const admin = await ownerDb.usuario.create({ data: { nome: "Talita RF022", email: "talita.rf022@teste.local", perfil: "ADMIN" } });
-  const externo = await ownerDb.usuario.create({ data: { nome: "Externo RF022", email: "externo.rf022@teste.local", perfil: "ADMIN_EXTERNO" } });
   const cliente = await ownerDb.cliente.create({ data: { razaoSocial: "Cliente RF022 Ltda", cnpj: "22333444000192", segmento: "Indústria", origemContato: "Indicação" } });
+  // Externo da empresa do projeto (Fase 4, empresa antes do perfil): só assim recebe itens novos.
+  const externo = await ownerDb.usuario.create({ data: { nome: "Externo RF022", email: "externo.rf022@teste.local", perfil: "ADMIN_EXTERNO", pessoaEnvolvida: { create: { clienteId: cliente.id, nome: "Externo RF022" } } } });
   const projeto = await ownerDb.projeto.create({ data: { clienteId: cliente.id, nome: "Projeto RF022" } });
   const tarefa = await ownerDb.tarefa.create({ data: { projetoId: projeto.id, nome: "Tarefa RF022" } });
   adminId = admin.id;

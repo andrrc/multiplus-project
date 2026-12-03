@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache";
 import type { EntidadeTipo, Perfil } from "@prisma/client";
 import { exigirAdmin } from "@/server/auth/contexto";
 import { criarUsuarioInterno, type AtribuicaoInput } from "@/lib/usuarios";
+import { lerEscolhaEmpresa } from "@/lib/empresa-usuario";
+import { MENSAGENS_RECUSA_USUARIO } from "../mensagens";
 import type { EstadoFormularioUsuario } from "../usuario-form";
 
 const PERFIS_VALIDOS: Perfil[] = ["ADMIN", "ADMIN_INTERNO", "ADMIN_EXTERNO"];
@@ -28,13 +30,21 @@ export async function criarUsuarioAction(
 ): Promise<EstadoFormularioUsuario> {
   const ctx = await exigirAdmin();
 
+  // A empresa vem antes do perfil (Fase 4). O servidor confere a combinação e se o cliente existe e está ativo.
+  const empresa = lerEscolhaEmpresa(formData.get("empresa"));
+  if (!empresa) return { erro: "Escolha a empresa.", campo: "empresa" };
+
   const perfil = PERFIS_VALIDOS.find((p) => p === formData.get("perfil"));
   if (!perfil) return { erro: "Escolha um perfil de acesso." };
+
+  const pessoaEnvolvidaId = String(formData.get("pessoaEnvolvidaId") ?? "").trim();
 
   const resultado = await criarUsuarioInterno(ctx, {
     nome: String(formData.get("nome") ?? ""),
     email: String(formData.get("email") ?? ""),
     perfil,
+    empresa,
+    ...(pessoaEnvolvidaId ? { pessoaEnvolvidaId } : {}),
     cargo: String(formData.get("cargo") ?? ""),
     telefone: String(formData.get("telefone") ?? ""),
     // O formulário só envia o documento do tipo escolhido; o outro vem vazio e é
@@ -45,30 +55,10 @@ export async function criarUsuarioAction(
     atribuicoes: lerAtribuicoes(formData),
   });
 
-  if (!resultado.sucesso) {
-    // O erro de e-mail duplicado volta marcado no campo para a tela não perder o resto do
-    // formulário preenchido (estado A2 do PDD).
-    const mensagens: Record<typeof resultado.motivo, EstadoFormularioUsuario> = {
-      sem_permissao: { erro: "Ação restrita ao Administrador." },
-      nome_obrigatorio: { erro: "Informe o nome.", campo: "nome" },
-      email_invalido: { erro: "E-mail inválido.", campo: "email" },
-      email_duplicado: { erro: "Já existe um usuário com esse e-mail.", campo: "email" },
-      perfil_invalido: { erro: "Escolha um perfil de acesso." },
-      atribuicao_incompativel: {
-        erro: "As atribuições não correspondem à granularidade do perfil escolhido.",
-      },
-      cpf_invalido: { erro: "CPF inválido.", campo: "cpf" },
-      cnpj_invalido: { erro: "CNPJ inválido.", campo: "cnpj" },
-      cpf_e_cnpj: {
-        erro: "Informe CPF ou CNPJ, não os dois — a pessoa é física ou jurídica.",
-        campo: "cpf",
-      },
-      telefone_invalido: { erro: "O celular deve ter DDD e 9 dígitos.", campo: "telefone" },
-    };
-    return mensagens[resultado.motivo];
-  }
+  if (!resultado.sucesso) return MENSAGENS_RECUSA_USUARIO[resultado.motivo];
 
   revalidatePath("/usuarios");
+  if (empresa.tipo === "CLIENTE") revalidatePath(`/clientes/${empresa.clienteId}`);
 
   // RF-040 — falha no envio do convite não desfaz a criação: o usuário existe e a Tela A1
   // oferece "Reenviar convite". A listagem mostra o status "Pendente de ativação" de

@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import type { Perfil } from "@prisma/client";
 import { exigirAcessoARota } from "@/server/auth/contexto";
 import {
+  buscarEmpresaDoUsuario,
   buscarUsuario,
   granularidadeDoPerfil,
   listarAtribuicoesDetalhadas,
@@ -105,9 +106,12 @@ export default async function DetalheUsuarioPage({
   if (!usuario) notFound();
 
   const granularidade = granularidadeDoPerfil(usuario.perfil);
+  // O externo só recebe tarefas da própria empresa (Fase 4); sem empresa, nenhuma nova até a administração escolher uma.
+  const empresaDoExterno = usuario.perfil === "ADMIN_EXTERNO" ? await buscarEmpresaDoUsuario(ctx, id) : null;
+  const semEmpresa = usuario.perfil === "ADMIN_EXTERNO" && !empresaDoExterno;
   const [atribuicoes, opcoes] = await Promise.all([
     listarAtribuicoesDetalhadas(ctx, id),
-    listarOpcoesDeAtribuicao(ctx, usuario.perfil),
+    semEmpresa ? [] : listarOpcoesDeAtribuicao(ctx, usuario.perfil, empresaDoExterno?.clienteId),
   ]);
 
   const jaAtribuidos = new Set(atribuicoes.map((a) => a.entidadeId));
@@ -135,6 +139,11 @@ export default async function DetalheUsuarioPage({
         <span className="text-sm font-medium text-ink">{NOME_PERFIL[usuario.perfil]}</span>
         <StatusPonto status={status}>{ROTULO_STATUS[status]}</StatusPonto>
         <span className="text-[13.5px] text-cinza">{GRANULARIDADE[usuario.perfil]}</span>
+        {usuario.perfil === "ADMIN_EXTERNO" && (
+          empresaDoExterno
+            ? <span className="text-[13.5px] text-cinza">Empresa: {empresaDoExterno.nome}</span>
+            : <Etiqueta tom="atencao">Sem empresa</Etiqueta>
+        )}
         {/* Só a administração chega a esta página; o último acesso de outras pessoas não sai daqui. */}
         <span className="text-[13.5px] text-cinza">
           Último acesso: {descreverUltimoAcesso({ ultimoAcessoEm: usuario.ultimoAcessoEm, temSenha: usuario.senhaHash !== null })}
@@ -184,9 +193,8 @@ export default async function DetalheUsuarioPage({
 
       {atribuicoesRemovidas && (
         <p className="mt-5 rounded-cartao border border-ambar/25 bg-ambar-cl px-4 py-3 text-[14.5px] text-ambar">
-          A troca de perfil removeu {atribuicoesRemovidas}{" "}
-          {Number(atribuicoesRemovidas) === 1 ? "atribuição que não correspondia" : "atribuições que não correspondiam"}{" "}
-          à nova granularidade.
+          A troca de perfil ou de empresa removeu {atribuicoesRemovidas}{" "}
+          {Number(atribuicoesRemovidas) === 1 ? "atribuição que não valia mais" : "atribuições que não valiam mais"}.
         </p>
       )}
 
@@ -212,6 +220,14 @@ export default async function DetalheUsuarioPage({
               </ul>
             )}
 
+            {semEmpresa && (
+              <p className="mt-4 rounded-cartao border border-ambar/25 bg-ambar-cl px-5 py-4 text-[14.5px] text-ambar">
+                Este colaborador externo ainda não tem empresa. As atribuições atuais continuam valendo, mas uma nova só pode
+                ser feita depois de escolher a empresa em{" "}
+                <Link href={`/usuarios/${id}/editar`} className="font-medium underline">Editar</Link>.
+              </p>
+            )}
+
             <div className="mt-4">
               <AdicionarAtribuicao
                 usuarioId={id}
@@ -219,7 +235,9 @@ export default async function DetalheUsuarioPage({
                 vazioTexto={
                   granularidade === "PROJETO"
                     ? "Não há projetos disponíveis para atribuir. O módulo de Projetos entra na próxima sprint."
-                    : "Não há tarefas disponíveis para atribuir. O módulo de Tarefas entra na próxima sprint."
+                    : semEmpresa
+                      ? "Escolha a empresa deste colaborador para atribuir tarefas."
+                      : `Não há outras tarefas de ${empresaDoExterno?.nome ?? "esta empresa"} para atribuir.`
                 }
               />
             </div>

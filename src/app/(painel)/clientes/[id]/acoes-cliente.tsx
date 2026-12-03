@@ -12,7 +12,6 @@ import {
   adicionarDocumentoAction,
   adicionarPessoaEnvolvidaAction,
   criarAcessoAction,
-  criarAcessoPessoaEnvolvidaAction,
   definirAcessoAtivoAction,
   definirAtivoAction,
   reenviarConviteClienteAction,
@@ -569,33 +568,3 @@ export function BotaoDesativar({
   );
 }
 
-/** RF-033 — "criar acesso depois" pra Pessoa Envolvida cadastrada sem acesso (tem_acesso = não). */
-export function BotaoCriarAcessoPessoaEnvolvida({
-  clienteId,
-  pessoaEnvolvidaId,
-}: {
-  clienteId: string;
-  pessoaEnvolvidaId: string;
-}) {
-  const [pendente, startTransition] = useTransition();
-  const [erro, setErro] = useState<string | null>(null);
-
-  return (
-    <span>
-      <button
-        type="button"
-        disabled={pendente}
-        onClick={() =>
-          startTransition(async () => {
-            const resultado = await criarAcessoPessoaEnvolvidaAction(clienteId, pessoaEnvolvidaId);
-            setErro(resultado.erro ?? null);
-          })
-        }
-        className="text-[13px] font-medium text-azul-esc hover:underline disabled:opacity-60"
-      >
-        {pendente ? "Criando…" : "Criar acesso"}
-      </button>
-      {erro && <p className="mt-1 text-[13px] text-critico">{erro}</p>}
-    </span>
-  );
-}

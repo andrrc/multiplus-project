@@ -19,7 +19,7 @@
 
 **Ainda não iniciadas, na ordem recomendada.** Cada uma começa por análise aprovada, antes do código:
 1. **Fase 3**, permissões do colaborador interno: **entregas A, B e C feitas em 01/12/2026** (comentários da tarefa e do projeto, aba "Da equipe" e PDF do colaborador), com a [análise aprovada](fase3-permissoes-colaborador-interno.md). A **Fase 3b** (escrita do interno em tarefas) tem [análise aprovada em 01/12/2026](fase3b-escrita-do-colaborador-interno.md), com as respostas da Talita: **3b-1 (criar tarefa e subtarefa pelo "Novo" e duplicar tarefa) feita em 02/12/2026**; **3b-2 (editar, trocar status e cartão de histórico) e 3b-3 (cancelar com motivo, cascata e aviso) feitas em 02/12/2026**, o que fecha a Fase 3b. O "Cobrar" fica na Fase 4.
-2. **Fase 4**, administração (**histórico automático: 4a-1 e 4a-2 feitas em 02/12/2026; cobrar responsável: 4b-1 feita em 02/12/2026**; avisos com contexto e o botão de cobrar dentro dos avisos, empresa antes do perfil).
+2. **Fase 4**, administração: **concluída em 03/12/2026** (histórico automático: 4a-1 e 4a-2 em 02/12; cobrar responsável: 4b-1 em 02/12; avisos com contexto: 4b-2 em 03/12; [empresa antes do perfil](fase4-empresa-antes-do-perfil.md) em 03/12). O botão "Cobrar responsável" dentro do aviso foi para a Fase 6.
 3. **Fase 7**, status "A iniciar" de subtarefa (a Talita confirmou que precisa).
 4. **Fase 6**, avisos e preferências (régua, escalonamento, resumo mensal, telefone editável).
 5. **Fase 5**, portal do cliente. É a maior e a que mais depende da Talita; "Ver como cliente" fica por último, com análise de segurança própria.
@@ -66,7 +66,7 @@ Regras que valem para todas as fases (AGENTS.md): trabalhar na `staging`, um com
 | Histórico automático junto dos comentários | B (**4a-1 e 4a-2 feitas em 02/12/2026**) | [Análise aprovada](fase4-historico-automatico.md). A 4a-1 grava por gatilho no banco o que muda em projeto, tarefa e subtarefa (status, prazo, responsável, nome, descrição, desativar), com o autor da sessão ou "Sistema", e mostra o cartão no projeto e na tarefa. A 4a-2 junta histórico e comentários numa linha do tempo ("Comentários e histórico", filtro Tudo / Comentários / Histórico), com os eventos de conclusão, pedido de prazo e documento. |
 | Duplicar projeto | **Feito em 23/11/2026** | Só a administração. Cria "Cópia de <nome>" no mesmo cliente, com as tarefas e subtarefas ativas em estado inicial, sem datas, responsáveis, recorrência, comprovantes enviados, pedidos, comentários, documentos, valor nem proposta. A numeração vem dos gatilhos existentes e não há migration nem aviso. A subtarefa nasce "Em andamento" até a Fase 7. |
 | Usuários: "Último acesso" | **Feito em 18/11/2026** | Gravado no login, visível só à administração ([análise](ultimo-acesso-e-cadastro-incompleto.md)). A data é a do login, não a do último uso. |
-| Usuários: lista única de clientes e externos e filtro por empresa | **Já existia** (16/11/2026) | A lista mostra clientes e externos, com coluna Empresa e filtro por empresa. Falta só escolher a empresa antes do perfil no cadastro (B/D). |
+| Usuários: lista única de clientes e externos e filtro por empresa | **Já existia** (16/11/2026); **empresa antes do perfil feita em 03/12/2026** | A lista mostra clientes e externos, com coluna Empresa e filtro por empresa. [Análise aprovada](fase4-empresa-antes-do-perfil.md) com as seis recomendações: a empresa do externo é o cliente da pessoa envolvida dele (sem coluna nova); o cadastro pede a empresa primeiro e ela limita perfis e tarefas; o externo só recebe tarefas da própria empresa, conferido no servidor e por gatilhos no banco; externo antigo aparece como "Sem empresa" e não recebe item novo até a empresa ser escolhida; o perfil Cliente continua nascendo na ficha; o "Criar acesso" da ficha abre o mesmo formulário. |
 | Clientes: filtro "Cadastro incompleto" | **Feito em 18/11/2026** | Sem segmento ou sem cidade, como no protótipo. |
 | Configurações: régua de avisos, escalonamento, resumo mensal | B/C | Mexe no agendador e nas notificações. Fase própria. |
 
@@ -145,7 +145,7 @@ Itens: abas "Minhas / Da equipe", Exportar PDF do colaborador, "Novo" com mais o
 ### Fase 4: administração (dado novo)
 Itens: histórico automático, cobrar responsável, avisos com contexto e ações diretas, duplicar projeto e escolha da empresa antes do perfil no cadastro de usuário. ("Cadastro incompleto" e "Último acesso" foram feitos em 18/11/2026, e "Duplicar projeto" em 23/11/2026.)
 - Começar pelo histórico automático, porque avisos com contexto e outros itens podem reaproveitá-lo.
-- Usuários com empresa exige modelo definido antes (classe D).
+- Usuários com empresa exige modelo definido antes (classe D). **Feito em 03/12/2026** ([análise](fase4-empresa-antes-do-perfil.md)); com ele, a Fase 4 está concluída.
 
 ### Fase 5: portal do cliente
 Itens: unidades e seletor, Drive, trilha de etapas e atualizações, Relatórios e "Gerar relatório", "Ver como cliente".

@@ -171,8 +171,9 @@ projeto e tarefa passaram a usar o mesmo cartão.
 e `SecaoNumerada` em `src/ui/campo.tsx`. As permissões e as ações não mudaram. A jornada de `tests/browser/jornadas.spec.ts`
 abre a lista e o cadastro no desktop e a 375 px.
 
-**Pendências desta área.** Escolha da empresa antes do perfil no cadastro. A lista única com clientes e externos, o filtro por
-empresa (16/11/2026) e o "Último acesso" (18/11/2026) já existem.
+**Pendências desta área.** Nenhuma. A lista única com clientes e externos, o filtro por empresa (16/11/2026), o "Último
+acesso" (18/11/2026) e a escolha da empresa antes do perfil no cadastro (03/12/2026, coberta por
+`tests/browser/empresa-do-usuario.spec.ts`) já existem.
 
 ### Avisos e agenda
 

@@ -193,27 +193,3 @@ export async function definirAtivoAction(
   return {};
 }
 
-export async function criarAcessoPessoaEnvolvidaAction(
-  clienteId: string,
-  pessoaEnvolvidaId: string,
-): Promise<EstadoCriarAcesso> {
-  const ctx = await exigirAdmin();
-
-  const barrado = await barrarClienteDesativado(ctx, clienteId, "criar o acesso");
-  if (barrado) return barrado;
-
-  const resultado = await criarAcessoPessoaEnvolvida(pessoaEnvolvidaId);
-  if (!resultado.sucesso) {
-    const mensagens: Record<typeof resultado.motivo, string> = {
-      nao_encontrada: "Cadastre um e-mail para essa pessoa antes de criar o acesso.",
-      ja_tem_acesso: "Essa pessoa já tem acesso.",
-      ja_existe: "Já existe um usuário cadastrado com esse e-mail.",
-      cliente_desativado:
-        "Este cliente está desativado. Reative-o antes de criar o acesso.",
-    };
-    return { erro: mensagens[resultado.motivo] };
-  }
-
-  revalidatePath(`/clientes/${clienteId}`);
-  return {};
-}

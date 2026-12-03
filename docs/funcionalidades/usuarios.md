@@ -56,7 +56,9 @@ A listagem administrativa apresenta uma tabela no desktop e cartões no celular,
 ### U2. Criar usuário e enviar convite (RF-030)
 
 **Como funciona.**
-- **Cadastro:** a Administradora informa nome, e-mail, perfil e dados complementares.
+- **Cadastro:** a Administradora informa nome, e-mail, **empresa**, perfil e dados complementares.
+- **Empresa antes do perfil (03/12/2026, [análise](../analises/fase4-empresa-antes-do-perfil.md)):** a empresa vem no passo 1 e limita os perfis. Múltiplus Ambiental (equipe): Administração e Colaborador interno. Empresa cliente: Colaborador externo e Cliente. O perfil Cliente não é criado aqui: a tela leva à ficha do cliente. O rodapé resume o acesso ("Carlos Souza verá 1 tarefa de Indústria Alfa Ltda.").
+- **Externo:** a empresa dele é o cliente da pessoa envolvida ligada ao usuário (ADR-007). O cadastro cria essa pessoa envolvida na mesma transação, ou reaproveita uma sem acesso do mesmo cliente com o mesmo e-mail. O "Criar acesso" da ficha do cliente abre este formulário com a pessoa preenchida e a empresa travada.
 - O telefone opcional é tratado como celular brasileiro: máscara `(DD) XXXXX-XXXX`, com
   suporte a colagem com `+55` e validação de 11 dígitos no servidor.
 - **Convite:** o usuário recebe um e-mail para definir a senha, com link válido por
@@ -70,7 +72,10 @@ A listagem administrativa apresenta uma tabela no desktop e cartões no celular,
 - **Telefone:** usa `CampoTelefone` (`src/ui/campo-telefone.tsx`) e a validação
   `validarTelefoneCelular` (`src/lib/formatacao.ts`).
 - **Funções:** `criarUsuarioInterno`, `reenviarConvite`, `gerarLinkConvite` e
-  `enviarConviteDefinicaoSenha`.
+  `enviarConviteDefinicaoSenha`. A regra da empresa fica em `src/lib/empresa-usuario.ts` (perfis por empresa,
+  situação do externo diante de um projeto e o texto do resumo); as mensagens de recusa, em `usuarios/mensagens.ts`.
+- **Edição:** `atualizarUsuario` também troca a empresa. A troca remove as atribuições de tarefa de outro cliente,
+  deixa a pessoa envolvida antiga sem acesso e é recusada enquanto o usuário for responsável por item de outro cliente.
 - **Token:** o banco guarda só o hash. O link novo invalida o anterior.
 - **Testes:** `administracao-acesso.smoke.test.ts`, que cobre o fluxo completo, a falha
   de envio, o reenvio e o link manual.
@@ -90,7 +95,11 @@ A listagem administrativa apresenta uma tabela no desktop e cartões no celular,
   e `granularidadeDoPerfil`.
 - **Regras:**
   - projeto só para `ADMIN_INTERNO` e tarefa só para `ADMIN_EXTERNO`;
-  - nada para `ADMIN` ou `CLIENTE`.
+  - nada para `ADMIN` ou `CLIENTE`;
+  - **o externo só recebe tarefas da própria empresa (03/12/2026).** A lista de opções mostra só as tarefas desse
+    cliente; o servidor recusa a de outro cliente e a do externo sem empresa; os gatilhos da migration
+    `20261203140000_empresa_do_colaborador_externo` recusam a de outro cliente também na escrita direta, inclusive como
+    responsável de tarefa ou subtarefa. Teste: `empresa-do-externo.integration.test.ts`.
 - **Testes:**
   - `usuarios-rn007.integration.test.ts`, com 29 casos que cobrem serviço e RLS,
     granularidade e escrita direta recusada;
@@ -136,13 +145,14 @@ A listagem administrativa apresenta uma tabela no desktop e cartões no celular,
 | # | Situação | Efeito |
 |---|---|---|
 | — | Não há limitação conhecida para desativação ou atualização de perfil durante uma sessão aberta. | — |
-| L1 | A lista e o cadastro seguem o protótipo `07-usuarios`. | Falta a escolha da empresa antes do perfil no cadastro: depende de regra nova. |
+| L1 | Externos cadastrados antes de 03/12/2026 não têm empresa. | Aparecem como "Sem empresa" na lista e na ficha, mantêm as atribuições que já tinham e não recebem item novo até a administração escolher a empresa na edição. O banco não os recusa: só o servidor. |
 | L2 | "Último acesso" é a data do **login**, não do último uso. | A sessão dura vários dias: quem continua logado aparece com a data de quando entrou. Registrar também a atividade é uma alternativa descrita na [análise](../analises/ultimo-acesso-e-cadastro-incompleto.md). |
 
 ## Histórico de alterações
 
 | Data | Commit | Alteração |
 |---|---|---|
+| 2026-12-03 | este commit | Empresa antes do perfil no cadastro e na edição; externo só recebe tarefas da própria empresa, conferido no servidor e por gatilhos no banco ([análise](../analises/fase4-empresa-antes-do-perfil.md)) |
 | 2026-11-18 | este commit | Coluna "Último acesso" na lista e na ficha ([análise](../analises/ultimo-acesso-e-cadastro-incompleto.md)) |
 | 2026-11-16 | este commit | Lista com coluna e filtro de empresa, busca por empresa e acessos de cliente em modo leitura |
 | 2026-11-11 | este commit | Adaptar a listagem responsiva de usuários |

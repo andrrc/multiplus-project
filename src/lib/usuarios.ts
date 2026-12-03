@@ -1,7 +1,7 @@
 /**
  * Biblioteca de domínio `usuarios`. Reúne funções reutilizáveis desta área; os comentários junto às funções explicam validações, decisões e efeitos específicos de cada operação.
  */
-import type { EntidadeTipo, Perfil } from "@prisma/client";
+import type { EntidadeTipo, Perfil, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { comContextoDeUsuario, type ContextoUsuario } from "@/lib/prisma-app";
 import { dispararNotificacaoAtribuicaoRecebida } from "@/lib/notificacoes";
@@ -14,6 +14,7 @@ import { normalizarCnpj, validarCnpj } from "@/lib/cnpj";
 import { hashSenha, verificarSenha } from "@/lib/senha";
 import { validarPoliticaSenha } from "@/lib/politica-senha";
 import { validarTelefoneCelular } from "@/lib/formatacao";
+import { perfilPermitidoNaEmpresa, situacaoDoExterno, type EscolhaEmpresa } from "@/lib/empresa-usuario";
 
 /**
  * RF-040 — status de acesso exibido na Tela A1. Derivado, não persistido: "pendente" é
@@ -171,6 +172,41 @@ export async function buscarUsuario(ctx: ContextoUsuario, usuarioId: string) {
   );
 }
 
+/** Empresa do externo: o cliente da pessoa envolvida dele; `null` para a equipe ou o externo sem empresa. */
+export async function buscarEmpresaDoUsuario(ctx: ContextoUsuario, usuarioId: string): Promise<{ clienteId: string; nome: string } | null> {
+  if (ctx.perfil !== "ADMIN") return null;
+  const usuario = await comContextoDeUsuario(ctx, (tx) =>
+    tx.usuario.findUnique({
+      where: { id: usuarioId },
+      select: { pessoaEnvolvida: { select: { cliente: { select: { id: true, razaoSocial: true } } } } },
+    }),
+  );
+  const cliente = usuario?.pessoaEnvolvida?.cliente;
+  return cliente ? { clienteId: cliente.id, nome: cliente.razaoSocial } : null;
+}
+
+export type EmpresaDoCadastro = { id: string; nome: string };
+
+/** Clientes ativos que podem ser escolhidos como empresa no cadastro, em ordem alfabética. */
+export async function listarEmpresasDoCadastro(ctx: ContextoUsuario): Promise<EmpresaDoCadastro[]> {
+  if (ctx.perfil !== "ADMIN") return [];
+  const clientes = await comContextoDeUsuario(ctx, (tx) =>
+    tx.cliente.findMany({ where: { ativo: true }, select: { id: true, razaoSocial: true }, orderBy: { razaoSocial: "asc" } }),
+  );
+  return clientes.map((c) => ({ id: c.id, nome: c.razaoSocial }));
+}
+
+/** "Dar acesso" da ficha do cliente: a pessoa envolvida ativa, ainda sem acesso, que vai virar colaborador externo. */
+export async function buscarPessoaParaAcesso(ctx: ContextoUsuario, pessoaEnvolvidaId: string) {
+  if (ctx.perfil !== "ADMIN") return null;
+  return comContextoDeUsuario(ctx, (tx) =>
+    tx.pessoaEnvolvida.findFirst({
+      where: { id: pessoaEnvolvidaId, ativo: true, usuario: null, cliente: { ativo: true } },
+      select: { id: true, clienteId: true, nome: true, email: true, telefone: true, cpf: true, cnpj: true },
+    }),
+  );
+}
+
 export type AtribuicaoInput = { entidadeTipo: EntidadeTipo; entidadeId: string };
 
 /**
@@ -194,6 +230,10 @@ export type NovoUsuarioInput = {
   email: string;
   perfil: Perfil;
   atribuicoes: AtribuicaoInput[];
+  /** Empresa escolhida no passo 1 (Fase 4): a equipe da Múltiplus ou um cliente. Para o externo, é o cliente da pessoa envolvida. */
+  empresa: EscolhaEmpresa;
+  /** "Dar acesso" da ficha do cliente: a pessoa envolvida que vira este externo, em vez de criar outra. */
+  pessoaEnvolvidaId?: string;
 } & DadosCadastraisUsuario;
 
 export type MotivoRecusaUsuario =
@@ -206,7 +246,13 @@ export type MotivoRecusaUsuario =
   | "cpf_invalido"
   | "cnpj_invalido"
   | "cpf_e_cnpj"
-  | "telefone_invalido";
+  | "telefone_invalido"
+  | "empresa_invalida"
+  | "perfil_fora_da_empresa"
+  | "atribuicao_de_outra_empresa"
+  | "pessoa_invalida"
+  | "responsavel_em_outra_empresa"
+  | "nao_encontrado";
 
 /**
  * RF-030/RF-040 — normaliza os dados de cadastro para persistir: em branco vira
@@ -267,6 +313,41 @@ function validarDadosUsuario(
   return null;
 }
 
+/** Cliente ativo escolhido como empresa. Desativado não recebe pessoas novas (RF-039). */
+async function clienteAtivo(clienteId: string): Promise<boolean> {
+  return (await prisma.cliente.count({ where: { id: clienteId, ativo: true } })) > 0;
+}
+
+/** Alguma das tarefas não é de projeto do cliente (ou não existe): o externo só recebe tarefas da própria empresa. */
+async function haTarefaForaDoCliente(tarefaIds: string[], clienteId: string): Promise<boolean> {
+  const ids = [...new Set(tarefaIds)];
+  if (ids.length === 0) return false;
+  return (await prisma.tarefa.count({ where: { id: { in: ids }, projeto: { clienteId } } })) !== ids.length;
+}
+
+/** Pessoa envolvida ativa do cliente, com o mesmo e-mail e ainda sem acesso: é reaproveitada em vez de duplicada. */
+function pessoaSemAcessoComEmail(db: Prisma.TransactionClient, clienteId: string, email: string) {
+  return db.pessoaEnvolvida.findFirst({
+    where: { clienteId, ativo: true, usuario: null, email: { equals: email, mode: "insensitive" } },
+    select: { id: true, email: true },
+    orderBy: { criadoEm: "asc" },
+  });
+}
+
+/** Pessoa envolvida criada junto com o externo, com os dados do formulário (PJ quando veio CNPJ). */
+function dadosDaNovaPessoa(clienteId: string, nome: string, email: string, cadastrais: ReturnType<typeof limparDadosCadastrais>) {
+  return {
+    clienteId,
+    tipo: cadastrais.cnpj ? ("EMPRESA" as const) : ("PESSOA" as const),
+    nome: nome.trim(),
+    email,
+    telefone: cadastrais.telefone ?? null,
+    cpf: cadastrais.cnpj ? null : cadastrais.cpf ?? null,
+    cnpj: cadastrais.cnpj ?? null,
+    temAcesso: true,
+  };
+}
+
 /**
  * RF-030 / RF-040 / RF-041 — cria o usuário interno, grava as atribuições e dispara o
  * convite de definição de senha.
@@ -284,18 +365,44 @@ export async function criarUsuarioInterno(
 
   const erro = validarDadosUsuario(dados);
   if (erro) return { sucesso: false, motivo: erro };
+  // Fase 4: a empresa vem antes do perfil e limita os perfis. O perfil Cliente nunca chega aqui (já recusado acima): ele é criado
+  // na ficha do cliente (decisão 4a).
+  if (dados.empresa.tipo === "SEM_EMPRESA") return { sucesso: false, motivo: "empresa_invalida" };
+  if (!perfilPermitidoNaEmpresa(dados.perfil, dados.empresa)) return { sucesso: false, motivo: "perfil_fora_da_empresa" };
+  if (dados.empresa.tipo === "EQUIPE" && dados.pessoaEnvolvidaId) return { sucesso: false, motivo: "pessoa_invalida" };
 
   const email = dados.email.trim().toLowerCase();
   const existente = await prisma.usuario.findUnique({ where: { email } });
   if (existente) return { sucesso: false, motivo: "email_duplicado" };
 
-  const usuario = await prisma.usuario.create({
-    data: {
-      nome: dados.nome.trim(),
-      email,
-      perfil: dados.perfil,
-      ...limparDadosCadastrais(dados),
-    },
+  const clienteId = dados.empresa.tipo === "CLIENTE" ? dados.empresa.clienteId : null;
+  let pessoa: { id: string; email: string | null } | null = null;
+  if (clienteId) {
+    if (!(await clienteAtivo(clienteId))) return { sucesso: false, motivo: "empresa_invalida" };
+    const tarefas = dados.atribuicoes.filter((a) => a.entidadeTipo === "TAREFA").map((a) => a.entidadeId);
+    if (await haTarefaForaDoCliente(tarefas, clienteId)) return { sucesso: false, motivo: "atribuicao_de_outra_empresa" };
+    pessoa = dados.pessoaEnvolvidaId
+      ? await prisma.pessoaEnvolvida.findFirst({
+          where: { id: dados.pessoaEnvolvidaId, clienteId, ativo: true, usuario: null },
+          select: { id: true, email: true },
+        })
+      : await pessoaSemAcessoComEmail(prisma, clienteId, email);
+    if (dados.pessoaEnvolvidaId && !pessoa) return { sucesso: false, motivo: "pessoa_invalida" };
+  }
+
+  const cadastrais = limparDadosCadastrais(dados);
+  // O externo nasce ligado a uma pessoa envolvida do cliente (decisão 1a): a que veio do "Dar acesso" da ficha, uma já cadastrada
+  // com o mesmo e-mail e sem acesso, ou uma nova. Usuário e pessoa são gravados juntos.
+  const usuario = await prisma.$transaction(async (tx) => {
+    let pessoaEnvolvidaId: string | undefined;
+    if (clienteId) {
+      pessoaEnvolvidaId = pessoa
+        ? (await tx.pessoaEnvolvida.update({ where: { id: pessoa.id }, data: { temAcesso: true, ...(pessoa.email ? {} : { email }) } })).id
+        : (await tx.pessoaEnvolvida.create({ data: dadosDaNovaPessoa(clienteId, dados.nome, email, cadastrais) })).id;
+    }
+    return tx.usuario.create({
+      data: { nome: dados.nome.trim(), email, perfil: dados.perfil, ...cadastrais, pessoaEnvolvidaId },
+    });
   });
 
   if (dados.atribuicoes.length > 0) {
@@ -318,6 +425,8 @@ export type AtualizarUsuarioInput = {
   nome: string;
   email: string;
   perfil: Perfil;
+  /** Empresa do passo 1. "Sem empresa" só vale para o externo antigo que ainda não tem uma (decisão 3a). */
+  empresa: EscolhaEmpresa;
 } & DadosCadastraisUsuario;
 
 export type ResultadoAtualizarUsuario =
@@ -342,6 +451,7 @@ export async function atualizarUsuario(
 
   const erro = validarDadosUsuario({ ...dados, atribuicoes: [] });
   if (erro) return { sucesso: false, motivo: erro };
+  if (!perfilPermitidoNaEmpresa(dados.perfil, dados.empresa)) return { sucesso: false, motivo: "perfil_fora_da_empresa" };
 
   const email = dados.email.trim().toLowerCase();
   const donoDoEmail = await prisma.usuario.findUnique({ where: { email } });
@@ -349,15 +459,58 @@ export async function atualizarUsuario(
     return { sucesso: false, motivo: "email_duplicado" };
   }
 
+  const atual = await prisma.usuario.findUnique({
+    where: { id: usuarioId },
+    select: { perfil: true, pessoaEnvolvidaId: true, pessoaEnvolvida: { select: { clienteId: true } } },
+  });
+  if (!atual) return { sucesso: false, motivo: "nao_encontrado" };
+  // "Sem empresa" só mantém o externo antigo como está; ninguém passa a ficar sem empresa.
+  if (dados.empresa.tipo === "SEM_EMPRESA" && (atual.perfil !== "ADMIN_EXTERNO" || atual.pessoaEnvolvidaId)) {
+    return { sucesso: false, motivo: "empresa_invalida" };
+  }
+
+  // Decisão 5a: trocar a empresa (ou virar externo) liga a pessoa a outra pessoa envolvida e tira as atribuições de fora dela. Quem
+  // ainda é responsável direto por item de outra empresa precisa trocar de responsável antes, senão continuaria vendo esses itens.
+  const novoCliente = dados.empresa.tipo === "CLIENTE" ? dados.empresa.clienteId : null;
+  const trocaDeEmpresa = dados.perfil === "ADMIN_EXTERNO" && novoCliente !== null && novoCliente !== (atual.pessoaEnvolvida?.clienteId ?? null);
+  let pessoaReaproveitada: { id: string; email: string | null } | null = null;
+  if (trocaDeEmpresa && novoCliente) {
+    if (!(await clienteAtivo(novoCliente))) return { sucesso: false, motivo: "empresa_invalida" };
+    const [tarefas, subtarefas] = await Promise.all([
+      prisma.tarefa.count({ where: { responsavelUsuarioId: usuarioId, projeto: { clienteId: { not: novoCliente } } } }),
+      prisma.subtarefa.count({ where: { atribuidoAUsuarioId: usuarioId, tarefa: { projeto: { clienteId: { not: novoCliente } } } } }),
+    ]);
+    if (tarefas + subtarefas > 0) return { sucesso: false, motivo: "responsavel_em_outra_empresa" };
+    pessoaReaproveitada = await pessoaSemAcessoComEmail(prisma, novoCliente, email);
+  }
+  const deixaAPessoa = atual.pessoaEnvolvidaId !== null && (dados.perfil !== "ADMIN_EXTERNO" || trocaDeEmpresa);
+
   const granularidade = granularidadeDoPerfil(dados.perfil);
+  const cadastrais = limparDadosCadastrais(dados);
 
   const atribuicoesRemovidas = await comContextoDeUsuario(ctx, async (tx) => {
+    // A pessoa envolvida antiga não é apagada (RF-039): só deixa de ter acesso.
+    if (deixaAPessoa && atual.pessoaEnvolvidaId) {
+      await tx.usuario.update({ where: { id: usuarioId }, data: { pessoaEnvolvidaId: null } });
+      await tx.pessoaEnvolvida.updateMany({ where: { id: atual.pessoaEnvolvidaId }, data: { temAcesso: false } });
+    }
+    let novaPessoaId: string | undefined;
+    if (trocaDeEmpresa && novoCliente) {
+      novaPessoaId = pessoaReaproveitada
+        ? (await tx.pessoaEnvolvida.update({
+            where: { id: pessoaReaproveitada.id },
+            data: { temAcesso: true, ...(pessoaReaproveitada.email ? {} : { email }) },
+          })).id
+        : (await tx.pessoaEnvolvida.create({ data: dadosDaNovaPessoa(novoCliente, dados.nome, email, cadastrais) })).id;
+    }
+
     await tx.usuario.update({
       where: { id: usuarioId },
       data: {
         nome: dados.nome.trim(),
         email,
         perfil: dados.perfil,
+        ...(novaPessoaId ? { pessoaEnvolvidaId: novaPessoaId } : {}),
         // `?? null` e não `undefined`: apagar o conteúdo de um campo no formulário precisa
         // limpar a coluna, e `undefined` faria o Prisma ignorar o campo, mantendo o valor
         // antigo — o campo voltaria preenchido depois de a pessoa apagá-lo e salvar.
@@ -376,7 +529,17 @@ export async function atualizarUsuario(
         ...(granularidade ? { entidadeTipo: { not: granularidade } } : {}),
       },
     });
-    return count;
+    // O externo com empresa fica só com as tarefas dela.
+    if (dados.perfil !== "ADMIN_EXTERNO" || !novoCliente) return count;
+    const tarefasAtribuidas = await tx.atribuicao.findMany({ where: { usuarioId, entidadeTipo: "TAREFA" }, select: { entidadeId: true } });
+    const daEmpresa = new Set((await tx.tarefa.findMany({
+      where: { id: { in: tarefasAtribuidas.map((a) => a.entidadeId) }, projeto: { clienteId: novoCliente } },
+      select: { id: true },
+    })).map((t) => t.id));
+    const fora = tarefasAtribuidas.map((a) => a.entidadeId).filter((id) => !daEmpresa.has(id));
+    if (fora.length === 0) return count;
+    const removidas = await tx.atribuicao.deleteMany({ where: { usuarioId, entidadeTipo: "TAREFA", entidadeId: { in: fora } } });
+    return count + removidas.count;
   });
 
   return { sucesso: true, atribuicoesRemovidas };
@@ -544,6 +707,8 @@ export type OpcaoAtribuicao = {
   nome: string;
   /** Usado para agrupar as opções por cliente na Tela A2. */
   cliente: string;
+  /** Para o formulário mostrar ao externo só as tarefas da empresa escolhida. */
+  clienteId: string;
   /** Só para TAREFA — o PDD agrupa as tarefas por cliente > projeto. */
   projeto?: string;
 };
@@ -559,6 +724,8 @@ export type OpcaoAtribuicao = {
 export async function listarOpcoesDeAtribuicao(
   ctx: ContextoUsuario,
   perfil: Perfil,
+  /** Só as tarefas deste cliente: a empresa do externo (Fase 4). */
+  clienteId?: string,
 ): Promise<OpcaoAtribuicao[]> {
   if (ctx.perfil !== "ADMIN") return [];
 
@@ -569,7 +736,7 @@ export async function listarOpcoesDeAtribuicao(
     if (granularidade === "PROJETO") {
       const projetos = await tx.projeto.findMany({
         where: { cliente: { ativo: true } },
-        select: { id: true, nome: true, cliente: { select: { razaoSocial: true } } },
+        select: { id: true, nome: true, cliente: { select: { id: true, razaoSocial: true } } },
         orderBy: { nome: "asc" },
       });
       return projetos.map((p) => ({
@@ -577,15 +744,16 @@ export async function listarOpcoesDeAtribuicao(
         entidadeId: p.id,
         nome: p.nome,
         cliente: p.cliente.razaoSocial,
+        clienteId: p.cliente.id,
       }));
     }
 
     const tarefas = await tx.tarefa.findMany({
-      where: { projeto: { cliente: { ativo: true } } },
+      where: { projeto: { cliente: { ativo: true }, ...(clienteId ? { clienteId } : {}) } },
       select: {
         id: true,
         nome: true,
-        projeto: { select: { nome: true, cliente: { select: { razaoSocial: true } } } },
+        projeto: { select: { nome: true, cliente: { select: { id: true, razaoSocial: true } } } },
       },
       orderBy: { nome: "asc" },
     });
@@ -594,6 +762,7 @@ export async function listarOpcoesDeAtribuicao(
       entidadeId: t.id,
       nome: t.nome,
       cliente: t.projeto.cliente.razaoSocial,
+      clienteId: t.projeto.cliente.id,
       projeto: t.projeto.nome,
     }));
   });
@@ -603,7 +772,7 @@ export type ResultadoAtribuicao =
   | { sucesso: true }
   | {
       sucesso: false;
-      motivo: "sem_permissao" | "nao_encontrado" | "incompativel_com_perfil" | "automatica";
+      motivo: "sem_permissao" | "nao_encontrado" | "incompativel_com_perfil" | "automatica" | "sem_empresa" | "outra_empresa";
     };
 
 /** RF-041 — vincula manualmente um usuário a um projeto (Interno) ou a uma tarefa (Externo). */
@@ -615,12 +784,22 @@ export async function adicionarAtribuicao(
   if (ctx.perfil !== "ADMIN") return { sucesso: false, motivo: "sem_permissao" };
 
   const usuario = await comContextoDeUsuario(ctx, (tx) =>
-    tx.usuario.findUnique({ where: { id: usuarioId }, select: { perfil: true } }),
+    tx.usuario.findUnique({ where: { id: usuarioId }, select: { perfil: true, pessoaEnvolvida: { select: { clienteId: true } } } }),
   );
   if (!usuario) return { sucesso: false, motivo: "nao_encontrado" };
 
   if (granularidadeDoPerfil(usuario.perfil) !== entrada.entidadeTipo) {
     return { sucesso: false, motivo: "incompativel_com_perfil" };
+  }
+
+  // Fase 4: o externo só recebe tarefas da própria empresa; sem empresa, nenhuma nova (decisão 3a). O gatilho do banco confere de novo.
+  if (entrada.entidadeTipo === "TAREFA") {
+    const tarefa = await comContextoDeUsuario(ctx, (tx) =>
+      tx.tarefa.findUnique({ where: { id: entrada.entidadeId }, select: { projeto: { select: { clienteId: true } } } }),
+    );
+    if (!tarefa) return { sucesso: false, motivo: "nao_encontrado" };
+    const situacao = situacaoDoExterno(usuario.pessoaEnvolvida?.clienteId, tarefa.projeto.clienteId);
+    if (situacao !== "ok") return { sucesso: false, motivo: situacao };
   }
 
   const { count } = await comContextoDeUsuario(ctx, (tx) =>

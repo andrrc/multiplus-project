@@ -7,6 +7,7 @@ import { revalidatePath } from "next/cache";
 import type { EntidadeTipo } from "@prisma/client";
 import { exigirAdmin } from "@/server/auth/contexto";
 import { adicionarAtribuicao } from "@/lib/usuarios";
+import { MENSAGENS_EMPRESA_DO_EXTERNO } from "../mensagens";
 
 export type EstadoAtribuicao = { erro?: string; sucessoEm?: number };
 
@@ -34,6 +35,7 @@ export async function adicionarAtribuicaoAction(
       incompativel_com_perfil:
         "Colaborador Interno é atribuído por projeto e Externo por tarefa (RN-005).",
       automatica: "Esta atribuição é automática.",
+      ...MENSAGENS_EMPRESA_DO_EXTERNO,
     };
     return { erro: mensagens[resultado.motivo] };
   }

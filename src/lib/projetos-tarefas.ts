@@ -23,6 +23,7 @@ import { situacaoDaTarefaDoColaborador, situacaoDoEnvio } from "@/lib/comprovant
 import { dispararNotificacaoAtribuicaoRecebida } from "@/lib/notificacoes";
 import { validarUrlHttp } from "@/lib/validacao-url";
 import { contaDaPessoaComAcesso, exigirResponsavelDoProjeto } from "@/lib/escrita-do-interno";
+import { MENSAGEM_OUTRA_EMPRESA, MENSAGEM_SEM_EMPRESA, situacaoDoExterno } from "@/lib/empresa-usuario";
 
 export type DadosProjeto = {
   clienteId: string;
@@ -931,11 +932,33 @@ async function sincronizarAtribuicaoAutomatica(
   return null;
 }
 
+/**
+ * Fase 4: o colaborador externo só atua em projetos da própria empresa (o cliente da pessoa envolvida dele). O externo antigo,
+ * sem empresa, mantém o que já tinha, mas não recebe item novo (decisão 3a). Os gatilhos do banco conferem de novo a empresa.
+ */
+async function conferirEmpresaDoExterno(
+  tx: Prisma.TransactionClient,
+  usuarioId: string,
+  projetoId: string,
+  novo: boolean,
+): Promise<void> {
+  const [usuario, projeto] = await Promise.all([
+    tx.usuario.findUnique({ where: { id: usuarioId }, select: { perfil: true, pessoaEnvolvida: { select: { clienteId: true } } } }),
+    tx.projeto.findUnique({ where: { id: projetoId }, select: { clienteId: true } }),
+  ]);
+  if (usuario?.perfil !== "ADMIN_EXTERNO" || !projeto) return;
+  const situacao = situacaoDoExterno(usuario.pessoaEnvolvida?.clienteId, projeto.clienteId);
+  if (situacao === "outra_empresa") throw new Error(MENSAGEM_OUTRA_EMPRESA);
+  if (situacao === "sem_empresa" && novo) throw new Error(MENSAGEM_SEM_EMPRESA);
+}
+
 async function validarResponsavel(
   tx: Prisma.TransactionClient,
   projetoId: string,
   pessoaEnvolvidaId: string | null | undefined,
   usuarioId: string | null | undefined,
+  /** Responsável da equipe antes da edição: manter o mesmo externo sem empresa não é atribuição nova. */
+  anteriorUsuarioId: string | null = null,
 ): Promise<void> {
   // Uma tarefa pode ter responsável de cliente ou da equipe, nunca os dois simultaneamente.
   if (pessoaEnvolvidaId && usuarioId) throw new Error("Informe apenas um tipo de responsável.");
@@ -952,6 +975,7 @@ async function validarResponsavel(
       select: { id: true },
     });
     if (!usuario) throw new Error("O responsável da equipe não está ativo ou não possui perfil de colaborador.");
+    await conferirEmpresaDoExterno(tx, usuarioId, projetoId, usuarioId !== anteriorUsuarioId);
   }
 }
 
@@ -961,6 +985,10 @@ async function validarResponsavelSubtarefa(
   tarefaId: string,
   pessoaEnvolvidaId: string | null | undefined,
   usuarioId: string | null | undefined,
+  /** Responsável da equipe antes da edição: manter o mesmo externo sem empresa não é atribuição nova. */
+  anteriorUsuarioId: string | null = null,
+  /** O externo que cria a própria subtarefa não está recebendo nada novo de outra pessoa. */
+  exigirEmpresa = true,
 ): Promise<void> {
   if (!pessoaEnvolvidaId && !usuarioId) throw new Error("Selecione o responsável pela subtarefa.");
   if (pessoaEnvolvidaId && usuarioId) throw new Error("Informe apenas um responsável pela subtarefa.");
@@ -983,6 +1011,8 @@ async function validarResponsavelSubtarefa(
       select: { id: true },
     });
     if (!usuario) throw new Error("O responsável da equipe não está ativo ou não possui perfil de colaborador.");
+    const tarefa = await tx.tarefa.findUnique({ where: { id: tarefaId }, select: { projetoId: true } });
+    if (tarefa) await conferirEmpresaDoExterno(tx, usuarioId, tarefa.projetoId, exigirEmpresa && usuarioId !== anteriorUsuarioId);
   }
 }
 
@@ -1162,7 +1192,7 @@ export async function atualizarTarefa(
   const resultado = await comContextoDeUsuario(ctx, async (tx) => {
     // Guarda vínculos anteriores para remover acessos obsoletos e notificar novos responsáveis.
     const anterior = await tx.tarefa.findUniqueOrThrow({ where: { id: tarefaId }, select: { responsavelId: true, responsavelUsuarioId: true, projetoId: true } });
-    await validarResponsavel(tx, anterior.projetoId, dados.responsavelId, dados.responsavelUsuarioId);
+    await validarResponsavel(tx, anterior.projetoId, dados.responsavelId, dados.responsavelUsuarioId, anterior.responsavelUsuarioId);
     const tarefa = await tx.tarefa.update({
       where: { id: tarefaId },
       data: {
@@ -1259,7 +1289,7 @@ export async function criarSubtarefa(ctx: ContextoUsuario, dados: DadosSubtarefa
     // Normaliza e cria etiquetas no mesmo contexto transacional da subtarefa.
     const etiquetas = await salvarEtiquetasSubtarefa(tx, dados.etiquetas ?? [], dados.novasEtiquetas ?? []);
     // O interno não lê a tabela de usuários: a função do banco acima já conferiu o responsável.
-    if (ctx.perfil !== "ADMIN_INTERNO") await validarResponsavelSubtarefa(tx, dados.tarefaId, responsavelId, responsavelUsuarioId);
+    if (ctx.perfil !== "ADMIN_INTERNO") await validarResponsavelSubtarefa(tx, dados.tarefaId, responsavelId, responsavelUsuarioId, null, ehAdministrador);
     else if (!responsavelId && !responsavelUsuarioId) throw new Error("Selecione o responsável pela subtarefa.");
     const subtarefa = await tx.subtarefa.create({
       data: {
@@ -1304,7 +1334,7 @@ export async function atualizarSubtarefa(
     // Compara as contas resolvidas, mesmo quando um vínculo é pessoa e o outro é usuário.
     const usuarioResponsavelAnterior = await usuarioDaResponsabilidadeSubtarefa(tx, atual.atribuidoAId, atual.atribuidoAUsuarioId);
     const etiquetas = await salvarEtiquetasSubtarefa(tx, dados.etiquetas ?? [], dados.novasEtiquetas ?? []);
-    await validarResponsavelSubtarefa(tx, atual.tarefaId, dados.atribuidoAId, dados.atribuidoAUsuarioId);
+    await validarResponsavelSubtarefa(tx, atual.tarefaId, dados.atribuidoAId, dados.atribuidoAUsuarioId, atual.atribuidoAUsuarioId);
     const subtarefa = await tx.subtarefa.update({
       where: { id: subtarefaId },
       data: {
@@ -1334,7 +1364,7 @@ export async function atualizarResponsavelSubtarefa(ctx: ContextoUsuario, subtar
   const resultado = await comContextoDeUsuario(ctx, async (tx) => {
     const atual = await tx.subtarefa.findUniqueOrThrow({ where: { id: subtarefaId }, select: { tarefaId: true, atribuidoAId: true, atribuidoAUsuarioId: true } });
     const usuarioResponsavelAnterior = await usuarioDaResponsabilidadeSubtarefa(tx, atual.atribuidoAId, atual.atribuidoAUsuarioId);
-    await validarResponsavelSubtarefa(tx, atual.tarefaId, atribuidoAId, atribuidoAUsuarioId);
+    await validarResponsavelSubtarefa(tx, atual.tarefaId, atribuidoAId, atribuidoAUsuarioId, atual.atribuidoAUsuarioId);
     const subtarefa = await tx.subtarefa.update({ where: { id: subtarefaId }, data: { atribuidoAId, atribuidoAUsuarioId } });
     const usuarioResponsavelNovo = await usuarioDaResponsabilidadeSubtarefa(tx, subtarefa.atribuidoAId, subtarefa.atribuidoAUsuarioId);
     return { subtarefa, usuarioResponsavelNovo: usuarioResponsavelAnterior !== usuarioResponsavelNovo ? usuarioResponsavelNovo : null };

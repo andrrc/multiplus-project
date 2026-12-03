@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { exigirAdmin } from "@/server/auth/contexto";
 import { definirAtivo } from "@/lib/desativacao";
 import { gerarLinkConvite, reenviarConvite, removerAtribuicao } from "@/lib/usuarios";
+import { MENSAGENS_EMPRESA_DO_EXTERNO } from "./mensagens";
 
 export type EstadoAcaoUsuario = { erro?: string; mensagem?: string };
 export type EstadoLinkConvite = { erro?: string; link?: string };
@@ -86,6 +87,7 @@ export async function removerAtribuicaoAction(
       incompativel_com_perfil: "Esta atribuição não corresponde ao perfil do usuário.",
       automatica:
         "Esta atribuição vem de a pessoa ser responsável pela tarefa. Troque o responsável da tarefa para removê-la.",
+      ...MENSAGENS_EMPRESA_DO_EXTERNO,
     };
     return { erro: mensagens[resultado.motivo] };
   }

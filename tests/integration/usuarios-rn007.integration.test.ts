@@ -116,6 +116,7 @@ describe("RN-007 — escrita em Usuario e Atribuicao é só do Administrador", (
       nome: "Intruso",
       email: "intruso.rn007@teste.local",
       perfil: "ADMIN_INTERNO",
+      empresa: { tipo: "EQUIPE" as const },
       atribuicoes: [],
     });
 
@@ -128,6 +129,7 @@ describe("RN-007 — escrita em Usuario e Atribuicao é só do Administrador", (
       nome: "Talita alterada",
       email: "talita.rn007@teste.local",
       perfil: "ADMIN",
+      empresa: { tipo: "EQUIPE" as const },
     });
 
     expect(resultado).toEqual({ sucesso: false, motivo: "sem_permissao" });
@@ -176,6 +178,7 @@ describe("RN-005 — granularidade da atribuição", () => {
       nome: "Externo",
       email: "externo.rn007@teste.local",
       perfil: "ADMIN_EXTERNO",
+      empresa: { tipo: "CLIENTE" as const, clienteId: f.clienteId },
       atribuicoes: [{ entidadeTipo: "PROJETO", entidadeId: f.projetoId }],
     });
 
@@ -187,6 +190,7 @@ describe("RN-005 — granularidade da atribuição", () => {
       nome: "Outro admin",
       email: "outroadmin.rn007@teste.local",
       perfil: "ADMIN",
+      empresa: { tipo: "EQUIPE" as const },
       atribuicoes: [{ entidadeTipo: "PROJETO", entidadeId: f.projetoId }],
     });
 
@@ -203,6 +207,7 @@ describe("RN-005 — granularidade da atribuição", () => {
       nome: "Interno",
       email: "interno.rn007@teste.local",
       perfil: "ADMIN_EXTERNO",
+      empresa: { tipo: "CLIENTE" as const, clienteId: f.clienteId },
     });
 
     expect(resultado).toEqual({ sucesso: true, atribuicoesRemovidas: 1 });
@@ -216,6 +221,7 @@ describe("RF-040 — e-mail único", () => {
       nome: "Duplicado",
       email: "interno.rn007@teste.local",
       perfil: "ADMIN_INTERNO",
+      empresa: { tipo: "EQUIPE" as const },
       atribuicoes: [],
     });
 
@@ -228,6 +234,7 @@ describe("RF-040 — e-mail único", () => {
       nome: "Maiúsculo",
       email: "INTERNO.RN007@TESTE.LOCAL",
       perfil: "ADMIN_INTERNO",
+      empresa: { tipo: "EQUIPE" as const },
       atribuicoes: [],
     });
 
@@ -241,6 +248,7 @@ describe("RF-030/RF-040 — campos de cadastro", () => {
       nome: "Bióloga",
       email: "biologa.cadastro@teste.local",
       perfil: "ADMIN_INTERNO",
+      empresa: { tipo: "EQUIPE" as const },
       atribuicoes: [],
       cargo: "Bióloga",
       telefone: "(19) 99999-0000",
@@ -266,6 +274,7 @@ describe("RF-030/RF-040 — campos de cadastro", () => {
       nome: "Sem extras",
       email: "semextras.cadastro@teste.local",
       perfil: "ADMIN_INTERNO",
+      empresa: { tipo: "EQUIPE" as const },
       atribuicoes: [],
       cargo: "   ",
       telefone: "",
@@ -290,6 +299,7 @@ describe("RF-030/RF-040 — campos de cadastro", () => {
       nome: "Consultoria Terceirizada",
       email: "consultoria.cadastro@teste.local",
       perfil: "ADMIN_EXTERNO",
+      empresa: { tipo: "CLIENTE" as const, clienteId: f.clienteId },
       atribuicoes: [],
       cnpj: "11.222.333/0001-81",
     });
@@ -309,6 +319,7 @@ describe("RF-030/RF-040 — campos de cadastro", () => {
       nome: "CPF ruim",
       email: "cpfruim.cadastro@teste.local",
       perfil: "ADMIN_INTERNO",
+      empresa: { tipo: "EQUIPE" as const },
       atribuicoes: [],
       cpf: "111.111.111-11",
     });
@@ -318,6 +329,7 @@ describe("RF-030/RF-040 — campos de cadastro", () => {
       nome: "CNPJ ruim",
       email: "cnpjruim.cadastro@teste.local",
       perfil: "ADMIN_EXTERNO",
+      empresa: { tipo: "CLIENTE" as const, clienteId: f.clienteId },
       atribuicoes: [],
       cnpj: "11.111.111/1111-11",
     });
@@ -335,6 +347,7 @@ describe("RF-030/RF-040 — campos de cadastro", () => {
       nome: "Os dois",
       email: "osdois.cadastro@teste.local",
       perfil: "ADMIN_INTERNO",
+      empresa: { tipo: "EQUIPE" as const },
       atribuicoes: [],
       cpf: "111.444.777-35",
       cnpj: "11.222.333/0001-81",
@@ -348,6 +361,7 @@ describe("RF-030/RF-040 — campos de cadastro", () => {
       nome: "Com cargo",
       email: "comcargo.cadastro@teste.local",
       perfil: "ADMIN_INTERNO",
+      empresa: { tipo: "EQUIPE" as const },
       atribuicoes: [],
       cargo: "Estagiário",
       telefone: "(19) 98888-0000",
@@ -361,6 +375,7 @@ describe("RF-030/RF-040 — campos de cadastro", () => {
       nome: "Com cargo",
       email: "comcargo.cadastro@teste.local",
       perfil: "ADMIN_INTERNO",
+      empresa: { tipo: "EQUIPE" as const },
       cargo: "",
       telefone: "",
     });
@@ -377,6 +392,7 @@ describe("RF-030/RF-040 — campos de cadastro", () => {
       nome: "Pessoa Qualquer",
       email: "qualquer.cadastro@teste.local",
       perfil: "ADMIN_INTERNO",
+      empresa: { tipo: "EQUIPE" as const },
       atribuicoes: [],
       cargo: "Engenheira Ambiental",
     });
@@ -484,6 +500,7 @@ describe("RF-041 — usuário sem atribuição não enxerga nada ao entrar", () 
       nome: "Recém-criado",
       email: "recem.rn007@teste.local",
       perfil: "ADMIN_INTERNO",
+      empresa: { tipo: "EQUIPE" as const },
       atribuicoes: [],
     });
     expect(resultado.sucesso).toBe(true);

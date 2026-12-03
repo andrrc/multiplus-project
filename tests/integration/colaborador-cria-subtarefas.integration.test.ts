@@ -21,8 +21,9 @@ beforeAll(async () => {
 
   const [usuarioAdmin, usuarioResponsavel, usuarioOutro] = await Promise.all([
     ownerDb.usuario.create({ data: { nome: "Talita", email: "talita.permissao-subtarefa@teste.local", perfil: "ADMIN" } }),
-    ownerDb.usuario.create({ data: { nome: "Colaborador responsável", email: "responsavel.permissao-subtarefa@teste.local", perfil: "ADMIN_EXTERNO" } }),
-    ownerDb.usuario.create({ data: { nome: "Outro colaborador", email: "outro.permissao-subtarefa@teste.local", perfil: "ADMIN_EXTERNO" } }),
+    // Externos da empresa do projeto (Fase 4, empresa antes do perfil): só assim recebem itens novos.
+    ownerDb.usuario.create({ data: { nome: "Colaborador responsável", email: "responsavel.permissao-subtarefa@teste.local", perfil: "ADMIN_EXTERNO", pessoaEnvolvida: { create: { clienteId: cliente.id, nome: "Colaborador responsável" } } } }),
+    ownerDb.usuario.create({ data: { nome: "Outro colaborador", email: "outro.permissao-subtarefa@teste.local", perfil: "ADMIN_EXTERNO", pessoaEnvolvida: { create: { clienteId: cliente.id, nome: "Outro colaborador" } } } }),
   ]);
   admin.usuarioId = usuarioAdmin.id;
   responsavel.usuarioId = usuarioResponsavel.id;

@@ -250,7 +250,7 @@ describe("CRUD protegido no servidor", () => {
 
   it("colaborador externo responsável só por subtarefa vê o mesmo contexto restrito", async () => {
     const externoDireto = await ownerDb.usuario.create({
-      data: { nome: "Externo de subtarefa", email: "externo-subtarefa@teste.local", perfil: "ADMIN_EXTERNO" },
+      data: { nome: "Externo de subtarefa", email: "externo-subtarefa@teste.local", perfil: "ADMIN_EXTERNO", pessoaEnvolvida: { create: { clienteId: cliente.id, nome: "Externo de subtarefa" } } },
     });
     const projetoExterno = await criarProjeto(ctxAdmin(), { clienteId: cliente.id, nome: "Projeto de subtarefa externa" });
     const minhaTarefa = await criarTarefa(ctxAdmin(), { projetoId: projetoExterno.id, nome: "Tarefa visível ao externo", prazo: data("2026-09-10") });

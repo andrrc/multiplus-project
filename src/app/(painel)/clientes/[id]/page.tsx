@@ -18,7 +18,6 @@ import {
   FormularioDocumento,
   FormularioPessoaEnvolvida,
   BotaoCriarAcesso,
-  BotaoCriarAcessoPessoaEnvolvida,
   BotaoReenviarConviteCliente,
   BotaoAlternarAcesso,
   BotaoDesativar,
@@ -228,7 +227,10 @@ export default async function DetalheClientePage({
                         <span className="text-[13px] text-faint">Sem acesso</span>
                       )}
                       {!pessoa.temAcesso && souAdmin && cliente.ativo && pessoa.ativo && (
-                        <BotaoCriarAcessoPessoaEnvolvida clienteId={id} pessoaEnvolvidaId={pessoa.id} />
+                        // Fase 4 (decisão 6a): o acesso nasce no mesmo formulário da tela Usuários, com a empresa e a pessoa preenchidas.
+                        <Link href={`/usuarios/novo?pessoa=${pessoa.id}`} className="text-[13px] font-medium text-azul-esc hover:underline">
+                          Criar acesso
+                        </Link>
                       )}
                       {souAdmin && cliente.ativo && (
                         <BotaoDesativar

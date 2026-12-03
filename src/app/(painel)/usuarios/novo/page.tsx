@@ -1,16 +1,25 @@
 import { exigirAcessoARota } from "@/server/auth/contexto";
-import { listarOpcoesDeAtribuicao } from "@/lib/usuarios";
+import { buscarPessoaParaAcesso, listarEmpresasDoCadastro, listarOpcoesDeAtribuicao } from "@/lib/usuarios";
 import { UsuarioForm } from "../usuario-form";
 import { criarUsuarioAction } from "./actions";
 
-export default async function NovoUsuarioPage() {
+export default async function NovoUsuarioPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ pessoa?: string }>;
+}) {
   const ctx = await exigirAcessoARota("/usuarios");
+  const { pessoa: pessoaId } = await searchParams;
 
-  // As duas listas vêm de uma vez porque a troca de perfil acontece no cliente; buscar de
-  // novo a cada troca faria o formulário piscar para mostrar, hoje, duas listas vazias.
-  const [opcoesProjeto, opcoesTarefa] = await Promise.all([
+  // As listas vêm de uma vez porque a troca de empresa e de perfil acontece no cliente; buscar de
+  // novo a cada troca faria o formulário piscar. O formulário mostra ao externo só as tarefas da empresa escolhida.
+  const [opcoesProjeto, opcoesTarefa, empresas, pessoa] = await Promise.all([
     listarOpcoesDeAtribuicao(ctx, "ADMIN_INTERNO"),
     listarOpcoesDeAtribuicao(ctx, "ADMIN_EXTERNO"),
+    listarEmpresasDoCadastro(ctx),
+    // "Dar acesso" da ficha do cliente (Fase 4): a pessoa envolvida chega preenchida e com a empresa travada. Pessoa que já tem
+    // acesso, desativada ou de cliente desativado é ignorada, e o formulário abre em branco.
+    pessoaId ? buscarPessoaParaAcesso(ctx, pessoaId) : null,
   ]);
 
   return (
@@ -18,6 +27,8 @@ export default async function NovoUsuarioPage() {
       acao={criarUsuarioAction}
       titulo="Novo usuário"
       rotuloEnvio="Salvar e enviar convite"
+      empresas={empresas}
+      pessoa={pessoa ?? undefined}
       opcoesProjeto={opcoesProjeto}
       opcoesTarefa={opcoesTarefa}
     />

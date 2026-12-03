@@ -8,7 +8,8 @@ import { useActionState, useState } from "react";
 import type { Perfil } from "@prisma/client";
 import { Campo, SecaoNumerada, inputClass } from "@/ui/campo";
 import { CampoTelefone } from "@/ui/campo-telefone";
-import type { OpcaoAtribuicao } from "@/lib/usuarios";
+import type { EmpresaDoCadastro, OpcaoAtribuicao } from "@/lib/usuarios";
+import { EMPRESA_EQUIPE, SEM_EMPRESA, lerEscolhaEmpresa, perfisDaEmpresa, resumoDoCadastro } from "@/lib/empresa-usuario";
 import { mascararCnpj, mascararCpf } from "@/lib/formatacao";
 import { botaoDiscreto, botaoPrimario } from "@/ui/botoes";
 import { Trilha } from "@/ui/cartao";
@@ -16,7 +17,7 @@ import { Trilha } from "@/ui/cartao";
 export type EstadoFormularioUsuario = {
   erro?: string;
   /** Campo a destacar no formulário, para o erro aparecer junto do que precisa mudar. */
-  campo?: "email" | "nome" | "cpf" | "cnpj" | "telefone";
+  campo?: "email" | "nome" | "cpf" | "cnpj" | "telefone" | "empresa";
 };
 
 export type AcaoFormularioUsuario = (
@@ -38,7 +39,12 @@ const PERFIS: { valor: Perfil; rotulo: string; explicacao: string }[] = [
   {
     valor: "ADMIN_EXTERNO",
     rotulo: "Colaborador externo",
-    explicacao: "Vê apenas as tarefas selecionadas, sem visão do projeto.",
+    explicacao: "Pessoa da empresa cliente. Vê só as tarefas atribuídas a ela e envia os comprovantes, sem visão do projeto nem de valores.",
+  },
+  {
+    valor: "CLIENTE",
+    rotulo: "Cliente",
+    explicacao: "Diretoria ou contato da empresa. Vê o painel resumido dos projetos da própria empresa.",
   },
 ];
 
@@ -55,10 +61,12 @@ function agrupar(opcoes: OpcaoAtribuicao[]): Map<string, OpcaoAtribuicao[]> {
 function SelecaoAtribuicoes({
   opcoes,
   selecionadas,
+  aoMarcar,
   vazioTexto,
 }: {
   opcoes: OpcaoAtribuicao[];
-  selecionadas: string[];
+  selecionadas: Set<string>;
+  aoMarcar: (entidadeId: string, marcada: boolean) => void;
   vazioTexto: string;
 }) {
   if (opcoes.length === 0) {
@@ -82,7 +90,8 @@ function SelecaoAtribuicoes({
                 type="checkbox"
                 name="atribuicoes"
                 value={`${opcao.entidadeTipo}:${opcao.entidadeId}`}
-                defaultChecked={selecionadas.includes(opcao.entidadeId)}
+                checked={selecionadas.has(opcao.entidadeId)}
+                onChange={(evento) => aoMarcar(opcao.entidadeId, evento.target.checked)}
                 className="h-4 w-4 accent-tinta"
               />
               {opcao.nome}
@@ -99,9 +108,10 @@ export function UsuarioForm({
   titulo,
   rotuloEnvio,
   inicial,
+  empresas,
+  pessoa,
   opcoesProjeto,
   opcoesTarefa,
-  atribuicoesSelecionadas = [],
   mostrarAtribuicoes = true,
 }: {
   acao: AcaoFormularioUsuario;
@@ -116,24 +126,61 @@ export function UsuarioForm({
     cpf: string | null;
     cnpj: string | null;
     observacoes: string | null;
+    /** "EQUIPE", o id do cliente ou, para o externo antigo, "SEM_EMPRESA". */
+    empresa: string;
   };
+  /** Clientes ativos que podem ser a empresa da pessoa. */
+  empresas: EmpresaDoCadastro[];
+  /** "Dar acesso" da ficha do cliente: a pessoa envolvida que vira externo; a empresa fica travada. */
+  pessoa?: { id: string; clienteId: string; nome: string; email: string | null; telefone: string | null; cpf: string | null; cnpj: string | null };
   opcoesProjeto: OpcaoAtribuicao[];
   opcoesTarefa: OpcaoAtribuicao[];
-  atribuicoesSelecionadas?: string[];
   /** A edição usa a Tela A3 para atribuições; só a criação as traz no próprio formulário. */
   mostrarAtribuicoes?: boolean;
 }) {
   const [estado, formAction, pendente] = useActionState(acao, {});
-  const [perfil, setPerfil] = useState<Perfil>(inicial?.perfil ?? "ADMIN_INTERNO");
+  const [empresa, setEmpresa] = useState<string>(inicial?.empresa ?? pessoa?.clienteId ?? EMPRESA_EQUIPE);
+  const [perfil, setPerfil] = useState<Perfil>(inicial?.perfil ?? (pessoa ? "ADMIN_EXTERNO" : "ADMIN_INTERNO"));
+  const [selecionadas, setSelecionadas] = useState<Set<string>>(() => new Set());
+  const [nome, setNome] = useState(inicial?.nome ?? pessoa?.nome ?? "");
+  // O "Dar acesso" da ficha preenche com os dados da pessoa envolvida; a edição, com os do usuário.
+  const base = inicial ?? (pessoa ? { email: pessoa.email ?? "", telefone: pessoa.telefone, cpf: pessoa.cpf, cnpj: pessoa.cnpj, cargo: null, observacoes: null } : undefined);
+
+  // A empresa limita os perfis (Fase 4). O perfil Cliente só aparece no cadastro novo: ele é criado na ficha do cliente.
+  const tipoEmpresa = lerEscolhaEmpresa(empresa)?.tipo ?? "EQUIPE";
+  const perfisPermitidos = perfisDaEmpresa(tipoEmpresa).filter((p) => p !== "CLIENTE" || !inicial);
+  const nomeEmpresa = empresas.find((e) => e.id === empresa)?.nome ?? null;
+  const tarefasDaEmpresa = opcoesTarefa.filter((opcao) => opcao.clienteId === empresa);
+
+  function trocarEmpresa(valor: string) {
+    setEmpresa(valor);
+    setSelecionadas(new Set());
+    const permitidos = perfisDaEmpresa(lerEscolhaEmpresa(valor)?.tipo ?? "EQUIPE").filter((p) => p !== "CLIENTE" || !inicial);
+    if (!permitidos.includes(perfil)) setPerfil(permitidos[0]);
+  }
+
+  function trocarPerfil(valor: Perfil) {
+    setPerfil(valor);
+    setSelecionadas(new Set());
+  }
+
+  function marcar(entidadeId: string, marcada: boolean) {
+    setSelecionadas((atuais) => {
+      const novas = new Set(atuais);
+      if (marcada) novas.add(entidadeId);
+      else novas.delete(entidadeId);
+      return novas;
+    });
+  }
 
   // Detectado, não persistido: qual documento vale é dado por qual veio preenchido. Mesmo
   // princípio de `ehSegmentoCustomizado` na Sprint 2 — uma coluna `tipo` aqui seria um
   // terceiro registro da mesma informação, com chance de discordar dos outros dois.
   const [tipoPessoa, setTipoPessoa] = useState<"PESSOA" | "EMPRESA">(
-    inicial?.cnpj ? "EMPRESA" : "PESSOA",
+    base?.cnpj ? "EMPRESA" : "PESSOA",
   );
-  const [cpf, setCpf] = useState(() => (inicial?.cpf ? mascararCpf(inicial.cpf) : ""));
-  const [cnpj, setCnpj] = useState(() => (inicial?.cnpj ? mascararCnpj(inicial.cnpj) : ""));
+  const [cpf, setCpf] = useState(() => (base?.cpf ? mascararCpf(base.cpf) : ""));
+  const [cnpj, setCnpj] = useState(() => (base?.cnpj ? mascararCnpj(base.cnpj) : ""));
 
   const descricaoPerfil = PERFIS.find((p) => p.valor === perfil)?.explicacao;
 
@@ -150,15 +197,16 @@ export function UsuarioForm({
       <form action={formAction} className="flex flex-col gap-4">
         <SecaoNumerada
           numero={1}
-          titulo="Identificação"
-          descricao="Só nome e e-mail são obrigatórios; o resto ajuda a distinguir quem é quem."
+          titulo="Quem é"
+          descricao="Só nome, e-mail e empresa são obrigatórios."
         >
           <div className="grid gap-x-[18px] gap-y-3.5 sm:grid-cols-2">
             <Campo label="Nome" obrigatorio>
               <input
                 name="nome"
                 required
-                defaultValue={inicial?.nome}
+                value={nome}
+                onChange={(evento) => setNome(evento.target.value)}
                 autoComplete="off"
                 className={inputClass}
               />
@@ -168,13 +216,39 @@ export function UsuarioForm({
                 name="email"
                 type="email"
                 required
-                defaultValue={inicial?.email}
+                defaultValue={base?.email}
                 autoComplete="off"
                 className={inputClass}
                 aria-invalid={estado.campo === "email" || undefined}
               />
             </Campo>
             {estado.campo === "email" && estado.erro && (
+              <p className="text-[14px] text-critico sm:col-span-2">{estado.erro}</p>
+            )}
+
+            <Campo label="Empresa" obrigatorio>
+              <select
+                name={pessoa ? undefined : "empresa"}
+                value={empresa}
+                onChange={(evento) => trocarEmpresa(evento.target.value)}
+                disabled={!!pessoa}
+                className={inputClass}
+                aria-invalid={estado.campo === "empresa" || undefined}
+              >
+                {inicial?.empresa === SEM_EMPRESA && <option value={SEM_EMPRESA}>Sem empresa (escolha uma)</option>}
+                <option value={EMPRESA_EQUIPE}>Múltiplus Ambiental (equipe)</option>
+                {empresas.map((opcao) => (
+                  <option key={opcao.id} value={opcao.id}>{opcao.nome}</option>
+                ))}
+              </select>
+            </Campo>
+            {pessoa && (
+              <>
+                <input type="hidden" name="empresa" value={pessoa.clienteId} />
+                <input type="hidden" name="pessoaEnvolvidaId" value={pessoa.id} />
+              </>
+            )}
+            {estado.campo === "empresa" && estado.erro && (
               <p className="text-[14px] text-critico sm:col-span-2">{estado.erro}</p>
             )}
 
@@ -191,7 +265,7 @@ export function UsuarioForm({
             <Campo label="Telefone">
               <CampoTelefone
                 name="telefone"
-                defaultValue={inicial?.telefone ?? ""}
+                defaultValue={base?.telefone ?? ""}
                 autoComplete="off"
                 className={inputClass}
               />
@@ -271,10 +345,10 @@ export function UsuarioForm({
         <SecaoNumerada
           numero={2}
           titulo="Perfil de acesso"
-          descricao="Define a granularidade do que a pessoa enxerga."
+          descricao="Define o que a pessoa enxerga."
         >
           <div className="grid gap-2.5 sm:grid-cols-2">
-            {PERFIS.map((opcao) => (
+            {PERFIS.filter((opcao) => perfisPermitidos.includes(opcao.valor)).map((opcao) => (
               <label
                 key={opcao.valor}
                 className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-controle border px-3.5 py-3 text-sm ${
@@ -286,7 +360,7 @@ export function UsuarioForm({
                   name="perfil"
                   value={opcao.valor}
                   checked={perfil === opcao.valor}
-                  onChange={() => setPerfil(opcao.valor)}
+                  onChange={() => trocarPerfil(opcao.valor)}
                   className="mt-0.5 accent-tinta"
                 />
                 <span>
@@ -295,30 +369,50 @@ export function UsuarioForm({
                 </span>
               </label>
             ))}
+            <p className="text-[12.5px] text-cinza sm:col-span-2">
+              {tipoEmpresa === "EQUIPE"
+                ? "Para pessoas de clientes, escolha a empresa no passo 1."
+                : "Perfis da equipe aparecem quando a empresa é a Múltiplus Ambiental."}
+            </p>
           </div>
         </SecaoNumerada>
 
         {mostrarAtribuicoes && (
           <SecaoNumerada
             numero={3}
-            titulo="Atribuições"
-            descricao="O que esta pessoa passa a enxergar. Pode ficar em branco e ser definido depois."
+            titulo="O que esta pessoa acessa"
+            descricao={
+              perfil === "ADMIN_INTERNO"
+                ? "Marque os projetos. Pode ficar em branco e ser definido depois."
+                : perfil === "ADMIN_EXTERNO" && nomeEmpresa
+                  ? `Só aparecem tarefas de ${nomeEmpresa}.`
+                  : undefined
+            }
           >
             {perfil === "ADMIN" ? (
               <p className="rounded-cartao border border-linha bg-branco px-4 py-3.5 text-[14.5px] text-cinza">
                 A administração enxerga tudo e não recebe atribuição.
               </p>
+            ) : perfil === "CLIENTE" ? (
+              <p className="rounded-cartao border border-linha bg-branco px-4 py-3.5 text-[14.5px] text-cinza">
+                O acesso do cliente é criado na ficha da empresa, com o e-mail do ponto de contato.{" "}
+                <Link href={`/clientes/${empresa}`} className="font-medium text-azul-esc hover:underline">
+                  Abrir a ficha de {nomeEmpresa ?? "cliente"}
+                </Link>
+              </p>
             ) : perfil === "ADMIN_INTERNO" ? (
               <SelecaoAtribuicoes
                 opcoes={opcoesProjeto}
-                selecionadas={atribuicoesSelecionadas}
+                selecionadas={selecionadas}
+                aoMarcar={marcar}
                 vazioTexto="Nenhum projeto cadastrado ainda. Assim que houver projetos, eles aparecem aqui para seleção."
               />
             ) : (
               <SelecaoAtribuicoes
-                opcoes={opcoesTarefa}
-                selecionadas={atribuicoesSelecionadas}
-                vazioTexto="Nenhuma tarefa cadastrada ainda. Assim que houver tarefas, elas aparecem aqui para seleção."
+                opcoes={tarefasDaEmpresa}
+                selecionadas={selecionadas}
+                aoMarcar={marcar}
+                vazioTexto={`Nenhuma tarefa de ${nomeEmpresa ?? "esta empresa"} ainda. Elas podem ser atribuídas depois, na ficha do usuário.`}
               />
             )}
           </SecaoNumerada>
@@ -332,13 +426,19 @@ export function UsuarioForm({
 
         <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 rounded-cartao border border-linha bg-branco px-5 py-3.5 shadow-lg">
           <p className="mr-auto w-full text-[13.5px] sm:w-auto">
-            <b className="font-semibold">{PERFIS.find((p) => p.valor === perfil)?.rotulo}</b>
-            {descricaoPerfil && <span className="text-cinza"> · {descricaoPerfil}</span>}
+            {mostrarAtribuicoes ? (
+              resumoDoCadastro({ nome, perfil, empresa: nomeEmpresa, quantidade: selecionadas.size })
+            ) : (
+              <>
+                <b className="font-semibold">{PERFIS.find((p) => p.valor === perfil)?.rotulo}</b>
+                {descricaoPerfil && <span className="text-cinza"> · {descricaoPerfil}</span>}
+              </>
+            )}
           </p>
           <Link href="/usuarios" className={botaoDiscreto}>
             Cancelar
           </Link>
-          <button type="submit" disabled={pendente} className={botaoPrimario}>
+          <button type="submit" disabled={pendente || perfil === "CLIENTE"} className={botaoPrimario}>
             {pendente ? "Salvando…" : rotuloEnvio}
           </button>
         </div>

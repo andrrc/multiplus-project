@@ -127,6 +127,9 @@ A listagem administrativa e os cabeçalhos das fichas de clientes para administr
 - **Telefone opcional:** pode ficar vazio no cadastro inicial e na inclusão posterior pela ficha do cliente, tanto para Pessoa quanto para Empresa/PJ. Isso também permite adicionar outra pessoa à lista sem preencher telefone da anterior. Quando informado, deve ser um celular com DDD e nove dígitos; nome/razão social e e-mail continuam obrigatórios.
 - **Colaborador externo:** ao marcar "é um colaborador?", no cadastro ou depois, a pessoa
   recebe um usuário **Colaborador Externo** e um e-mail para definir a senha.
+- **Criar acesso (03/12/2026):** na ficha, o botão "Criar acesso" da pessoa abre o cadastro de usuário
+  (`/usuarios/novo?pessoa=<id>`) com nome, e-mail e empresa preenchidos, para escolher as tarefas antes de enviar o
+  convite. A empresa do externo é este cliente ([análise](../analises/fase4-empresa-antes-do-perfil.md)).
 
 **Detalhes técnicos.**
 - **Validação (RF-028):** `validarPessoaEnvolvida` aceita telefone vazio/espaços e valida formato quando preenchido; `validarNovoCliente` reaproveita a regra. A coluna já é opcional, sem migration. Os dois formulários deixam de exigir o campo. Cobertura em `celular.unit.test.ts`, `cadastro-clientes-rf002.unit.test.ts` e `cadastro-clientes.smoke.test.ts`, incluindo persistência e convite por e-mail sem telefone nos dois caminhos e nos dois tipos.
@@ -271,6 +274,7 @@ de cadastro. A situação do cliente continua controlada pelo filtro de clientes
 
 | Data | Commit | Alteração |
 |---|---|---|
+| 2026-12-03 | este commit | "Criar acesso" da pessoa envolvida abre o cadastro de usuário preenchido, com a empresa travada ([análise](../analises/fase4-empresa-antes-do-perfil.md)) |
 | 2026-11-18 | este commit | Botão "Cadastro incompleto" (sem segmento ou sem cidade) na lista de clientes da administração |
 | 2026-11-16 | este commit | Botão "Com atraso" na lista de clientes da administração e do colaborador interno |
 | 2026-11-16 | este commit | Clientes do colaborador com busca, filtros de segmento e cidade e coluna Projetos comigo |
