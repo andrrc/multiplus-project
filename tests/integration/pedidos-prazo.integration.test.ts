@@ -220,7 +220,7 @@ describe("pedidos de prazo com a role restrita", () => {
     async (status) => {
       const t = await criarTarefa();
       const s = await ownerDb.subtarefa.create({
-        data: { tarefaId: t.id, titulo: "Subtarefa aberta", prazo, atribuidoAUsuarioId: externo.usuarioId },
+        data: { tarefaId: t.id, titulo: "Subtarefa aberta", prazo, atribuidoAUsuarioId: externo.usuarioId, status: "EM_ANDAMENTO" },
       });
       const pedido = await solicitarPedidoPrazo(externo, subtarefa(s.id), "PRAZO", novaData, "Motivo");
 

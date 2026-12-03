@@ -17,6 +17,7 @@ import { decidirSolicitacaoConclusaoFormAction } from "@/app/(painel)/projetos/a
 import { IndicadorSemaforoProjeto } from "@/ui/indicador-dias-restantes";
 import { botaoDiscretoPequeno, botaoPrimarioPequeno } from "@/ui/botoes";
 import { Cartao } from "@/ui/cartao";
+import { ROTULO_SITUACAO_SUBTAREFA } from "@/lib/situacao-subtarefa";
 
 const DIAS_ADIANTE = 7;
 const STATUS_TAREFA: Record<string, string> = { A_INICIAR: "A iniciar", EM_ANDAMENTO: "Em andamento", AGUARDANDO_DOCUMENTO_CLIENTE: "Aguardando documento do cliente", VISITA_REUNIAO_AGENDADA: "Visita/reunião agendada", PROTOCOLADO: "Protocolado", SOB_ANALISE_ORGAO_AMBIENTAL: "Sob análise do órgão", COM_EXIGENCIA_A_CUMPRIR: "Com exigência a cumprir" };
@@ -74,7 +75,7 @@ export default async function PainelPage() {
       id: s.id, tipo: "Subtarefa", titulo: s.titulo, href: `/tarefas/${s.tarefa.id}?subtarefa=${s.id}`,
       contexto: `${s.tarefa.projeto.cliente.razaoSocial} · ${s.tarefa.projeto.nome}`,
       responsavel: s.atribuidoA?.nome ?? s.atribuidoAUsuario?.nome ?? null,
-      prazo: s.prazo, statusRotulo: "Em andamento", visita: false, emConferenciaDesde: s.emConferenciaDesde,
+      prazo: s.prazo, statusRotulo: ROTULO_SITUACAO_SUBTAREFA[s.status], visita: false, emConferenciaDesde: s.emConferenciaDesde,
     })),
   ];
   const { atrasados, proximos } = separarItensPainel(itens, DIAS_ADIANTE, agora);

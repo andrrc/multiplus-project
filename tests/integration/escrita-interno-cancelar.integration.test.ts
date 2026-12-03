@@ -25,7 +25,7 @@ async function usuario(nome: string, perfil: ContextoUsuario["perfil"], extra: R
 const tarefa = async (nome: string, extra: Record<string, unknown> = {}) =>
   (await ownerDb.tarefa.create({ data: { projetoId: projetoA, nome, prazo: PRAZO, status: "EM_ANDAMENTO", ...extra } as never })).id;
 const subtarefa = async (tarefaId: string, titulo: string, extra: Record<string, unknown> = {}) =>
-  (await ownerDb.subtarefa.create({ data: { tarefaId, titulo, atribuidoAUsuarioId: colega.usuarioId, ...extra } as never })).id;
+  (await ownerDb.subtarefa.create({ data: { tarefaId, titulo, atribuidoAUsuarioId: colega.usuarioId, status: "EM_ANDAMENTO", ...extra } as never })).id;
 /**
  * Os avisos saem sem a ação esperar por eles, então os de um teste podem chegar durante o seguinte: cada conferência filtra
  * pelo título do aviso do item que o próprio teste cancelou, e não depende de limpar a tabela entre os testes.

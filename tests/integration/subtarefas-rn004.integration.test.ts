@@ -33,6 +33,7 @@ async function criarSubtarefaAtribuida() {
       tarefaId: tarefaX.id,
       titulo: "Enviar documento X",
       atribuidoAId: pessoaEnvolvidaResponsavel.id,
+      status: StatusSubtarefa.EM_ANDAMENTO,
     },
   });
 }
@@ -43,6 +44,7 @@ async function criarSubtarefaAtribuidaAEquipe() {
       tarefaId: tarefaX.id,
       titulo: "Revisar parecer técnico",
       atribuidoAUsuarioId: usuarioEquipeResponsavel.id,
+      status: StatusSubtarefa.EM_ANDAMENTO,
     },
   });
 }
@@ -229,7 +231,7 @@ describe("bloqueado: acesso à tarefa/projeto não é suficiente sem ser o atrib
     // pessoaEnvolvidaId (é null), então a comparação não deve casar acidentalmente com uma
     // subtarefa cujo atribuidoAId também seja null.
     const subtarefaSemAtribuido = await ownerDb.subtarefa.create({
-      data: { tarefaId: tarefaX.id, titulo: "Sem atribuído ainda" },
+      data: { tarefaId: tarefaX.id, titulo: "Sem atribuído ainda", status: StatusSubtarefa.EM_ANDAMENTO },
     });
 
     await expect(

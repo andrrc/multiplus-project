@@ -3,6 +3,7 @@
  * que não anda só por ele. Conta quando há um pedido de conclusão esperando confirmação (da tarefa ou de uma subtarefa)
  * ou quando há subtarefa em andamento atribuída a outra pessoa. A regra é derivada de dados que a consulta já traz.
  */
+import { subtarefaAberta } from "@/lib/situacao-subtarefa";
 export type EuColaborador = { usuarioId: string; pessoaEnvolvidaId: string | null };
 
 type SubtarefaDaTarefa = {
@@ -27,7 +28,7 @@ export function aguardaOutrasPessoas(tarefa: TarefaDoColaborador, eu: EuColabora
   const subtarefasAtivas = tarefa.subtarefas.filter((subtarefa) => subtarefa.ativo);
   const pedidoPendente = tarefa.solicitacoesConclusao.length > 0 || subtarefasAtivas.some((subtarefa) => subtarefa.solicitacoesConclusao.length > 0);
   const comOutraPessoa = subtarefasAtivas.some((subtarefa) =>
-    subtarefa.status === "EM_ANDAMENTO" &&
+    subtarefaAberta(subtarefa.status) &&
     ((subtarefa.atribuidoAUsuarioId !== null && subtarefa.atribuidoAUsuarioId !== eu.usuarioId) ||
       (subtarefa.atribuidoAId !== null && subtarefa.atribuidoAId !== eu.pessoaEnvolvidaId)));
   return pedidoPendente || comOutraPessoa;

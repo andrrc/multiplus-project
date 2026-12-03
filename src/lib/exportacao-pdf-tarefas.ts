@@ -166,6 +166,7 @@ export const STATUS_PROJETO: Record<string, string> = {
 };
 
 export const STATUS_SUBTAREFA: Record<string, string> = {
+  A_INICIAR: "A iniciar",
   EM_ANDAMENTO: "Em andamento",
   CONCLUIDO: "Concluída",
   CANCELADO: "Cancelada",

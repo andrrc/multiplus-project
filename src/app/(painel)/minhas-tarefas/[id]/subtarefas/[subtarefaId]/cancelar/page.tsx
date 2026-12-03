@@ -7,6 +7,7 @@ import { MOTIVO_DO_CANCELAMENTO } from "@/lib/escrita-do-interno";
 import { botaoPerigo, botaoSecundario } from "@/ui/botoes";
 import { Campo, inputClass } from "@/ui/campo";
 import { Trilha } from "@/ui/cartao";
+import { subtarefaAberta } from "@/lib/situacao-subtarefa";
 import { cancelarSubtarefaDoInternoAction } from "../../../../escrita-actions";
 
 export default async function CancelarSubtarefaPage({ params }: { params: Promise<{ id: string; subtarefaId: string }> }) {
@@ -14,7 +15,7 @@ export default async function CancelarSubtarefaPage({ params }: { params: Promis
   const { id, subtarefaId } = await params;
   const tarefa = await buscarTarefaParaColaborador(ctx, id);
   const subtarefa = tarefa?.subtarefas.find((item) => item.id === subtarefaId);
-  if (!tarefa || !subtarefa || !tarefa.internoDoProjeto || subtarefa.status !== "EM_ANDAMENTO" || tarefa.status === "CONCLUIDO" || tarefa.status === "CANCELADO") notFound();
+  if (!tarefa || !subtarefa || !tarefa.internoDoProjeto || !subtarefaAberta(subtarefa.status) || tarefa.status === "CONCLUIDO" || tarefa.status === "CANCELADO") notFound();
   const voltar = `/minhas-tarefas/${tarefa.id}?subtarefa=${subtarefa.id}`;
 
   return (

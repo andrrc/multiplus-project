@@ -24,6 +24,7 @@ import { dispararNotificacaoAtribuicaoRecebida } from "@/lib/notificacoes";
 import { validarUrlHttp } from "@/lib/validacao-url";
 import { contaDaPessoaComAcesso, exigirResponsavelDoProjeto } from "@/lib/escrita-do-interno";
 import { MENSAGEM_OUTRA_EMPRESA, MENSAGEM_SEM_EMPRESA, situacaoDoExterno } from "@/lib/empresa-usuario";
+import { subtarefaAberta } from "@/lib/situacao-subtarefa";
 
 export type DadosProjeto = {
   clienteId: string;
@@ -354,7 +355,7 @@ export async function decidirSolicitacaoConclusao(
       `;
       proximaId = resultado[0]?.proxima_id ?? null;
     } else if (aprovar && atual.subtarefa) {
-      if (!atual.subtarefa.ativo || atual.subtarefa.status !== StatusSubtarefa.EM_ANDAMENTO || !atual.subtarefa.tarefa.ativo || !atual.subtarefa.tarefa.projeto.ativo || !atual.subtarefa.tarefa.projeto.cliente.ativo) throw new Error("RN-004: subtarefa, tarefa, projeto ou cliente inativo/cancelado não pode ser aprovada.");
+      if (!atual.subtarefa.ativo || !subtarefaAberta(atual.subtarefa.status) || !atual.subtarefa.tarefa.ativo || !atual.subtarefa.tarefa.projeto.ativo || !atual.subtarefa.tarefa.projeto.cliente.ativo) throw new Error("RN-004: subtarefa, tarefa, projeto ou cliente inativo/cancelado não pode ser aprovada.");
       await tx.subtarefa.update({ where: { id: atual.subtarefa.id }, data: { status: StatusSubtarefa.CONCLUIDO } });
     } else if (atual.tarefa) {
       await tx.tarefa.update({ where: { id: atual.tarefa.id }, data: { status: atual.statusAnterior as StatusTarefa } });
@@ -1076,7 +1077,7 @@ export async function atualizarProjeto(
         descricao: dados.descricao ?? null,
         dataInicio: dados.dataInicio ?? null,
         dataPrevistaConclusao: dados.dataPrevistaConclusao ?? null,
-        status: dados.status ?? StatusSubtarefa.EM_ANDAMENTO,
+        status: dados.status ?? StatusSubtarefa.A_INICIAR,
       },
     });
     // null apaga o valor existente; undefined preserva; número cria ou atualiza.
@@ -1297,7 +1298,7 @@ export async function criarSubtarefa(ctx: ContextoUsuario, dados: DadosSubtarefa
         titulo: validarNome(dados.titulo, "da subtarefa"),
         descricao: dados.descricao?.trim() || null,
         prazo: dados.prazo ?? null,
-        status: ehAdministrador ? dados.status ?? undefined : StatusSubtarefa.EM_ANDAMENTO,
+        status: ehAdministrador ? dados.status ?? undefined : StatusSubtarefa.A_INICIAR,
         etiquetas,
         // Só a administração define a exigência de comprovante; a subtarefa criada por colaborador não exige.
         ...(ehAdministrador ? camposDoComprovante(dados) : {}),

@@ -27,6 +27,7 @@ import { Comentarios } from "@/app/(painel)/projetos/comentarios";
 import { BotaoCobrar } from "@/app/(painel)/cobranca/botao-cobrar";
 import { LinhaDoTempo } from "@/app/(painel)/linha-do-tempo";
 import { StatusSubtarefa } from "@prisma/client";
+import { ROTULO_SITUACAO_SUBTAREFA, subtarefaAberta } from "@/lib/situacao-subtarefa";
 import { StatusCardInline, StatusInline } from "@/ui/status-inline";
 import { listarEtiquetas } from "@/lib/etiquetas";
 import { EtiquetasSubtarefa } from "@/ui/etiquetas-subtarefa";
@@ -53,7 +54,7 @@ const PERIODICIDADE: Record<string, string> = { SEMANAL: "semanal", MENSAL: "men
 
 const data = (v: Date | null) => v ? new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" }).format(v) : null;
 const dataHora = (v: Date) => formatarDataHoraBrasilia(v);
-const statusSubtarefa: Record<StatusSubtarefa, string> = { EM_ANDAMENTO: "Em andamento", CONCLUIDO: "Concluída", CANCELADO: "Cancelada" };
+const statusSubtarefa: Record<StatusSubtarefa, string> = ROTULO_SITUACAO_SUBTAREFA;
 const plural = (n: number, singular: string, pluralTexto: string) => `${n} ${n === 1 ? singular : pluralTexto}`;
 
 export default async function TarefaDetalhePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ subtarefa?: string; linha?: string; limite?: string }> }) {
@@ -73,7 +74,7 @@ export default async function TarefaDetalhePage({ params, searchParams }: { para
   const subtarefasSemResponsavel = t.subtarefas.filter(s => s.ativo && s.status !== StatusSubtarefa.CANCELADO && !s.atribuidoAId && !s.atribuidoAUsuarioId);
   const proximaOcorrencia = proximaOcorrenciaDaTarefa(t);
   const subtarefasConcluidas = t.subtarefas.filter(s => s.status === StatusSubtarefa.CONCLUIDO).length;
-  const subtarefasAtrasadas = t.subtarefas.filter(s => s.ativo && s.status === StatusSubtarefa.EM_ANDAMENTO && !s.emConferenciaDesde && s.prazo && calcularDiasRestantes(s.prazo) < 0).length;
+  const subtarefasAtrasadas = t.subtarefas.filter(s => s.ativo && subtarefaAberta(s.status) && !s.emConferenciaDesde && s.prazo && calcularDiasRestantes(s.prazo) < 0).length;
 
   return (
     <div className="w-full max-w-[1280px]">
@@ -201,7 +202,7 @@ export default async function TarefaDetalhePage({ params, searchParams }: { para
                   </div>
                   <EnviosComprovantes envios={envios.filter((envio) => envio.subtarefaId === s.id)} />
                   {t.ativo && s.ativo && <Link href={`/tarefas/${id}/subtarefas/${s.id}/editar`} className={`mt-3 ${botaoSecundario}`}>Editar subtarefa</Link>}
-                  {t.ativo && s.ativo && s.status === StatusSubtarefa.EM_ANDAMENTO && (s.atribuidoA || s.atribuidoAUsuario) && <div className="mt-3"><BotaoCobrar tarefaId={id} tipo="SUBTAREFA" itemId={s.id} /></div>}
+                  {t.ativo && s.ativo && subtarefaAberta(s.status) && (s.atribuidoA || s.atribuidoAUsuario) && <div className="mt-3"><BotaoCobrar tarefaId={id} tipo="SUBTAREFA" itemId={s.id} /></div>}
                   {t.ativo && s.ativo && <form action={atualizarResponsavelSubtarefaFormAction.bind(null, s.id)} className="mt-4 flex flex-wrap items-end gap-2"><label className="grid gap-1 text-xs font-medium">Responsável<select name="responsavelId" required defaultValue={s.atribuidoAUsuarioId ? `usuario:${s.atribuidoAUsuarioId}` : s.atribuidoAId ?? ""} className={`${inputClass} min-w-[220px]`}><option value="" disabled>Selecione</option><optgroup label="Equipe Múltiplus">{usuarios.map(u => <option key={u.id} value={`usuario:${u.id}`}>{u.nome}</option>)}</optgroup><optgroup label="Pessoas envolvidas">{pessoas.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}</optgroup></select></label><button className={botaoSecundario}>Salvar responsável</button></form>}
                   {t.ativo && s.ativo && <div className="mt-3"><StatusInline status={s.status} label={statusSubtarefa[s.status]} opcoes={Object.values(StatusSubtarefa).map(valor => ({ valor, label: statusSubtarefa[valor] }))} action={atualizarStatusSubtarefaAction.bind(null, s.id)} alinhar="esquerda" /></div>}
                   {t.ativo && s.ativo && <Comentarios alvo={{ subtarefaId: s.id }} nivel="subtarefa" entidadeId={s.id} tarefaId={t.id} />}

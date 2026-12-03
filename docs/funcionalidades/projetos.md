@@ -137,7 +137,7 @@ A listagem administrativa de projetos está em adaptação visual aos modelos da
   `criarDocumentoProjetoAction`.
 - **Quem acessa este projeto (18/11/2026):** bloco na coluna lateral, só para a administração, com a administração, a equipe atribuída ao projeto inteiro, os colaboradores atribuídos a tarefas ou subtarefas dele (com a contagem) e o portal do cliente (com o número de pessoas com acesso). Pessoa desativada não entra e ninguém se repete. Não traz e-mail, telefone nem documento. `listarQuemAcessaProjeto` e `montarQuemAcessa` (`src/lib/acesso-projeto.ts`); testes `acesso-projeto.unit.test.ts` e `acesso-projeto.integration.test.ts`, com o perfil negado.
 - **Exportar PDF do projeto (18/11/2026):** botão no cabeçalho do projeto ativo; gera o resumo (cliente, proposta, ID, status, previsão de conclusão e tarefas concluídas) e as tarefas ativas, abertas primeiro. **Sem valor contratado** e sem comentários. Rota `GET /api/exportacao-pdf/projeto?id=`, só para `ADMIN`.
-- **Duplicar projeto (23/11/2026):** no cabeçalho de um projeto ativo, a administração pode abrir a confirmação e criar uma cópia no mesmo cliente. Ao confirmar, abre o novo projeto, com o nome “Cópia de <nome do original>”. A operação copia as descrições, as tarefas e subtarefas ativas, as etiquetas, a configuração de comprovantes, a antecedência e a opção de colaboradores criarem subtarefas. Projetos e tarefas começam em “A iniciar” e subtarefas em “Em andamento”. A cópia nasce sem datas, responsáveis, recorrência, comprovantes enviados, pedidos de conclusão, comentários, documentos, valor contratado ou número da proposta. O banco gera a numeração na mesma transação. A duplicação não dispara avisos.
+- **Duplicar projeto (23/11/2026):** no cabeçalho de um projeto ativo, a administração pode abrir a confirmação e criar uma cópia no mesmo cliente. Ao confirmar, abre o novo projeto, com o nome “Cópia de <nome do original>”. A operação copia as descrições, as tarefas e subtarefas ativas, as etiquetas, a configuração de comprovantes, a antecedência e a opção de colaboradores criarem subtarefas. Projetos, tarefas e subtarefas começam em “A iniciar” (a subtarefa, desde a Fase 7, em 03/12/2026). A cópia nasce sem datas, responsáveis, recorrência, comprovantes enviados, pedidos de conclusão, comentários, documentos, valor contratado ou número da proposta. O banco gera a numeração na mesma transação. A duplicação não dispara avisos.
 
 ### P5. Documentos do projeto (RF-013)
 
@@ -205,6 +205,7 @@ O detalhe do projeto (`/projetos/[id]` e `/meus-projetos/[id]`) tem o cartão **
 
 | Data | Commit | Alteração |
 |---|---|---|
+| 2026-12-03 | este commit | Fase 7: a cópia do projeto cria as subtarefas "A iniciar", e a subtarefa "A iniciar" vencida conta nas minhas pendências e atrasadas |
 | 2026-12-02 | este commit | Fase 4a-2: cartão "Comentários e histórico" (linha do tempo) no detalhe do projeto |
 | 2026-12-02 | este commit | Fase 4a-1: cartão "Histórico de alterações" no detalhe do projeto, alimentado por gatilho no banco |
 | 2026-11-23 | este commit | Duplicar projeto ativo e suas tarefas e subtarefas ativas no mesmo cliente |

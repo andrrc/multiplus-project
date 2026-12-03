@@ -2,6 +2,7 @@
  * Regras puras dos comprovantes do colaborador externo (sem acesso a banco nem a storage, para testar sem infraestrutura):
  * tipos aceitos, conferência do conteúdo pelos bytes iniciais, limites, nome seguro e a situação do envio de um item.
  */
+import { subtarefaAberta } from "@/lib/situacao-subtarefa";
 
 /** Tamanho máximo de cada arquivo; a foto é reduzida no navegador antes de chegar aqui. */
 export const LIMITE_ARQUIVO_COMPROVANTE_BYTES = 10 * 1024 * 1024;
@@ -146,7 +147,7 @@ export function situacaoDaTarefaDoColaborador(
   if (tarefa.status === "CONCLUIDO" || tarefa.status === "CANCELADO") return { situacao: "concluida", motivoDevolucao: null };
   const candidatos = tarefa.meu
     ? [tarefa]
-    : subtarefas.filter((sub) => sub.meu && sub.ativo && sub.status === "EM_ANDAMENTO");
+    : subtarefas.filter((sub) => sub.meu && sub.ativo && subtarefaAberta(sub.status));
   if (candidatos.length === 0) return { situacao: "concluida", motivoDevolucao: null };
   const avaliados = candidatos.map((item) => ({ item, situacao: situacaoDoEnvio(item, item.ultimaSolicitacao) }));
   avaliados.sort((a, b) => PRIORIDADE[a.situacao] - PRIORIDADE[b.situacao]);

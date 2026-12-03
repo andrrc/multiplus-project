@@ -2,6 +2,7 @@
  * Regras da lista "Minhas tarefas" do colaborador interno (protótipo colaborador-interno/02-minhas-tarefas): tarefas e
  * subtarefas juntas, o filtro de tipo e a ação direta na linha. É lógica de tela, sem acesso a banco.
  */
+import { subtarefaAberta } from "@/lib/situacao-subtarefa";
 export type TipoLista = "todos" | "tarefas" | "subtarefas";
 
 export const ROTULOS_TIPO_LISTA: Array<[TipoLista, string]> = [
@@ -39,7 +40,7 @@ export type AcaoDaLinha = "concluir" | "comprovante" | null;
 
 export function acaoDaLinha(item: { tipo: "tarefa" | "subtarefa"; meu: boolean; status: string; ativo: boolean; comprovanteExigido: boolean; pedidoPendente: boolean }): AcaoDaLinha {
   if (!item.meu || !item.ativo || item.pedidoPendente) return null;
-  const aberto = item.tipo === "tarefa" ? item.status !== "CONCLUIDO" && item.status !== "CANCELADO" : item.status === "EM_ANDAMENTO";
+  const aberto = item.tipo === "tarefa" ? item.status !== "CONCLUIDO" && item.status !== "CANCELADO" : subtarefaAberta(item.status);
   if (!aberto) return null;
   return item.comprovanteExigido ? "comprovante" : "concluir";
 }

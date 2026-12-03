@@ -66,7 +66,7 @@ beforeAll(async () => {
     },
   })).id;
   await ownerDb.subtarefa.createMany({ data: [
-    { tarefaId: tarefaOriginal, titulo: "Subtarefa ativa", descricao: "Detalhe", prazo: PRAZO, etiquetas: ["Urgente"], atribuidoAUsuarioId: colega.usuarioId, comprovanteExigido: true, comprovanteQuantidade: 1 },
+    { tarefaId: tarefaOriginal, titulo: "Subtarefa ativa", descricao: "Detalhe", prazo: PRAZO, etiquetas: ["Urgente"], atribuidoAUsuarioId: colega.usuarioId, comprovanteExigido: true, comprovanteQuantidade: 1, status: "EM_ANDAMENTO" },
     { tarefaId: tarefaOriginal, titulo: "Subtarefa cancelada", status: "CANCELADO" },
     { tarefaId: tarefaOriginal, titulo: "Subtarefa desativada", ativo: false },
   ] });
@@ -215,7 +215,7 @@ describe("criar subtarefa pelo interno", () => {
   it("cria em tarefa de outra pessoa, sem a liberação, com o responsável escolhido e o histórico", async () => {
     const criada = await criarSubtarefa(interno, subtarefa({ prazo: PRAZO }));
     const gravada = await ownerDb.subtarefa.findUniqueOrThrow({ where: { id: criada.id } });
-    expect(gravada).toMatchObject({ titulo: "Subtarefa do interno", status: "EM_ANDAMENTO", atribuidoAUsuarioId: colega.usuarioId, criadoPorId: interno.usuarioId, comprovanteExigido: false });
+    expect(gravada).toMatchObject({ titulo: "Subtarefa do interno", status: "A_INICIAR", atribuidoAUsuarioId: colega.usuarioId, criadoPorId: interno.usuarioId, comprovanteExigido: false });
     const historico = await ownerDb.historicoItem.findMany({ where: { subtarefaId: criada.id } });
     expect(historico.map((linha) => linha.evento)).toEqual(["CRIADO"]);
   });
@@ -259,7 +259,7 @@ describe("duplicar tarefa pelo interno", () => {
     expect(gravada.numeroLocal).toBeGreaterThan(0);
     expect(gravada.subtarefas).toHaveLength(1);
     expect(gravada.subtarefas[0]).toMatchObject({
-      titulo: "Subtarefa ativa", descricao: "Detalhe", etiquetas: ["Urgente"], status: "EM_ANDAMENTO", prazo: null,
+      titulo: "Subtarefa ativa", descricao: "Detalhe", etiquetas: ["Urgente"], status: "A_INICIAR", prazo: null,
       atribuidoAUsuarioId: null, atribuidoAId: null, comprovanteExigido: true, comprovanteQuantidade: 1, criadoPorId: interno.usuarioId,
     });
     expect(await ownerDb.solicitacaoConclusao.count({ where: { tarefaId: copia.id } })).toBe(0);

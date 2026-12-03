@@ -248,7 +248,7 @@ async function idsDeClientesComAtraso(tx: Prisma.TransactionClient): Promise<Set
       OR: [
         // Item em conferência (pedido pendente com comprovante) não conta atraso: o prazo dele está parado.
         { tarefas: { some: { ativo: true, status: { notIn: [StatusTarefa.CONCLUIDO, StatusTarefa.CANCELADO] }, prazo: { lt: hoje }, ...SEM_CONFERENCIA_EM_ANDAMENTO } } },
-        { tarefas: { some: { ativo: true, subtarefas: { some: { ativo: true, status: StatusSubtarefa.EM_ANDAMENTO, prazo: { lt: hoje }, ...SEM_CONFERENCIA_EM_ANDAMENTO } } } } },
+        { tarefas: { some: { ativo: true, subtarefas: { some: { ativo: true, status: { in: [StatusSubtarefa.A_INICIAR, StatusSubtarefa.EM_ANDAMENTO] }, prazo: { lt: hoje }, ...SEM_CONFERENCIA_EM_ANDAMENTO } } } } },
       ],
     },
     select: { clienteId: true },

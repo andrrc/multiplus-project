@@ -72,7 +72,7 @@ describe("permissão e auditoria de subtarefas criadas por colaboradores", () =>
     expect(salva.criadoEm.getTime()).toBeGreaterThanOrEqual(criadaEmAntes.getTime() - 1000);
   });
 
-  it("ignora responsável e status enviados pelo colaborador e inicia em andamento", async () => {
+  it("ignora responsável e status enviados pelo colaborador e nasce A iniciar (Fase 7)", async () => {
     const subtarefa = await criarSubtarefa(responsavel, {
       tarefaId: tarefaPermitidaId,
       titulo: "Subtarefa com dados forjados",
@@ -81,7 +81,7 @@ describe("permissão e auditoria de subtarefas criadas por colaboradores", () =>
     });
     const salva = await ownerDb.subtarefa.findUniqueOrThrow({ where: { id: subtarefa.id } });
     expect(salva.atribuidoAUsuarioId).toBe(responsavel.usuarioId);
-    expect(salva.status).toBe(StatusSubtarefa.EM_ANDAMENTO);
+    expect(salva.status).toBe(StatusSubtarefa.A_INICIAR);
   });
 
   it("nega a criação quando a administradora não habilitou a permissão", async () => {

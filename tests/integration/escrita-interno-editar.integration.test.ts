@@ -61,7 +61,7 @@ beforeAll(async () => {
   tarefaComPedido = await tarefa("Tarefa com pedido", { responsavelUsuarioId: externoNoProjeto.usuarioId });
   tarefaDoAdmin = await tarefa("Tarefa do admin", { responsavelUsuarioId: admin.usuarioId });
   const sub = async (tarefaId: string, titulo: string, extra: Record<string, unknown> = {}) =>
-    (await ownerDb.subtarefa.create({ data: { tarefaId, titulo, atribuidoAUsuarioId: colega.usuarioId, ...extra } as never })).id;
+    (await ownerDb.subtarefa.create({ data: { tarefaId, titulo, atribuidoAUsuarioId: colega.usuarioId, status: "EM_ANDAMENTO", ...extra } as never })).id;
   subtarefaBase = await sub(tarefaBase, "Subtarefa base", { descricao: "Detalhe antigo", prazo: PRAZO });
   subtarefaDaRecorrente = await sub(tarefaRecorrente, "Subtarefa da recorrente", { prazo: PRAZO });
   subtarefaConcluida = await sub(tarefaBase, "Subtarefa concluída", { status: "CONCLUIDO" });

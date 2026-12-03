@@ -7,8 +7,8 @@
 ## Visão geral
 
 Uma **subtarefa** é um passo menor dentro de uma tarefa, como "Coletar assinatura do
-responsável legal". Cada subtarefa tem título, prazo opcional, status (Em andamento,
-Concluída ou Cancelada), um responsável e etiquetas coloridas para organização.
+responsável legal". Cada subtarefa tem título, prazo opcional, status (A iniciar,
+Em andamento, Concluída ou Cancelada; veja S0), um responsável e etiquetas coloridas para organização.
 
 A tela **Subtarefas** é o painel de acompanhamento da Administradora e também a tela
 inicial dela ao entrar no sistema.
@@ -19,6 +19,7 @@ inicial dela ao entrar no sistema.
 |---|---|---|---|---|
 | Criar subtarefa | Sim | Só na tarefa em que é responsável, se a Administradora permitiu | Idem | Não |
 | Editar, trocar o responsável, cancelar ou reabrir | Sim | Não | Não | Não |
+| Começar (de "A iniciar" para "Em andamento") | Qualquer uma (pelo seletor de situação) | As próprias e as dos projetos atribuídos a ele | Só as próprias | Não |
 | Solicitar conclusão | Qualquer uma (confirma diretamente) | Só as próprias | Só as próprias | Não |
 | Confirmar ou rejeitar pedido | Sim | Não | Não | Não |
 | Ver o painel `/subtarefas` | Sim | Não | Não | Não |
@@ -32,6 +33,25 @@ pessoa (RN-004).
 
 ## Funcionalidades
 
+### S0. Situação "A iniciar" e o botão Começar (Fase 7, 03/12/2026)
+
+**Como funciona.**
+- Toda subtarefa nova nasce **A iniciar**: criada pela administração ou pelo colaborador, copiada na duplicação da tarefa ou
+  do projeto e na próxima ocorrência da recorrência. As que já existiam antes desta mudança continuaram "Em andamento".
+- Ela passa a **Em andamento** quando o responsável (ou o interno do projeto) toca em **Começar**, em `/minhas-tarefas/<id>`,
+  ou sozinha, quando o responsável envia o primeiro comprovante ou pede a conclusão. A administração muda para qualquer
+  situação pelo seletor.
+- "A iniciar" e "Em andamento" contam como **aberta**: entram nas pendências, no atraso (a subtarefa "A iniciar" vencida
+  é atrasada), na cobrança e no cancelamento em cascata.
+
+**Detalhes técnicos.**
+- `src/lib/situacao-subtarefa.ts` concentra a regra de aberta e os rótulos; não compare com `EM_ANDAMENTO` direto.
+- O botão chama `comecar_subtarefa` (via `src/lib/comecar-subtarefa.ts`). O gatilho RN-004 só aceita essa passagem vinda da
+  função do banco e só de "A iniciar" para "Em andamento", sem outro campo. Análise:
+  [fase7-subtarefa-a-iniciar.md](../analises/fase7-subtarefa-a-iniciar.md).
+- Testes: `tests/unit/situacao-subtarefa.unit.test.ts`, `tests/integration/subtarefa-a-iniciar.integration.test.ts` e
+  `tests/browser/subtarefa-a-iniciar.spec.ts`.
+
 ### S1. Criar e editar subtarefa
 
 **Como funciona.**
@@ -44,7 +64,7 @@ pessoa (RN-004).
 - **Responsável:** alguém da "Equipe Múltiplus" ou uma das "Pessoas envolvidas" do
   cliente.
 - **Criação pelo colaborador:** quando o colaborador cria a subtarefa (ver T10 em
-  `tarefas.md`), ele próprio fica como responsável e o status inicial é Em andamento;
+  `tarefas.md`), ele próprio fica como responsável e o status inicial é A iniciar;
   o formulário não permite escolher responsável ou status.
 - **Auditoria:** fica registrado quem criou e quando.
 
@@ -58,7 +78,7 @@ pessoa (RN-004).
 - A rota administrativa `/tarefas/[id]/subtarefas/nova` é exclusiva do `ADMIN`; o
   colaborador autorizado usa `/minhas-tarefas/[id]/subtarefas/nova`. A função
   `criarSubtarefa` define servidor-side o colaborador como responsável e inicia a
-  subtarefa em `EM_ANDAMENTO`, mesmo se a requisição tentar enviar outros valores.
+  subtarefa em `A_INICIAR`, mesmo se a requisição tentar enviar outros valores.
 - **Testes:**
   - `projetos-tarefas-a4.integration.test.ts`: "Administrador cria subtarefa…" e
     "recusa responsável de subtarefa ausente ou que não pertence ao cliente";
@@ -83,8 +103,8 @@ pessoa (RN-004).
 ### S3. Concluir subtarefa (RF-021, RN-004)
 
 **Como funciona.**
-- **Pedido:** o responsável solicita a conclusão da própria subtarefa. O status permanece
-  “Em andamento” até a confirmação. O solicitante pode retirar o pedido enquanto estiver
+- **Pedido:** o responsável solicita a conclusão da própria subtarefa. O status fica
+  “Em andamento” até a confirmação (se estava “A iniciar”, o pedido a faz começar, e a devolução a deixa “Em andamento”). O solicitante pode retirar o pedido enquanto estiver
   pendente.
 - **Decisão:** ADMIN confirma ou rejeita; o colaborador interno atribuído ao projeto decide o
   pedido de um colaborador externo. A rejeição preserva o status anterior e pode incluir
@@ -205,7 +225,7 @@ A lista `/subtarefas` mostra as etiquetas de cada subtarefa abaixo do código, c
 Descrita em `tarefas.md`, na seção T5. Ao concluir uma tarefa recorrente, as subtarefas
 ativas e não canceladas são copiadas para a próxima ocorrência. O prazo da cópia mantém a
 distância da subtarefa até a data da série da ocorrência atual, mesmo que a tarefa tenha tido o
-prazo prorrogado.
+prazo prorrogado. As cópias nascem “A iniciar” (Fase 7).
 
 ---
 
@@ -248,6 +268,7 @@ prazo prorrogado.
 
 | Data | Commit | Alteração |
 |---|---|---|
+| 2026-12-03 | este commit | Situação “A iniciar”: a subtarefa nova nasce assim e começa pelo botão “Começar”, pelo primeiro comprovante ou pelo pedido de conclusão (Fase 7, [análise](../analises/fase7-subtarefa-a-iniciar.md)) |
 | 2026-11-23 | este commit | O prazo da subtarefa para de contar durante a conferência de um envio com comprovante (etapa 2) |
 | 2026-11-18 | este commit | Etiquetas na lista de subtarefas e situação do prazo no PDF |
 | 2026-11-17 | este commit | Comprovante exigido na subtarefa: envio, conferência e devolução com motivo (etapa 1) |

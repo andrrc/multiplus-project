@@ -3,16 +3,13 @@
  */
 import Link from "next/link";
 import { StatusSubtarefa } from "@prisma/client";
+import { ROTULO_SITUACAO_SUBTAREFA } from "@/lib/situacao-subtarefa";
 import { criarSubtarefaERedirecionarAction } from "@/app/(painel)/projetos/actions";
 import { inputClass } from "@/ui/campo";
 import { CamposComprovante } from "@/ui/campos-comprovante";
 import { SeletorEtiquetas } from "@/ui/seletor-etiquetas";
 
-const rotulos: Record<StatusSubtarefa, string> = {
-  EM_ANDAMENTO: "Em andamento",
-  CONCLUIDO: "Concluído",
-  CANCELADO: "Cancelado",
-};
+const rotulos = ROTULO_SITUACAO_SUBTAREFA;
 
 type OpcoesResponsavel = {
   pessoas: { id: string; nome: string }[];
@@ -48,7 +45,7 @@ export function FormNovaSubtarefa({
       <label className="grid gap-1.5 text-[13px] font-medium">Título<input name="titulo" required maxLength={180} className={inputClass} /></label>
       <label className="grid gap-1.5 text-[13px] font-medium">Descrição<textarea name="descricao" rows={4} className={inputClass} /></label>
       <label className="grid gap-1.5 text-[13px] font-medium">Prazo de conclusão (opcional)<input type="date" name="prazo" className={inputClass} /></label>
-      {ehAdmin && <label className="grid gap-1.5 text-[13px] font-medium">Status<select name="status" defaultValue={StatusSubtarefa.EM_ANDAMENTO} className={inputClass}>{Object.values(StatusSubtarefa).map((status) => <option key={status} value={status}>{rotulos[status]}</option>)}</select></label>}
+      {ehAdmin && <label className="grid gap-1.5 text-[13px] font-medium">Status<select name="status" defaultValue={StatusSubtarefa.A_INICIAR} className={inputClass}>{Object.values(StatusSubtarefa).map((status) => <option key={status} value={status}>{rotulos[status]}</option>)}</select></label>}
       {opcoesResponsavel ? <label className="grid gap-1.5 text-[13px] font-medium">Responsável<select name="responsavelId" required defaultValue={responsavelPadrao} className={inputClass}>
         <option value="" disabled>Selecione uma pessoa</option>
         <optgroup label="Equipe Múltiplus">{opcoesResponsavel.usuarios.map((usuario) => <option key={usuario.id} value={`usuario:${usuario.id}`}>{usuario.nome}</option>)}</optgroup>

@@ -102,8 +102,9 @@ enum StatusTarefa {
   CANCELADO                    @map("Cancelado")
 }
 
-/// Status da unidade menor de trabalho; diferente de tarefa, não há estados intermediários adicionais.
+/// Status da unidade menor de trabalho. "A iniciar" até o responsável começar (Fase 7); sem os estados intermediários da tarefa.
 enum StatusSubtarefa {
+  A_INICIAR
   EM_ANDAMENTO
   CONCLUIDO
   CANCELADO
@@ -521,7 +522,7 @@ model Subtarefa {
   comprovanteInstrucoes String[] @default([])
   /// Chave da foto de exemplo no bucket privado; o objeto pode ser compartilhado pelas cópias.
   comprovanteExemploChave String?
-  status        StatusSubtarefa @default(EM_ANDAMENTO)
+  status        StatusSubtarefa @default(A_INICIAR)
   ativo         Boolean         @default(true)
   desativadoEm  DateTime?
   desativadoPor String?

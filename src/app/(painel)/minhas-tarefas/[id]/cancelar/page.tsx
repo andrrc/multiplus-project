@@ -5,7 +5,7 @@
  */
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { StatusSubtarefa } from "@prisma/client";
+import { subtarefaAberta } from "@/lib/situacao-subtarefa";
 import { exigirAcessoARota } from "@/server/auth/contexto";
 import { buscarTarefaParaColaborador } from "@/lib/projetos-tarefas";
 import { MOTIVO_DO_CANCELAMENTO } from "@/lib/escrita-do-interno";
@@ -19,7 +19,7 @@ export default async function CancelarTarefaPage({ params }: { params: Promise<{
   const { id } = await params;
   const tarefa = await buscarTarefaParaColaborador(ctx, id);
   if (!tarefa || !tarefa.internoDoProjeto || tarefa.status === "CONCLUIDO" || tarefa.status === "CANCELADO") notFound();
-  const abertas = tarefa.subtarefas.filter((subtarefa) => subtarefa.status === StatusSubtarefa.EM_ANDAMENTO).length;
+  const abertas = tarefa.subtarefas.filter((subtarefa) => subtarefaAberta(subtarefa.status)).length;
   const recorrente = tarefa.periodicidade !== null;
 
   return (

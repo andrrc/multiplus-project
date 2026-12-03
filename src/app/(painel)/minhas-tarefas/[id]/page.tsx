@@ -25,13 +25,14 @@ import { CartaoPedidosPrazo } from "./pedido-prazo/cartao";
 import { carregarMensagens } from "@/lib/mensagens-item";
 import { CartaoMensagens } from "./mensagens/cartao";
 import { STATUS_INTERMEDIARIOS_DO_INTERNO } from "@/lib/escrita-do-interno";
-import { alterarStatusDoInternoAction } from "../escrita-actions";
+import { alterarStatusDoInternoAction, comecarSubtarefaAction } from "../escrita-actions";
+import { podeComecarSubtarefa, ROTULO_SITUACAO_SUBTAREFA, subtarefaAberta } from "@/lib/situacao-subtarefa";
 import { BotaoCobrar } from "../../cobranca/botao-cobrar";
 import { LinhaDoTempo } from "../../linha-do-tempo";
 import { ROTULOS_STATUS_LISTA } from "@/lib/minhas-tarefas-lista";
 import { inputClass } from "@/ui/campo";
 
-const status: Record<StatusSubtarefa, string> = { EM_ANDAMENTO: "Em andamento", CONCLUIDO: "Concluída", CANCELADO: "Cancelada" };
+const status: Record<StatusSubtarefa, string> = ROTULO_SITUACAO_SUBTAREFA;
 const statusTarefa: Record<string, string> = { A_INICIAR: "A iniciar", EM_ANDAMENTO: "Em andamento", AGUARDANDO_DOCUMENTO_CLIENTE: "Aguardando documento", VISITA_REUNIAO_AGENDADA: "Visita/reunião agendada", PROTOCOLADO: "Protocolado", SOB_ANALISE_ORGAO_AMBIENTAL: "Sob análise do órgão", COM_EXIGENCIA_A_CUMPRIR: "Com exigência", CONCLUIDO: "Concluída", CANCELADO: "Cancelada" };
 const data = (v: Date | null) => v ? new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" }).format(v) : null;
 const dataHora = (v: Date) => formatarDataHoraBrasilia(v);
@@ -158,12 +159,16 @@ export default async function MinhaTarefaDetalhePage({ params, searchParams }: {
             <div className="border-t border-linha bg-cabecalho px-5 py-4">
               <p className="text-sm leading-6 text-cinza">{s.descricao || "Sem descrição."}</p>
               <p className="mt-2 text-xs text-cinza">Criado por: {s.criadoPorNome ?? "Registro anterior"} · {dataHora(s.criadoEm)}</p>
-              {t.internoDoProjeto && tarefaAberta && s.status === StatusSubtarefa.EM_ANDAMENTO && (
+              {t.internoDoProjeto && tarefaAberta && subtarefaAberta(s.status) && (
                 <p className="mt-2"><span className="flex flex-wrap gap-2"><Link href={`/minhas-tarefas/${t.id}/subtarefas/${s.id}/editar`} className={botaoSecundarioPequeno}>Editar subtarefa</Link><Link href={`/minhas-tarefas/${t.id}/subtarefas/${s.id}/cancelar`} className={botaoPerigoPequeno}>Cancelar subtarefa</Link></span></p>
               )}
-              {t.internoDoProjeto && tarefaAberta && s.status === StatusSubtarefa.EM_ANDAMENTO && !s.solicitacaoConclusao && (s.atribuidoA || s.atribuidoAUsuario) && <div className="mt-3"><BotaoCobrar tarefaId={t.id} tipo="SUBTAREFA" itemId={s.id} pequeno /></div>}
+              {t.internoDoProjeto && tarefaAberta && subtarefaAberta(s.status) && !s.solicitacaoConclusao && (s.atribuidoA || s.atribuidoAUsuario) && <div className="mt-3"><BotaoCobrar tarefaId={t.id} tipo="SUBTAREFA" itemId={s.id} pequeno /></div>}
               <EtiquetasSubtarefa nomes={s.etiquetas} catalogo={catalogoEtiquetas} />
-              {s.status === StatusSubtarefa.EM_ANDAMENTO && s.responsavelDaSessao && (s.solicitacaoConclusao
+              {/* Fase 7: o responsável (ou o interno do projeto) marca o início; enviar comprovante ou pedir a conclusão também começa. */}
+              {podeComecarSubtarefa({ ativo: true, status: s.status }, !tarefaAberta) && (s.responsavelDaSessao || t.internoDoProjeto) && (
+                <form action={comecarSubtarefaAction.bind(null, s.id)} className="mt-3"><button className={botaoPrimarioPequeno}>Começar</button></form>
+              )}
+              {subtarefaAberta(s.status) && s.responsavelDaSessao && (s.solicitacaoConclusao
                 ? (s.solicitacaoConclusao.solicitadoPorId === ctx.usuarioId
                   ? <form action={cancelarSolicitacaoConclusaoFormAction.bind(null, s.solicitacaoConclusao.id)} className="mt-3"><p className="text-[13px] text-ambar">Seu pedido está aguardando confirmação da Talita.</p><button className={`mt-2 ${botaoSecundarioPequeno}`}>Retirar solicitação</button></form>
                   : <p className="mt-3 text-[13px] text-ambar">Pedido de {s.solicitacaoConclusao.solicitadoPorNome} aguardando confirmação da Talita.</p>)

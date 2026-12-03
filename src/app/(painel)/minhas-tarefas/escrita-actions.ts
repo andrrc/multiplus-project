@@ -7,6 +7,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { obterContexto } from "@/server/auth/contexto";
 import { alterarStatusDoInterno, cancelarItemDoInterno, criarTarefaDoInterno, duplicarTarefaDoInterno, editarSubtarefaDoInterno, editarTarefaDoInterno } from "@/lib/escrita-do-interno";
+import { comecarSubtarefa } from "@/lib/comecar-subtarefa";
 
 const texto = (formData: FormData, campo: string) => String(formData.get(campo) ?? "").trim();
 
@@ -65,6 +66,17 @@ export async function editarTarefaDoInternoAction(tarefaId: string, formData: Fo
   revalidatePath(`/minhas-tarefas/${tarefaId}`);
   revalidatePath("/meus-projetos");
   redirect(`/minhas-tarefas/${tarefaId}`);
+}
+
+/** Fase 7: "Começar" a subtarefa (responsável, interno do projeto ou administração; o banco confere quem pode). */
+export async function comecarSubtarefaAction(subtarefaId: string): Promise<void> {
+  const ctx = await obterContexto();
+  const { tarefaId } = await comecarSubtarefa(ctx, subtarefaId);
+  revalidatePath("/minhas-tarefas");
+  revalidatePath(`/minhas-tarefas/${tarefaId}`);
+  revalidatePath(`/tarefas/${tarefaId}`);
+  revalidatePath("/subtarefas");
+  revalidatePath("/meus-projetos");
 }
 
 export async function alterarStatusDoInternoAction(tarefaId: string, formData: FormData): Promise<void> {

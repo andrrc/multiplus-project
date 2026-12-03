@@ -119,7 +119,7 @@ it("duplica só os itens ativos com nova numeração e preserva o original", asy
   expect(tarefa.subtarefas).toHaveLength(1);
   expect(tarefa.subtarefas[0]).toMatchObject({
     titulo: "Fotografar", descricao: "Fachada", ativo: true, numeroLocal: 1, etiquetas: ["Visita"],
-    prazo: null, status: "EM_ANDAMENTO", atribuidoAId: null, atribuidoAUsuarioId: null,
+    prazo: null, status: "A_INICIAR", atribuidoAId: null, atribuidoAUsuarioId: null,
     ...comprovante, criadoPorNome: nomeAdmin, criadoPorId: contexto("ADMIN").usuarioId,
   });
   expect(copia.tarefas[1].subtarefas.map(({ titulo, numeroLocal }) => [titulo, numeroLocal])).toEqual([["Conferir", 1]]);

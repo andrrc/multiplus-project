@@ -355,7 +355,7 @@ O botão **Exportar PDF** (Minhas tarefas, Meus projetos e a página do projeto)
 
 ### Escrita do colaborador interno: cancelar com motivo (Fase 3b-3)
 
-**Como funciona.** Na página da tarefa o interno do projeto vê **Cancelar tarefa** e, em cada subtarefa em andamento, **Cancelar subtarefa**. As duas abrem uma página que pede o **motivo** (5 a 1.000 caracteres) e avisa o que acontece: cancelar a tarefa cancela também as subtarefas em andamento dela, com o mesmo motivo; as já concluídas ou canceladas ficam como estão. Não dá para desfazer. O motivo fica no **Histórico de alterações** (evento "Cancelada") e vai no aviso. Recusas do banco: item concluído ou cancelado; **pedido de conclusão aguardando decisão** no item (na tarefa, também em subtarefa dela), que precisa ser decidido antes; **tarefa recorrente** (e os itens dela), que só a administração cancela, porque cancelar uma ocorrência mexe na série. Os pedidos de prazo pendentes são cancelados junto, pelo gatilho que já existia.
+**Como funciona.** Na página da tarefa o interno do projeto vê **Cancelar tarefa** e, em cada subtarefa aberta ("A iniciar" ou "Em andamento"), **Cancelar subtarefa**. As duas abrem uma página que pede o **motivo** (5 a 1.000 caracteres) e avisa o que acontece: cancelar a tarefa cancela também as subtarefas abertas dela, com o mesmo motivo; as já concluídas ou canceladas ficam como estão. Não dá para desfazer. O motivo fica no **Histórico de alterações** (evento "Cancelada") e vai no aviso. Recusas do banco: item concluído ou cancelado; **pedido de conclusão aguardando decisão** no item (na tarefa, também em subtarefa dela), que precisa ser decidido antes; **tarefa recorrente** (e os itens dela), que só a administração cancela, porque cancelar uma ocorrência mexe na série. Os pedidos de prazo pendentes são cancelados junto, pelo gatilho que já existia.
 
 **Avisos.** Evento novo `TAREFA_CANCELADA` ("Item cancelado"): vai para a **administração** e para **quem respondia pelos itens cancelados** (a conta da pessoa envolvida, quando ela tem acesso), nunca para o autor nem para o cliente. O aviso leva o motivo (até 300 caracteres). E-mail e aviso no sistema vêm ligados para todos os perfis e podem ser ajustados em Configurações.
 
@@ -387,7 +387,7 @@ O botão **Exportar PDF** (Minhas tarefas, Meus projetos e a página do projeto)
 
 **Como funciona.** O botão **Cobrar responsável** avisa quem responde por uma tarefa ou subtarefa **abertas**, com um clique e sem texto livre (a mensagem é fixa: "<quem cobrou> pede uma atualização sobre “<item>”. Prazo: dd/mm/aaaa (atrasado há N dias)."). Aparece:
 
-- na **tarefa** (cabeçalho) e na **subtarefa em andamento**, para a administração em `/tarefas/<id>` e para o interno atribuído ao projeto em `/minhas-tarefas/<id>`;
+- na **tarefa** (cabeçalho) e na **subtarefa aberta** ("A iniciar" ou "Em andamento"), para a administração em `/tarefas/<id>` e para o interno atribuído ao projeto em `/minhas-tarefas/<id>`;
 - na aba **Da equipe** do interno, como "Cobrar", **só no item atrasado** (decisão 5 da análise) e fora de conferência, quando algum responsável tem conta.
 
 **Quem cobra quem.** A administração cobra qualquer responsável com **conta ativa**; o interno, qualquer responsável com conta (externo, outro interno ou administração) de item **de projeto a que está atribuído**. Externo e cliente nunca cobram. Ninguém cobra a si mesmo, e pessoa envolvida **sem conta** não recebe cobrança (a tela explica "sem acesso ao sistema"). Com mais de um responsável com conta, todos são cobrados e cada um ganha o seu evento.
@@ -510,6 +510,7 @@ registro de quem criou e quando.
 
 | Data | Commit | Alteração |
 |---|---|---|
+| 2026-12-03 | este commit | Fase 7: a subtarefa nasce "A iniciar" e o cancelamento em cascata, a cobrança e as pendências contam as duas situações abertas; a duplicação e a recorrência copiam as subtarefas como "A iniciar" (veja S0 em `subtarefas.md`) |
 | 2026-12-02 | este commit | Fase 4b-1: "Cobrar responsável" na tarefa, na subtarefa e na aba "Da equipe", com limite de uma cobrança por item a cada 24 horas, evento `COBRANCA` no histórico e aviso ao cobrado ([análise](../analises/fase4-cobrar-responsavel.md)) |
 | 2026-11-24 | este commit | A pausa do prazo passa a valer também para quem lê o pedido mas não lê os arquivos (`quantidadeArquivos` no pedido) |
 | 2026-11-23 | este commit | O prazo para de contar durante a conferência de um envio com comprovante (etapa 2) |

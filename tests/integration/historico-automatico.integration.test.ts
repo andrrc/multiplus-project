@@ -51,7 +51,7 @@ beforeAll(async () => {
   tarefaA = await tarefa("Tarefa A", { descricao: "Descrição antiga", responsavelUsuarioId: colega.usuarioId });
   tarefaSemMudanca = await tarefa("Tarefa sem mudança", { descricao: "Igual" });
   tarefaDoInterno = await tarefa("Tarefa do interno", { descricao: "Antes", responsavelUsuarioId: colega.usuarioId });
-  subtarefaA = (await ownerDb.subtarefa.create({ data: { tarefaId: tarefaA, titulo: "Subtarefa A", descricao: "Detalhe", prazo: PRAZO, atribuidoAUsuarioId: colega.usuarioId } })).id;
+  subtarefaA = (await ownerDb.subtarefa.create({ data: { tarefaId: tarefaA, titulo: "Subtarefa A", descricao: "Detalhe", prazo: PRAZO, atribuidoAUsuarioId: colega.usuarioId, status: "EM_ANDAMENTO" } })).id;
   await ownerDb.atribuicao.createMany({ data: [
     { usuarioId: interno.usuarioId, entidadeTipo: "PROJETO", entidadeId: projetoA },
     { usuarioId: colega.usuarioId, entidadeTipo: "PROJETO", entidadeId: projetoA },

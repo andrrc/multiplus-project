@@ -35,7 +35,7 @@ beforeAll(async () => {
     usuario("externo", "ADMIN_EXTERNO"), usuario("cliente", "CLIENTE", { clienteId: empresa.id }),
   ]);
   tarefaA = (await ownerDb.tarefa.create({ data: { projetoId: projetoA, nome: "Vistoria", prazo: PRAZO, status: "EM_ANDAMENTO", responsavelUsuarioId: externo.usuarioId } })).id;
-  subtarefaA = (await ownerDb.subtarefa.create({ data: { tarefaId: tarefaA, titulo: "Fotografar", prazo: PRAZO, atribuidoAUsuarioId: externo.usuarioId } })).id;
+  subtarefaA = (await ownerDb.subtarefa.create({ data: { tarefaId: tarefaA, titulo: "Fotografar", prazo: PRAZO, atribuidoAUsuarioId: externo.usuarioId, status: "EM_ANDAMENTO" } })).id;
   await ownerDb.atribuicao.createMany({ data: [
     { usuarioId: interno.usuarioId, entidadeTipo: "PROJETO", entidadeId: projetoA },
     { usuarioId: internoAlheio.usuarioId, entidadeTipo: "PROJETO", entidadeId: projetoB },

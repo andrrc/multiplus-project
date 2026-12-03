@@ -7,6 +7,7 @@ import { calcularDiasRestantes } from "@/lib/datas";
 import { correspondeABusca } from "@/lib/busca-lista";
 import { codigoProjeto } from "@/lib/identificadores-hierarquicos";
 import { ordenarLista, type OrdemLista } from "@/lib/ordenacao-lista";
+import { subtarefaAberta } from "@/lib/situacao-subtarefa";
 
 export type SituacaoMeusProjetos = "ativos" | "pendencias" | "atraso" | "concluidos" | "todos";
 export type OrdemMeusProjetos = "prazo" | "nome" | "abertas" | "minhas";
@@ -41,7 +42,7 @@ export function contarMinhasPendencias(
 ): { pendencias: number; atrasadas: number } {
   const abertas = [
     ...tarefasDele.filter((t) => t.ativo && t.status !== "CONCLUIDO" && t.status !== "CANCELADO"),
-    ...subtarefasDele.filter((s) => s.ativo && s.status === "EM_ANDAMENTO"),
+    ...subtarefasDele.filter((s) => s.ativo && subtarefaAberta(s.status)),
   ];
   return {
     pendencias: abertas.length,

@@ -4,6 +4,7 @@
 import { interpretarResponsavel, urlExportacaoPdf } from "@/lib/filtro-responsavel";
 import Link from "next/link";
 import { StatusSubtarefa } from "@prisma/client";
+import { ROTULO_SITUACAO_SUBTAREFA } from "@/lib/situacao-subtarefa";
 import { exigirAcessoARota } from "@/server/auth/contexto";
 import { indicadorDePrazosSubtarefas, listarClientesParaProjeto, listarProjetos, listarSubtarefasPrazos, listarTarefasParaFiltro, listarResponsaveisParaFiltro, listarSolicitacoesConclusaoPendentes } from "@/lib/projetos-tarefas";
 import { Etiqueta, inputClass } from "@/ui/campo";
@@ -21,7 +22,7 @@ import { codigoSubtarefa } from "@/lib/identificadores-hierarquicos";
 import { decidirSolicitacaoConclusaoFormAction } from "@/app/(painel)/projetos/actions";
 import { CelulaLista, CelulaPrazo, LinhaLista, LinkSecundario, StatusPonto, TabelaLista, TextoPrincipal, TextoSecundario, TituloLinha, Vazio } from "@/ui/lista";
 
-const status: Record<StatusSubtarefa, string> = { EM_ANDAMENTO: "Em andamento", CONCLUIDO: "Concluída", CANCELADO: "Cancelada" };
+const status = ROTULO_SITUACAO_SUBTAREFA;
 
 const COLUNAS = [
   { titulo: "Subtarefa", largura: "30%" },

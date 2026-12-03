@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { StatusSubtarefa } from "@prisma/client";
+import { ROTULO_SITUACAO_SUBTAREFA } from "@/lib/situacao-subtarefa";
 import { exigirAcessoARota } from "@/server/auth/contexto";
 import { buscarTarefa, listarPessoasParaProjeto } from "@/lib/projetos-tarefas";
 import { listarEtiquetas } from "@/lib/etiquetas";
@@ -13,7 +14,7 @@ import { inputClass } from "@/ui/campo";
 import { CamposComprovante } from "@/ui/campos-comprovante";
 import { SeletorEtiquetas } from "@/ui/seletor-etiquetas";
 
-const rotulos: Record<StatusSubtarefa, string> = { EM_ANDAMENTO: "Em andamento", CONCLUIDO: "Concluída", CANCELADO: "Cancelada" };
+const rotulos = ROTULO_SITUACAO_SUBTAREFA;
 const iso = (valor: Date | null) => valor ? valor.toISOString().slice(0, 10) : "";
 
 export default async function EditarSubtarefaPage({ params }: { params: Promise<{ id: string; subtarefaId: string }> }) {

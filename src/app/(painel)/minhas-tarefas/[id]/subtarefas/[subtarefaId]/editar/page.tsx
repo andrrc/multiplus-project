@@ -12,13 +12,14 @@ import { Campo, inputClass } from "@/ui/campo";
 import { Trilha } from "@/ui/cartao";
 import { editarSubtarefaDoInternoAction } from "../../../../escrita-actions";
 import { SelectResponsavel } from "../../../../select-responsavel";
+import { subtarefaAberta } from "@/lib/situacao-subtarefa";
 
 export default async function EditarSubtarefaDoInternoPage({ params }: { params: Promise<{ id: string; subtarefaId: string }> }) {
   const ctx = await exigirAcessoARota("/meus-projetos");
   const { id, subtarefaId } = await params;
   const tarefa = await buscarTarefaParaColaborador(ctx, id);
   const subtarefa = tarefa?.subtarefas.find((item) => item.id === subtarefaId);
-  if (!tarefa || !subtarefa || !tarefa.internoDoProjeto || subtarefa.status !== "EM_ANDAMENTO" || tarefa.status === "CONCLUIDO" || tarefa.status === "CANCELADO") notFound();
+  if (!tarefa || !subtarefa || !tarefa.internoDoProjeto || !subtarefaAberta(subtarefa.status) || tarefa.status === "CONCLUIDO" || tarefa.status === "CANCELADO") notFound();
   const opcoes = await listarResponsaveisDoProjeto(ctx, tarefa.projetoId);
   const responsavelAtual = subtarefa.atribuidoAUsuarioId ? `usuario:${subtarefa.atribuidoAUsuarioId}` : subtarefa.atribuidoAId ?? "";
   const recorrente = tarefa.periodicidade !== null;
