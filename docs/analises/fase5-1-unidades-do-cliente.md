@@ -1,7 +1,7 @@
 # Análise da etapa 5.1 — Unidades do cliente
 
 - **Data** — 03/12/2026.
-- **Status** — André aprovou as opções 1a a 5a em 03/12/2026. Implementação local, aguardando publicação.
+- **Status** — André aprovou as opções 1a a 5a em 03/12/2026. Publicada em `staging` em 03/12/2026 (`c505c3f`); a exigência no banco saiu em 04/12/2026.
 - **Decisão da Talita em 23/11/2026** — Cada unidade corresponde a um CNPJ, e cada projeto pertence a um CNPJ do próprio cliente. A lista de empresas com múltiplas unidades e a distribuição dos projetos existentes ainda precisam ser confirmadas. [Decisões de desenvolvimento](../decisoes-desenvolvimento.md)
 
 ## 1. Escopo
@@ -95,4 +95,5 @@ O modelo usa a instância atual de PostgreSQL. O esforço operacional adicional 
 - A administração gerencia unidades na ficha da PJ. Criação e duplicação de projeto exigem uma unidade ativa. A edição permite vincular um projeto pendente ou trocar a unidade, com o nome anterior e o novo no histórico. Na criação, a única unidade disponível já vem selecionada.
 - `/portal?unidade=<id>` recorta os indicadores e a lista da empresa. O filtro de situação compõe a URL e se aplica à lista. O detalhe informa a unidade, quando vinculada. O CNPJ é validado com a regra de dígitos verificadores publicada pela Receita. O cadastro pode ser preenchido manualmente quando o serviço de consulta não reconhecer um CNPJ alfanumérico. [Manual da Receita Federal](https://www.gov.br/receitafederal/pt-br/centrais-de-conteudo/publicacoes/documentos-tecnicos/cnpj)
 - A FK composta e os gatilhos recusam unidade alheia ou inativa, remoção do vínculo e desativação com projetos ativos. A primeira migration mantém a inserção legada sem unidade compatível com a imagem anterior, porque o deploy migra antes de trocar o app. Ativar a exigência de preenchimento também para inserção SQL de PJ em uma migration posterior à primeira publicação.
+- **04/12/2026, exigência no banco.** A migration `20261204120000_exigir_unidade_projeto_pj` faz o gatilho recusar projeto sem unidade quando o cliente tem unidade ativa, na inserção (inclusive SQL direto, com a role dona) e na troca de cliente. PF e PJ sem nenhuma unidade (CNPJ antigo inválido ou repetido) seguem sem vínculo, porque não há unidade a escolher; a tela já recusa projeto novo para essa PJ. O projeto legado sem vínculo continua editável até a regularização. A verificação usa `cliente_tem_unidade_ativa` (SECURITY DEFINER), para não depender do RLS de leitura de unidades. Como o gatilho roda antes do RLS, perfis sem permissão recebem a mensagem da unidade, e não a da política, quando o cliente tem unidade.
 - O vínculo dos projetos existentes permanece pendente do mapa da Talita. A ficha indica os projetos que precisam ser regularizados e sinaliza CNPJ de origem sem unidade principal. O painel agregado inclui esses projetos.

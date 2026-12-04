@@ -57,7 +57,7 @@ beforeAll(async () => {
     },
   });
   projetoId = projeto.id;
-  inativoId = (await ownerDb.projeto.create({ data: { clienteId, nome: "Arquivado", ativo: false } })).id;
+  inativoId = (await ownerDb.projeto.create({ data: { clienteId, unidadeId: `principal-${clienteId}`, nome: "Arquivado", ativo: false } })).id;
   await ownerDb.documento.create({ data: { clienteId, projetoId, nome: "Documento", link: "https://example.test/documento" } });
 
   const responsavelUsuarioId = contexto("ADMIN_EXTERNO").usuarioId;
@@ -129,7 +129,8 @@ it("duplica só os itens ativos com nova numeração e preserva o original", asy
 it.each(perfis.slice(1))("recusa %s no domínio e na política de criação do projeto", async (perfil) => {
   const ctx = contexto(perfil);
   await expect(duplicarProjeto(ctx, projetoId, clienteId)).rejects.toThrow("Ação restrita ao Administrador.");
-  await expect(comoUsuario(ctx, (tx) => tx.projeto.create({ data: { clienteId, nome: "Cópia indevida" } })))
+  // Cliente sem unidade: o gatilho de unidade roda antes do RLS e esconderia a recusa da política.
+  await expect(comoUsuario(ctx, (tx) => tx.projeto.create({ data: { clienteId: outroClienteId, nome: "Cópia indevida" } })))
     .rejects.toThrow(/row-level security policy/i);
 });
 

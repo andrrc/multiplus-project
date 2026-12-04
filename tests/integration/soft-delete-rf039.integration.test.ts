@@ -42,7 +42,7 @@ async function montarFixture() {
   // Colaborador Interno com acesso legítimo ao cliente, via projeto atribuído: sem isso,
   // "não vê o cliente desativado" passaria por ele nunca ter visto o cliente.
   const projeto = await ownerDb.projeto.create({
-    data: { clienteId: cliente.id, nome: "Licenciamento Alfa" },
+    data: { clienteId: cliente.id, unidadeId: `principal-${cliente.id}`, nome: "Licenciamento Alfa" },
   });
 
   // Tarefa e subtarefa existem aqui para o caso-limite da cascata alcançar a cadeia inteira

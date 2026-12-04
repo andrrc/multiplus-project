@@ -39,8 +39,8 @@ beforeAll(async () => {
   await limparFixtures();
   const empresa = await ownerDb.cliente.create({ data: { razaoSocial: "Empresa A iniciar", cnpj: "13MULTI5000286", segmento: "Teste", origemContato: "Teste" } });
   empresaId = empresa.id;
-  projetoA = (await ownerDb.projeto.create({ data: { clienteId: empresa.id, nome: "Projeto A iniciar" } })).id;
-  const projetoB = (await ownerDb.projeto.create({ data: { clienteId: empresa.id, nome: "Projeto de outro interno" } })).id;
+  projetoA = (await ownerDb.projeto.create({ data: { clienteId: empresa.id, unidadeId: `principal-${empresa.id}`, nome: "Projeto A iniciar" } })).id;
+  const projetoB = (await ownerDb.projeto.create({ data: { clienteId: empresa.id, unidadeId: `principal-${empresa.id}`, nome: "Projeto de outro interno" } })).id;
   pessoaResponsavel = (await ownerDb.pessoaEnvolvida.create({ data: { clienteId: empresa.id, nome: "Externo responsável", temAcesso: true } })).id;
   const outraPessoa = (await ownerDb.pessoaEnvolvida.create({ data: { clienteId: empresa.id, nome: "Outro externo", temAcesso: true } })).id;
   [admin, interno, internoAlheio, externo, outroExterno, cliente] = await Promise.all([

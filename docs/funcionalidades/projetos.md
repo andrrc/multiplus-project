@@ -207,7 +207,8 @@ O detalhe do projeto (`/projetos/[id]` e `/meus-projetos/[id]`) tem o cartão **
 
 | Data | Commit | Alteração |
 |---|---|---|
-| 2026-12-03 | este commit | Fase 5.1: vincular o projeto de PJ à unidade na criação, na edição e na duplicação. |
+| 2026-12-04 | este commit | Fase 5.1: o banco recusa projeto sem unidade quando o cliente tem unidade ativa, também em inserção SQL direta e na troca de cliente. |
+| 2026-12-03 | c505c3f | Fase 5.1: vincular o projeto de PJ à unidade na criação, na edição e na duplicação. |
 | 2026-12-03 | este commit | Fase 7: a cópia do projeto cria as subtarefas "A iniciar", e a subtarefa "A iniciar" vencida conta nas minhas pendências e atrasadas |
 | 2026-12-02 | este commit | Fase 4a-2: cartão "Comentários e histórico" (linha do tempo) no detalhe do projeto |
 | 2026-12-02 | este commit | Fase 4a-1: cartão "Histórico de alterações" no detalhe do projeto, alimentado por gatilho no banco |

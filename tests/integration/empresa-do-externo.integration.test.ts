@@ -26,7 +26,7 @@ async function montarFixture() {
     ownerDb.cliente.create({ data: { tipo: "PESSOA_JURIDICA", razaoSocial: "Metalúrgica Beta", cnpj: "22333444000192", segmento: "Indústria", origemContato: "Indicação" } }),
   ]);
   const [projetoAlfa, projetoBeta] = await Promise.all([
-    ownerDb.projeto.create({ data: { clienteId: alfa.id, nome: "Gestão Alfa" } }),
+    ownerDb.projeto.create({ data: { clienteId: alfa.id, unidadeId: `principal-${alfa.id}`, nome: "Gestão Alfa" } }),
     ownerDb.projeto.create({ data: { clienteId: beta.id, nome: "Gestão Beta" } }),
   ]);
   const [tarefaAlfa, tarefaBeta] = await Promise.all([

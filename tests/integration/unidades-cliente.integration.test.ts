@@ -20,7 +20,10 @@ let legadoId: string;
 
 beforeAll(async () => {
   await limparFixtures();
-  const empresa = await ownerDb.cliente.create({ data: { ...dadosCliente, razaoSocial: "Empresa de unidades", cnpj: "13MULTI5000448" } });
+  // O projeto legado nasce antes da unidade principal, como os projetos anteriores à 5.1.
+  const empresa = await ownerDb.cliente.create({ data: { ...dadosCliente, razaoSocial: "Empresa de unidades" } });
+  legadoId = (await ownerDb.projeto.create({ data: { clienteId: empresa.id, nome: "Projeto legado" } })).id;
+  await ownerDb.cliente.update({ where: { id: empresa.id }, data: { cnpj: "13MULTI5000448" } });
   const outra = await ownerDb.cliente.create({ data: { ...dadosCliente, razaoSocial: "Outra empresa", cnpj: "13MULTI5000529" } });
   empresaId = empresa.id;
   outraEmpresaId = outra.id;
@@ -38,7 +41,6 @@ beforeAll(async () => {
   externo = { usuarioId: usuarioExterno.id, perfil: usuarioExterno.perfil };
   interno = { usuarioId: usuarioInterno.id, perfil: usuarioInterno.perfil };
   filialId = (await cadastrarUnidadeCliente(admin, empresaId, { nome: "Filial", cnpj: "12.abc.345/01de-35" })).id;
-  legadoId = (await ownerDb.projeto.create({ data: { clienteId: empresaId, nome: "Projeto legado" } })).id;
 });
 
 afterAll(async () => {
@@ -93,6 +95,24 @@ it("exige unidade na criação de PJ e impede vínculo cruzado e mudança de emp
     .rejects.toThrow(/unidade ativa deste cliente/);
   await expect(comoUsuario(admin, (tx) => tx.unidadeCliente.update({ where: { id: filialId }, data: { clienteId: outraEmpresaId } })))
     .rejects.toThrow(/identidade da unidade/);
+});
+
+it("recusa no banco o projeto de PJ sem unidade, também na inserção direta e na troca de cliente", async () => {
+  await expect(ownerDb.projeto.create({ data: { clienteId: empresaId, nome: "Inserção direta sem unidade" } }))
+    .rejects.toThrow(/unidade ativa deste cliente/);
+  await expect(comoUsuario(admin, (tx) => tx.projeto.create({ data: { clienteId: empresaId, nome: "Sem unidade" } })))
+    .rejects.toThrow(/unidade ativa deste cliente/);
+  expect(await ownerDb.projeto.count({ where: { nome: { in: ["Inserção direta sem unidade", "Sem unidade"] } } })).toBe(0);
+
+  const pessoa = await ownerDb.cliente.create({ data: { ...dadosCliente, razaoSocial: "PF que muda de cliente", tipo: "PESSOA_FISICA" } });
+  const projetoPf = await ownerDb.projeto.create({ data: { clienteId: pessoa.id, nome: "Projeto que muda de cliente" } });
+  await expect(ownerDb.projeto.update({ where: { id: projetoPf.id }, data: { clienteId: empresaId } }))
+    .rejects.toThrow(/unidade ativa deste cliente/);
+  expect(await ownerDb.projeto.update({ where: { id: projetoPf.id }, data: { clienteId: empresaId, unidadeId: principalId } }))
+    .toMatchObject({ clienteId: empresaId, unidadeId: principalId });
+
+  // O legado sem vínculo continua editável até a regularização.
+  expect(await ownerDb.projeto.update({ where: { id: legadoId }, data: { descricao: "Edição do legado" } })).toMatchObject({ unidadeId: null });
 });
 
 it("filtra projetos e progresso no próprio cliente e trata id desconhecido e alheio da mesma forma", async () => {
