@@ -20,10 +20,10 @@ const gruposEquipe = [
 /** "Meu perfil" fica no rodapé do menu (ícone ao lado do nome), não na lista de itens. */
 const ROTAS_FORA_DA_LISTA = new Set(["/meu-perfil", "/busca"]);
 
-function Item({ item, naoLidas }: { item: ItemMenu; naoLidas: number }) {
+function Item({ item, naoLidas, excluir }: { item: ItemMenu; naoLidas: number; excluir?: string[] }) {
   const avisos = item.href === "/notificacoes" || item.href === "/minhas-notificacoes";
   return (
-    <NavLink href={item.href}>
+    <NavLink href={item.href} excluir={excluir}>
       <IconeRota href={item.href} />
       <span>
         {avisos ? "Avisos" : item.rotulo}
@@ -63,9 +63,11 @@ function ItemDocumentos({ url }: { url: string }) {
 
 export function NavegacaoPainel({ perfil, naoLidas = 0, linkDocumentos }: { perfil: Perfil; naoLidas?: number; linkDocumentos?: string | null }) {
   const itens = menuDoPerfil(perfil).filter((item) => !ROTAS_FORA_DA_LISTA.has(item.href));
-  const grupos = perfil === "ADMIN" ? gruposAdmin : perfil === "CLIENTE" ? [{ titulo: "Acompanhamento", rotas: ["/portal"] }] : gruposEquipe;
+  const grupos = perfil === "ADMIN" ? gruposAdmin : perfil === "CLIENTE" ? [{ titulo: "Acompanhamento", rotas: ["/portal", "/portal/relatorios"] }] : gruposEquipe;
   const porHref = new Map(itens.map((item) => [item.href, item]));
   const soltos = itens.filter((item) => !grupos.some((grupo) => grupo.rotas.includes(item.href)));
+  // Sub-rota com item próprio (ex.: /portal/relatorios) não acende o item pai (/portal).
+  const subrotas = (href: string) => itens.filter((outro) => outro.href.startsWith(`${href}/`)).map((outro) => outro.href);
 
   return (
     <>
@@ -81,7 +83,7 @@ export function NavegacaoPainel({ perfil, naoLidas = 0, linkDocumentos }: { perf
               {grupo.titulo}
             </p>
             <div className="flex flex-col gap-0.5">
-              {encontrados.map((item) => <Item key={item.href} item={item} naoLidas={naoLidas} />)}
+              {encontrados.map((item) => <Item key={item.href} item={item} naoLidas={naoLidas} excluir={subrotas(item.href)} />)}
               {perfil === "CLIENTE" && linkDocumentos && <ItemDocumentos url={linkDocumentos} />}
             </div>
           </div>

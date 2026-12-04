@@ -21,6 +21,7 @@ O portal mostra status, datas, última movimentação, progresso dos projetos, t
 | Abrir documentos | Não | Não | Não | Links ativos próprios |
 | Abrir a pasta do Drive da empresa (Fase 5.2) | Não pelo portal | Não pelo portal | Não | Link da própria empresa, se cadastrado |
 | Ver etapas e atualizações do projeto (Fase 5.3) | Não pelo portal | Não pelo portal | Não | Dos próprios projetos ativos, pelas funções do portal |
+| Gerar relatório e baixar resumos mensais (Fase 5.4) | Não | Não | Não | Da própria empresa, por unidade; resumos já enviados |
 | Ler conteúdo de subtarefas, comentários não marcados ou valor contratado | Não pelo portal | Não pelo portal | Não pelo portal | Não |
 | Criar ou editar registros | Não pelo portal | Não pelo portal | Não pelo portal | Não |
 | Bloquear acesso do cliente na ficha | Sim | Não | Não | Não |
@@ -60,6 +61,23 @@ Os cartões de acompanhamento do cliente estão em adaptação visual, mantendo 
   Cobranças, pedidos de prazo, mensagens, comentários não marcados, outros eventos do histórico e subtarefas nunca aparecem.
 
 **Detalhes técnicos.** O cliente lê só pelas funções `etapas_portal` e `atualizacoes_portal` (`SECURITY DEFINER`), chamadas em `src/lib/portal-cliente.ts`. Ele não tem política de leitura em `comentarios` nem em `historico_itens`. As regras puras ficam em `src/lib/etapas-portal-regras.ts` e a apresentação em `src/app/(painel)/portal/trilha-etapas.tsx`. Análise em [fase5-3-etapas-e-atualizacoes.md](../analises/fase5-3-etapas-e-atualizacoes.md). Cobertura em `etapas-portal-regras.unit.test.ts`, `etapas-atualizacoes-portal.integration.test.ts`, `etapas-atualizacoes-portal.smoke.test.ts` e `tests/browser/etapas-atualizacoes-portal.spec.ts` (375 px e desktop).
+
+### C0c. Relatórios (Fase 5.4)
+
+**Como funciona.**
+- O cliente abre **Relatórios** pelo menu ou pelo botão **Gerar relatório** do Painel (que leva a unidade escolhida).
+- **Montagem:** período (mês atual, mês anterior, último trimestre ou ano), unidade e seções. A prévia em folha A4 muda ao alterar qualquer campo.
+- **Seções:**
+  1. **Projetos e etapas**: projetos em aberto, com a etapa atual, com quem está e a previsão de conclusão.
+  2. **Entregas do período**: etapas concluídas dentro do período.
+  3. **Próximos vencimentos**: prazos das etapas abertas e previsões de conclusão nos próximos 90 dias, com os vencidos no topo.
+
+  "Situação geral" e "Pendências da empresa" entram com a 5.3b.
+- O período só afeta as entregas. Projetos e vencimentos mostram a situação do dia, com "Situação em <data>" no cabeçalho.
+- **Baixar PDF** gera o arquivo no servidor com o mesmo conteúdo da prévia. **Imprimir** imprime só a folha.
+- **Resumos mensais:** lista dos resumos já enviados por e-mail, com **Baixar** em PDF do conteúdo guardado. A lista não muda com a unidade.
+
+**Detalhes técnicos.** Regras em `src/lib/relatorio-cliente-regras.ts`, dados em `src/lib/relatorio-cliente.ts` (reaproveita a trilha da 5.3), PDF em `src/lib/relatorio-cliente-pdf.ts` e rotas `/api/portal/relatorio` e `/api/portal/resumo-mensal/[id]` (401 sem sessão, 403 para outros perfis). Análise em [fase5-4-relatorios.md](../analises/fase5-4-relatorios.md). Cobertura em `relatorio-cliente-regras.unit.test.ts`, `relatorio-cliente.integration.test.ts`, `relatorio-cliente.smoke.test.ts` e `tests/browser/relatorio-cliente.spec.ts` (375 px e desktop).
 
 ### C1. Painel e detalhe do projeto (RF-012, RF-050)
 
@@ -130,7 +148,8 @@ A leitura usa o cadastro autorizado da sessão. As unidades retornam id e nome, 
 
 | Data | Commit | Alteração |
 |---|---|---|
-| 2026-12-04 | este commit | Fase 5.3: trilha de etapas, tabela de etapas e atualizações da Múltiplus no Painel e no detalhe. |
+| 2026-12-04 | este commit | Fase 5.4: página Relatórios com prévia, PDF, impressão e resumos mensais; botão "Gerar relatório" no Painel. |
+| 2026-12-04 | e13362d | Fase 5.3: trilha de etapas, tabela de etapas e atualizações da Múltiplus no Painel e no detalhe. |
 | 2026-12-04 | 63a62d2 | Fase 5.2: pasta do Drive da empresa no menu, no Painel e em Meu perfil. |
 | 2026-12-03 | c505c3f | Fase 5.1: filtrar lista e resumo do portal por unidade do cliente. |
 | 2026-11-12 | este commit | Organizar o detalhe do projeto no portal |

@@ -45,6 +45,8 @@ export const MENU: ItemMenu[] = [
     perfis: ["ADMIN", "ADMIN_INTERNO", "ADMIN_EXTERNO", "CLIENTE"],
   },
   { href: "/portal", rotulo: "Painel", perfis: ["CLIENTE"] },
+  // Fase 5.4 — sub-rota do portal com item próprio no menu do cliente.
+  { href: "/portal/relatorios", rotulo: "Relatórios", perfis: ["CLIENTE"] },
 ];
 
 export function menuDoPerfil(perfil: Perfil): ItemMenu[] {

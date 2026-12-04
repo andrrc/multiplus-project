@@ -47,9 +47,14 @@ export default async function PortalPage({ searchParams }: {
 
   return (
     <div className="w-full max-w-[1280px]">
-      <div className="mb-6">
-        <h1 className="text-2xl">Olá, {primeiroNome}</h1>
-        <p className="mt-1 text-sm text-cinza">Acompanhamento dos seus projetos{ultima ? ` · atualizado em ${atualizacao(ultima)}` : ""}.</p>
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-2xl">Olá, {primeiroNome}</h1>
+          <p className="mt-1 text-sm text-cinza">Acompanhamento dos seus projetos{ultima ? ` · atualizado em ${atualizacao(ultima)}` : ""}.</p>
+        </div>
+        <Link href={unidadeId ? `/portal/relatorios?unidade=${encodeURIComponent(unidadeId)}` : "/portal/relatorios"} className={`${botaoSecundario} max-sm:w-full`}>
+          Gerar relatório
+        </Link>
       </div>
 
       {unidades.length > 0 && (

@@ -8,9 +8,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
-export function NavLink({ href, children }: { href: string; children: ReactNode }) {
+/** `excluir`: sub-rotas com item próprio no menu (ex.: /portal/relatorios), que não acendem o item pai. */
+export function NavLink({ href, children, excluir = [] }: { href: string; children: ReactNode; excluir?: string[] }) {
   const pathname = usePathname();
-  const ativo = href === "/" ? pathname === "/" : pathname.startsWith(href);
+  const ativo = href === "/"
+    ? pathname === "/"
+    : pathname.startsWith(href) && !excluir.some((rota) => pathname === rota || pathname.startsWith(`${rota}/`));
 
   return (
     <Link

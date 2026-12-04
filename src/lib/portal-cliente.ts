@@ -27,7 +27,7 @@ async function nomeResponsavel(tx: Prisma.TransactionClient, tarefaId: string) {
 }
 
 /** Fase 5.3 — etapas do projeto pela função do portal, que confere projeto, cliente e sessão no banco. */
-async function trilhaDoProjeto(tx: Prisma.TransactionClient, projetoId: string) {
+export async function trilhaDoProjeto(tx: Prisma.TransactionClient, projetoId: string) {
   const linhas = await tx.$queryRaw<Array<{
     id: string; nome: string; status: string; prazo: Date | null; concluida_em: Date | null;
     responsavel_externo: boolean; responsavel_nome: string | null;

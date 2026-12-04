@@ -83,6 +83,12 @@ const ICONES_ROTA: Record<string, ReactNode> = {
     </>
   ),
   "/portal": <path d="M3 11l9-8 9 8M5 10v10h14V10" />,
+  "/portal/relatorios": (
+    <>
+      <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z" />
+      <path d="M14 3v6h6M8 13h8M8 17h5" />
+    </>
+  ),
 };
 
 /** Chave do ícone de cada rota do menu (rotas "meus-*" usam o mesmo desenho das de admin). */
