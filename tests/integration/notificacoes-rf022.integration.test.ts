@@ -183,7 +183,9 @@ describe("RF-022 — canais independentes por perfil e evento", () => {
 
     const destinatarios = await listarUsuariosMencionaveis({ usuarioId: adminId, perfil: "ADMIN" }, { tarefaId });
     const ids = destinatarios.map(({ id }) => id);
-    expect(ids).toEqual(expect.arrayContaining([clienteUsuario.id]));
+    // Fase 5.3b (decisão 8a): o cliente não lê comentários fora do portal, então não é mencionável; o aviso de
+    // comentário marcado "Visível ao cliente" chega a ele por `destinatariosDoAvisoDeComentario`.
+    expect(ids).not.toContain(clienteUsuario.id);
     // O externo, mesmo atribuído à tarefa, não lê comentário (a conversa dele são as mensagens do item): não é mencionável.
     expect(ids).not.toContain(externoId);
     expect(ids).not.toContain(externoSemAcesso.id);
@@ -196,7 +198,7 @@ describe("RF-022 — canais independentes por perfil e evento", () => {
     });
 
     expect(await ownerDb.notificacao.count({ where: { usuarioId: externoId, evento: "NOVO_COMENTARIO" } })).toBe(0);
-    expect(await ownerDb.notificacao.count({ where: { usuarioId: clienteUsuario.id, evento: "NOVO_COMENTARIO" } })).toBe(1);
+    expect(await ownerDb.notificacao.count({ where: { usuarioId: clienteUsuario.id, evento: "NOVO_COMENTARIO" } })).toBe(0);
     expect(await ownerDb.notificacao.count({ where: { usuarioId: externoSemAcesso.id, evento: "NOVO_COMENTARIO" } })).toBe(0);
     expect(await listarAdministradoresAtivos()).toEqual([adminId]);
 

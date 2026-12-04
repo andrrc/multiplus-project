@@ -51,7 +51,7 @@ mencionada recebe aviso pelos canais configurados para o perfil dela.
 - **Avisos:** a pessoa mencionada recebe o aviso pelos canais configurados em “Novo
   comentário” para o perfil dela. Quem mencionou também recebe a confirmação, seguindo os
   canais configurados para o próprio perfil.
-- **Demais pessoas com acesso:** recebem o aviso de novo comentário se estiverem ativas e a preferência do perfil permitir. O cliente vinculado pode receber somente um aviso sem o texto do comentário, com link para o próprio portal; CLIENTE não é sugerido como pessoa mencionável. O autor não recebe aviso geral duplicado.
+- **Demais pessoas com acesso:** recebem o aviso de novo comentário se estiverem ativas e a preferência do perfil permitir. O cliente vinculado recebe o aviso, sem o texto e com link para o próprio portal, **só quando o comentário está marcado "Visível ao cliente"** (Fase 5.3b-1); o cliente não é mencionável. O autor não recebe aviso geral duplicado.
 
 **Detalhes técnicos.**
 - **Funções:** `listarUsuariosMencionaveis` e `dispararNotificacoesMencaoComentario`.
@@ -95,6 +95,7 @@ mencionada recebe aviso pelos canais configurados para o perfil dela.
 
 | Data | Commit | Alteração |
 |---|---|---|
+| 2026-12-04 | este commit | Fase 5.3b-1: o cliente sai da lista de menção e só recebe o aviso de comentário marcado "Visível ao cliente" ([análise](../analises/fase5-3b-painel-do-cliente.md), decisão 8a) |
 | 2026-12-04 | este commit | Fase 5.3: marcação "Visível ao cliente" em comentário de projeto e tarefa e "Retirar do portal" ([análise](../analises/fase5-3-etapas-e-atualizacoes.md)) |
 | 2026-10-27 | este commit | Explicar validações, armazenamento privado, menções e efeitos de notificação no código ([guia](../codigo/README.md), [análise](../analises/documentacao-codigo-portugues.md)) |
 | 2026-10-01 | `9e20f9c` | Links de comentário limitados a URLs HTTP/HTTPS no servidor ([análise](../analises/validacao-esquema-links.md)) |

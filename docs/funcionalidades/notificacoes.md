@@ -21,7 +21,7 @@ avisado.
 | Solicitação de conclusão | Colaborador pede conclusão ou recebe a decisão de Talita | Pedido recebido, se habilitado | Resultado do próprio pedido, se habilitado | Não |
 | Tarefa concluída | Uma tarefa é confirmada como concluída | Somente Talita, se a preferência ADMIN estiver habilitada | Não | Cliente vinculado, se a preferência CLIENTE estiver habilitada |
 | Projeto concluído | O projeto é marcado como concluído | Somente Talita, se a preferência ADMIN estiver habilitada | Não | Cliente vinculado, se a preferência CLIENTE estiver habilitada |
-| Novo comentário | Alguém comenta em registro acessível | Conforme acesso e preferência | Conforme acesso e preferência | Cliente vinculado recebe aviso sem conteúdo, se habilitado |
+| Novo comentário | Alguém comenta em registro acessível | Conforme acesso e preferência | Conforme acesso e preferência | Cliente vinculado recebe aviso sem conteúdo, se habilitado, só de comentário marcado "Visível ao cliente" (desde a 5.3b-1) |
 | Atribuição recebida | Nova atribuição de projeto, tarefa ou subtarefa | Sim | Sim | Não |
 | Pedido de prazo recebido | Externo envia pedido de prazo ou impedimento | Administração ativa | Interno ativo atribuído ao projeto | Não |
 | Pedido de prazo respondido | Coordenador aprova ou recusa | Não | Externo que enviou o pedido | Não |
@@ -213,6 +213,7 @@ item, prazo, marco da régua e destinatário, e não é acessível pela role `mu
 
 | Data | Commit | Alteração |
 |---|---|---|
+| 2026-12-04 | este commit | Fase 5.3b-1: o aviso de novo comentário só vai ao cliente quando o comentário está marcado "Visível ao cliente". |
 | 2026-12-03 | este commit | Fase 6.2. Resumo mensal por e-mail, preferências por perfil, histórico por empresa e entrega por conta. |
 | 2026-12-03 | este commit | Fase 6.3. Tabela única em Configurações, "Avisos que você recebe" em Meu perfil, atalho nas caixas de avisos e leitura das preferências do próprio perfil sob RLS. |
 | 2026-12-03 | este commit | Régua de avisos de prazo (Fase 6.1): primeiro aviso e véspera também para subtarefas, evento `PRAZO_VENCIDO` (atraso a cada N dias e escalada à administração com "Cobrar responsável"), cartão "Avisos de prazo" em Configurações, horário do envio e cron de hora em hora (migrations `20261203190000_prazo_vencido_enum` e `20261203200000_regua_de_avisos`; [análise](../analises/fase6-avisos-e-preferencias.md)) |

@@ -22,6 +22,7 @@ O portal mostra status, datas, última movimentação, progresso dos projetos, t
 | Abrir a pasta do Drive da empresa (Fase 5.2) | Não pelo portal | Não pelo portal | Não | Link da própria empresa, se cadastrado |
 | Ver etapas e atualizações do projeto (Fase 5.3) | Não pelo portal | Não pelo portal | Não | Dos próprios projetos ativos, pelas funções do portal |
 | Gerar relatório e baixar resumos mensais (Fase 5.4) | Não | Não | Não | Da própria empresa, por unidade; resumos já enviados |
+| Ver obrigações, pendências da empresa e consultores (Fase 5.3b-1) | Não pelo portal | Não pelo portal | Não | Da própria empresa e unidade, pelas funções do portal: nome, prazo e com quem está; nome e cargo só de quem é da empresa |
 | Ler conteúdo de subtarefas, comentários não marcados ou valor contratado | Não pelo portal | Não pelo portal | Não pelo portal | Não |
 | Criar ou editar registros | Não pelo portal | Não pelo portal | Não pelo portal | Não |
 | Bloquear acesso do cliente na ficha | Sim | Não | Não | Não |
@@ -79,6 +80,25 @@ Os cartões de acompanhamento do cliente estão em adaptação visual, mantendo 
 
 **Detalhes técnicos.** Regras em `src/lib/relatorio-cliente-regras.ts`, dados em `src/lib/relatorio-cliente.ts` (reaproveita a trilha da 5.3), PDF em `src/lib/relatorio-cliente-pdf.ts` e rotas `/api/portal/relatorio` e `/api/portal/resumo-mensal/[id]` (401 sem sessão, 403 para outros perfis). Análise em [fase5-4-relatorios.md](../analises/fase5-4-relatorios.md). Cobertura em `relatorio-cliente-regras.unit.test.ts`, `relatorio-cliente.integration.test.ts`, `relatorio-cliente.smoke.test.ts` e `tests/browser/relatorio-cliente.spec.ts` (375 px e desktop).
 
+### C0d. Situação geral, "Precisa de vocês", linha do tempo e consultores (Fase 5.3b-1)
+
+**Como funciona.**
+- **Obrigações** são as tarefas e subtarefas abertas dos projetos **em andamento**. Projeto "A iniciar" fica fora, para nunca aparecer atrasado.
+- **Em dia:** no prazo, sem prazo, com comprovante em conferência ou "Sob análise do órgão ambiental". O resto com prazo vencido está atrasado.
+- **Situação geral:** anel com "X de Y obrigações em dia" e três quadros:
+  - atrasadas com a sua empresa;
+  - atrasadas com a Múltiplus;
+  - itens em análise no órgão.
+- **Precisa de vocês:** tudo o que está com a empresa.
+  - Ordem: atrasados primeiro, depois por prazo, sem prazo no fim.
+  - Cada item mostra o responsável, o cargo (como setor) e, com todas as unidades, a unidade.
+  - Sem colaborador da empresa no item, o responsável é "Diretoria".
+- **Próximos 90 dias** e **Feito nos últimos 30 dias:** etapas e previsões de conclusão, até 8 itens, com link para o relatório.
+- **Seus consultores:** internos atribuídos aos projetos da empresa, com e-mail e WhatsApp. Sem nenhum, aparece o contato geral da Múltiplus. Cada projeto mostra "Responsável: <nomes>".
+- O seletor de unidade filtra todos os blocos.
+
+**Detalhes técnicos.** O cliente lê pelas funções `obrigacoes_portal` e `consultores_portal` (`SECURITY DEFINER`), que nunca devolvem descrição, arquivos ou conversa da subtarefa, nem contato das pessoas da empresa. Regras em `src/lib/painel-cliente-regras.ts`, leitura em `src/lib/painel-cliente.ts` e blocos em `src/app/(painel)/portal/blocos-painel.tsx`. O relatório usa as mesmas contas nas seções "Situação geral" e "Pendências da empresa". Análise em [fase5-3b-painel-do-cliente.md](../analises/fase5-3b-painel-do-cliente.md). Cobertura em `painel-cliente-regras.unit.test.ts`, `painel-cliente.integration.test.ts`, `painel-cliente.smoke.test.ts` e `tests/browser/painel-cliente.spec.ts` (375 px e desktop).
+
 ### C1. Painel e detalhe do projeto (RF-012, RF-050)
 
 **Como funciona.**
@@ -124,7 +144,7 @@ A leitura usa o cadastro autorizado da sessão. As unidades retornam id e nome, 
 
 ### C3. Bloqueio de acesso e alertas
 
-**Como funciona.** O controle existente na ficha do cliente continua bloqueando o próximo request autenticado. Quando a preferência de evento CLIENTE é ligada, conclusão de projeto/tarefa e novo comentário do próprio projeto podem gerar e-mail ou aviso in-app; avisos de comentário não incluem o texto e apontam para o detalhe do portal. Todas as preferências CLIENTE começam desligadas.
+**Como funciona.** O controle existente na ficha do cliente continua bloqueando o próximo request autenticado. Quando a preferência de evento CLIENTE é ligada, conclusão de projeto/tarefa e novo comentário do próprio projeto podem gerar e-mail ou aviso in-app; avisos de comentário não incluem o texto e apontam para o detalhe do portal. Desde a 5.3b-1, o aviso de comentário só vai ao cliente quando o comentário está marcado "Visível ao cliente". Todas as preferências CLIENTE começam desligadas.
 
 **Detalhes técnicos.**
 - Destinatários resolvidos pelo vínculo ativo entre usuário CLIENTE e cliente do projeto em `listarClientesAtivosDoProjeto` (`src/lib/notificacoes.ts`).
@@ -148,7 +168,8 @@ A leitura usa o cadastro autorizado da sessão. As unidades retornam id e nome, 
 
 | Data | Commit | Alteração |
 |---|---|---|
-| 2026-12-04 | este commit | Fase 5.4: página Relatórios com prévia, PDF, impressão e resumos mensais; botão "Gerar relatório" no Painel. |
+| 2026-12-04 | este commit | Fase 5.3b-1: situação geral, "Precisa de vocês", linha do tempo, consultores e responsável no Painel; seções 1 e 3 do relatório; aviso de comentário só do marcado. |
+| 2026-12-04 | e83d18d | Fase 5.4: página Relatórios com prévia, PDF, impressão e resumos mensais; botão "Gerar relatório" no Painel. |
 | 2026-12-04 | e13362d | Fase 5.3: trilha de etapas, tabela de etapas e atualizações da Múltiplus no Painel e no detalhe. |
 | 2026-12-04 | 63a62d2 | Fase 5.2: pasta do Drive da empresa no menu, no Painel e em Meu perfil. |
 | 2026-12-03 | c505c3f | Fase 5.1: filtrar lista e resumo do portal por unidade do cliente. |

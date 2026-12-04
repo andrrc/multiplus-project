@@ -6,6 +6,8 @@
 import type { DadosResumoMensal } from "@/lib/resumo-mensal-regras";
 import { comContextoDeUsuario, type ContextoUsuario } from "@/lib/prisma-app";
 import { projetosAtivosDoCliente, trilhaDoProjeto } from "@/lib/portal-cliente";
+import { lerObrigacoesDoCliente } from "@/lib/painel-cliente";
+import { pendenciasDaEmpresa, situacaoGeral, type Pendencia, type SituacaoGeral } from "@/lib/painel-cliente-regras";
 import {
   intervaloDoPeriodo, linhasDeEntregas, linhasDeProjetos, linhasDeVencimentos,
   type LinhaEntrega, type LinhaProjeto, type LinhaVencimento, type PeriodoRelatorio, type ProjetoDoRelatorio, type SecaoRelatorio,
@@ -29,7 +31,11 @@ export type RelatorioCliente = {
   geradoEm: Date;
   geradoPor: string;
   secoes: SecaoRelatorio[];
+  /** Seção 1 (5.3b-1): o mesmo cálculo do Painel; `null` quando a seção não foi escolhida. */
+  situacao: SituacaoGeral | null;
   projetos: LinhaProjeto[];
+  /** Seção 3 (5.3b-1): o mesmo "Precisa de vocês" do Painel. */
+  pendencias: Pendencia[];
   entregas: LinhaEntrega[];
   vencimentos: LinhaVencimento[];
   /** Mostra a unidade em cada linha quando o relatório cobre todas as unidades e a empresa tem mais de uma. */
@@ -74,6 +80,10 @@ export async function montarRelatorioCliente(ctx: ContextoUsuario, parametros: P
 
     const intervalo = intervaloDoPeriodo(parametros.periodo, agora);
     const secoes = parametros.secoes;
+    // Situação geral e pendências mostram o dia da geração, como projetos e vencimentos (decisão 2a da 5.4).
+    const obrigacoes = secoes.includes("situacao") || secoes.includes("pendencias")
+      ? await lerObrigacoesDoCliente(tx, unidade?.id ?? null, agora)
+      : [];
     const relatorio: RelatorioCliente = {
       empresa: usuario.cliente.razaoSocial,
       unidade: unidade?.nome ?? "Todas as unidades",
@@ -83,7 +93,9 @@ export async function montarRelatorioCliente(ctx: ContextoUsuario, parametros: P
       geradoEm: agora,
       geradoPor: usuario.nome,
       secoes,
+      situacao: secoes.includes("situacao") ? situacaoGeral(obrigacoes) : null,
       projetos: secoes.includes("projetos") ? linhasDeProjetos(comTrilha) : [],
+      pendencias: secoes.includes("pendencias") ? pendenciasDaEmpresa(obrigacoes) : [],
       entregas: secoes.includes("entregas") ? linhasDeEntregas(comTrilha, intervalo) : [],
       vencimentos: secoes.includes("vencimentos") ? linhasDeVencimentos(comTrilha, agora) : [],
       mostrarUnidade: !unidade && unidades.length > 1,

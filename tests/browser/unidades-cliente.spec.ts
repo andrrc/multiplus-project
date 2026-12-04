@@ -20,8 +20,9 @@ test.beforeAll(async () => {
   const principal = await db.unidadeCliente.findFirstOrThrow({ where: { clienteId, principal: true } });
   await db.projeto.create({
     data: {
-      clienteId, unidadeId: principal.id, nome: "Projeto da principal",
-      tarefas: { create: { nome: "Vistoria concluída", status: "CONCLUIDO" } },
+      clienteId, unidadeId: principal.id, nome: "Projeto da principal", status: "EM_ANDAMENTO",
+      // Fase 5.3b-1: a situação geral conta as obrigações abertas dos projetos em andamento.
+      tarefas: { create: [{ nome: "Vistoria concluída", status: "CONCLUIDO" }, { nome: "Licença vencida", prazo: new Date(Date.now() - 3 * 86_400_000) }] },
     },
   });
 
@@ -80,17 +81,18 @@ test("admin cadastra uma unidade e cliente filtra o resumo e os projetos em 375 
   await page.getByRole("button", { name: "Criar projeto" }).click();
   await expect(page.getByRole("heading", { name: "Projeto da Filial Leste" })).toBeVisible();
   const projeto = await db.projeto.findFirstOrThrow({ where: { clienteId, unidadeId } });
+  await db.projeto.update({ where: { id: projeto.id }, data: { status: "EM_ANDAMENTO" } });
   await db.tarefa.create({ data: { projetoId: projeto.id, nome: "Vistoria a iniciar" } });
 
   const portal = await browser.newPage({ viewport: { width: 375, height: 812 }, baseURL: "http://localhost:3105" });
   try {
     await entrar(portal, tokenCliente);
     await expect(portal).toHaveURL(/\/portal$/);
-    await expect(portal.getByText("1 de 2 tarefas concluídas")).toBeVisible();
+    await expect(portal.getByText("1 de 2 obrigações em dia")).toBeVisible();
     await portal.getByRole("combobox", { name: "Unidade", exact: true }).selectOption({ label: "Filial Leste" });
     await portal.getByRole("button", { name: "Aplicar" }).click();
     await expect(portal).toHaveURL(new RegExp(`unidade=${unidadeId}`));
-    await expect(portal.getByText("0 de 1 tarefas concluídas")).toBeVisible();
+    await expect(portal.getByText("1 de 1 obrigações em dia")).toBeVisible();
     await expect(portal.getByRole("link", { name: "Projeto da principal" })).toHaveCount(0);
     await portal.getByRole("link", { name: /^Todos/ }).click();
     await expect(portal).toHaveURL(new RegExp(`situacao=todos&unidade=${unidadeId}`));

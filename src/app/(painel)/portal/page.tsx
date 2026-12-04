@@ -4,6 +4,8 @@
  * que aplica o limite de dados do portal no servidor e no banco; esta página não amplia nada.
  * O cartão "Documentos" (Fase 5.2) leva à pasta da empresa no Google Drive, quando cadastrada.
  * Cada projeto mostra a trilha de etapas e a última atualização (Fase 5.3).
+ * Fase 5.3b-1: situação geral, "Precisa de vocês", responsável da Múltiplus no projeto, linha do tempo e consultores,
+ * lidos pelas funções `obrigacoes_portal` e `consultores_portal` (docs/analises/fase5-3b-painel-do-cliente.md).
  */
 import { formatarDataHoraBrasilia } from "@/lib/datas";
 import Link from "next/link";
@@ -17,8 +19,9 @@ import { codigoProjeto } from "@/lib/identificadores-hierarquicos";
 import { Cartao } from "@/ui/cartao";
 import { Campo, inputClass } from "@/ui/campo";
 import { botaoSecundario } from "@/ui/botoes";
-import { AnelProgresso, StatusPonto, Vazio } from "@/ui/lista";
+import { StatusPonto, Vazio } from "@/ui/lista";
 import { ItemDeAtualizacao, TrilhaDoProjeto } from "./trilha-etapas";
+import { LinhaDoTempo, PrecisaDeVoces, SeusConsultores, SituacaoGeralDoPainel } from "./blocos-painel";
 
 const data = (valor: Date | null) => valor ? new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" }).format(valor) : null;
 const atualizacao = (valor: Date | null) => valor ? formatarDataHoraBrasilia(valor) : "Sem movimentação";
@@ -28,7 +31,7 @@ export default async function PortalPage({ searchParams }: {
   searchParams: Promise<{ situacao?: string | string[]; unidade?: string | string[] }>;
 }) {
   const [ctx, parametros, sessao] = await Promise.all([exigirAcessoARota("/portal"), searchParams, auth()]);
-  const [{ projetos, unidades, unidadeId, unidadeIndisponivel }, pastaDrive] = await Promise.all([
+  const [{ projetos, unidades, unidadeId, unidadeIndisponivel, blocos }, pastaDrive] = await Promise.all([
     carregarPainelPortal(ctx, parametros.unidade),
     buscarPastaDriveDoCliente(ctx),
   ]);
@@ -38,12 +41,14 @@ export default async function PortalPage({ searchParams }: {
   // O resumo considera a unidade selecionada. A situação só filtra a lista.
   const contagemFiltro = contarProjetosPorFiltro(projetos);
   const projetosDaLista = projetos.filter((p) => projetoNoFiltroPortal(p.status, filtro));
-  const emAndamento = projetos.filter((p) => p.status === "EM_ANDAMENTO");
-  const concluidos = projetos.filter((p) => p.status === "CONCLUIDO");
-  const tarefasTotal = projetos.reduce((soma, p) => soma + p.conclusao.total, 0);
-  const tarefasConcluidas = projetos.reduce((soma, p) => soma + p.conclusao.concluidas, 0);
-  const percentual = tarefasTotal === 0 ? null : Math.round((tarefasConcluidas / tarefasTotal) * 100);
   const ultima = projetos[0]?.ultimaAtualizacao ?? null;
+  // Com todas as unidades e mais de uma cadastrada, cada linha diz de qual unidade é.
+  const mostrarUnidade = !unidadeId && unidades.length > 1;
+  const hrefRelatorio = (secao: string) => {
+    const busca = new URLSearchParams({ montado: "1", secao });
+    if (unidadeId) busca.set("unidade", unidadeId);
+    return `/portal/relatorios?${busca}`;
+  };
 
   return (
     <div className="w-full max-w-[1280px]">
@@ -81,17 +86,8 @@ export default async function PortalPage({ searchParams }: {
         <Vazio titulo={unidadeId ? "Nenhum projeto nesta unidade." : "Nenhum projeto cadastrado ainda."} descricao="Quando houver projetos, o andamento aparece aqui." />
       ) : (
         <>
-          <section aria-label="Resumo" className="mb-6 flex flex-wrap items-center gap-x-8 gap-y-4 rounded-cartao border border-linha bg-branco px-6 py-5">
-            <AnelProgresso percentual={percentual} />
-            <div className="min-w-0 flex-1 basis-[240px]">
-              <p className="text-lg font-semibold">{tarefasConcluidas} de {tarefasTotal} tarefas concluídas</p>
-              <p className="mt-0.5 text-[13px] text-cinza">{unidadeId ? "Somando os projetos ativos desta unidade." : "Somando todos os seus projetos ativos."}</p>
-            </div>
-            <dl className="flex gap-8">
-              <div><dt className="text-[12.5px] text-cinza">Em andamento</dt><dd className="mt-0.5 text-[26px] font-semibold leading-tight tabular-nums">{emAndamento.length}</dd></div>
-              <div><dt className="text-[12.5px] text-cinza">Concluídos</dt><dd className="mt-0.5 text-[26px] font-semibold leading-tight tabular-nums">{concluidos.length}</dd></div>
-            </dl>
-          </section>
+          {blocos && <SituacaoGeralDoPainel situacao={blocos.situacao} />}
+          {blocos && <PrecisaDeVoces pendencias={blocos.pendencias} mostrarUnidade={mostrarUnidade} />}
 
           <div role="group" aria-label="Situação dos projetos" className="mb-3 inline-flex overflow-hidden rounded-controle border border-linha-forte bg-branco max-md:flex max-md:w-full">
             {ROTULOS_FILTRO_PROJETOS_PORTAL.map(([valor, rotulo]) => (
@@ -126,6 +122,9 @@ export default async function PortalPage({ searchParams }: {
                       <StatusPonto status={projeto.status}>{status[projeto.status] ?? projeto.status}</StatusPonto>
                       {projeto.unidade && <span className="break-words">{projeto.unidade.nome}</span>}
                     </p>
+                    {(blocos?.responsaveis.get(projeto.id) ?? []).length > 0 && (
+                      <p className="mt-1 break-words text-xs text-cinza">Responsável: {blocos?.responsaveis.get(projeto.id)?.join(", ")}</p>
+                    )}
                     <p className="mt-1 text-xs text-cinza">Última atualização: <span className="tabular-nums">{atualizacao(projeto.ultimaAtualizacao)}</span></p>
                   </div>
                   <div className="min-w-0">
@@ -153,7 +152,19 @@ export default async function PortalPage({ searchParams }: {
             </ul>
           </Cartao>
           )}
+
+          {blocos && (
+            <div className="mt-6">
+              <LinhaDoTempo proximos={blocos.proximos} feitos={blocos.feitos} mostrarUnidade={mostrarUnidade} hrefRelatorio={hrefRelatorio} />
+            </div>
+          )}
         </>
+      )}
+
+      {blocos && (
+        <div className="mt-6">
+          <SeusConsultores consultores={blocos.consultores} />
+        </div>
       )}
 
       <section aria-labelledby="documentos-titulo" className="mt-6 rounded-cartao border border-linha bg-branco px-5 py-4">

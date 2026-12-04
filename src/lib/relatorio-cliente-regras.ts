@@ -14,11 +14,14 @@ export const DIAS_PROXIMOS_VENCIMENTOS = 90;
 export const PERIODOS_RELATORIO = ["mes-atual", "mes-anterior", "trimestre", "ano"] as const;
 export type PeriodoRelatorio = (typeof PERIODOS_RELATORIO)[number];
 
-export const SECOES_RELATORIO = ["projetos", "entregas", "vencimentos"] as const;
+/** As 5 seções do protótipo, na ordem do relatório; "situacao" e "pendencias" vieram com a 5.3b-1. */
+export const SECOES_RELATORIO = ["situacao", "projetos", "pendencias", "entregas", "vencimentos"] as const;
 export type SecaoRelatorio = (typeof SECOES_RELATORIO)[number];
 
 export const ROTULO_SECAO: Record<SecaoRelatorio, string> = {
+  situacao: "Situação geral",
   projetos: "Projetos e etapas",
+  pendencias: "Pendências da empresa",
   entregas: "Entregas do período",
   vencimentos: "Próximos vencimentos",
 };
@@ -104,7 +107,7 @@ export type ProjetoDoRelatorio = {
 
 export type LinhaProjeto = { nome: string; unidade: string | null; etapa: string; comQuem: Selo | null; prazo: Date | null };
 export type LinhaEntrega = { data: Date; etapa: string; projeto: string; unidade: string | null };
-export type LinhaVencimento = { data: Date; item: string; projeto: string; comQuem: Selo | null; vencido: boolean };
+export type LinhaVencimento = { data: Date; item: string; projeto: string; unidade: string | null; comQuem: Selo | null; vencido: boolean };
 
 const aberto = (status: StatusProjeto) => status === "A_INICIAR" || status === "EM_ANDAMENTO";
 
@@ -150,15 +153,15 @@ export function linhasDeVencimentos(projetos: ProjetoDoRelatorio[], agora: Date)
   const hoje = dataDeHojeEmSaoPaulo(agora);
   const limite = hoje + DIAS_PROXIMOS_VENCIMENTOS * DIA_MS;
   const linhas: LinhaVencimento[] = [];
-  const incluir = (data: Date | null, item: string, projeto: string, comQuem: Selo | null) => {
+  const incluir = (data: Date | null, item: string, projeto: ProjetoDoRelatorio, comQuem: Selo | null) => {
     if (!data || data.getTime() >= limite) return;
-    linhas.push({ data, item, projeto, comQuem, vencido: data.getTime() < hoje });
+    linhas.push({ data, item, projeto: projeto.nome, unidade: projeto.unidade, comQuem, vencido: data.getTime() < hoje });
   };
   for (const projeto of projetos.filter((p) => aberto(p.status))) {
     for (const etapa of projeto.trilha.etapas) {
-      if (etapa.status !== "CONCLUIDO") incluir(etapa.prazo, etapa.nome, projeto.nome, etapa.selo);
+      if (etapa.status !== "CONCLUIDO") incluir(etapa.prazo, etapa.nome, projeto, etapa.selo);
     }
-    incluir(projeto.dataPrevistaConclusao, "Conclusão prevista do projeto", projeto.nome, null);
+    incluir(projeto.dataPrevistaConclusao, "Conclusão prevista do projeto", projeto, null);
   }
   return linhas.sort((a, b) => Number(b.vencido) - Number(a.vencido) || a.data.getTime() - b.data.getTime() || a.item.localeCompare(b.item, "pt-BR"));
 }

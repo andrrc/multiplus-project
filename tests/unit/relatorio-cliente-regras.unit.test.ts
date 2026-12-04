@@ -44,9 +44,9 @@ describe("período", () => {
 });
 
 describe("seções", () => {
-  it("primeiro acesso traz todas; com a montagem enviada, só as marcadas, na ordem do relatório", () => {
-    expect(interpretarSecoes(undefined, false)).toEqual(["projetos", "entregas", "vencimentos"]);
-    expect(interpretarSecoes(["vencimentos", "projetos", "inventada"], true)).toEqual(["projetos", "vencimentos"]);
+  it("primeiro acesso traz as 5; com a montagem enviada, só as marcadas, na ordem do relatório", () => {
+    expect(interpretarSecoes(undefined, false)).toEqual(["situacao", "projetos", "pendencias", "entregas", "vencimentos"]);
+    expect(interpretarSecoes(["vencimentos", "pendencias", "projetos", "inventada"], true)).toEqual(["projetos", "pendencias", "vencimentos"]);
     expect(interpretarSecoes(undefined, true)).toEqual([]);
   });
 });

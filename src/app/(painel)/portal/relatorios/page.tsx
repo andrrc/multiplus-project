@@ -14,6 +14,7 @@ import {
 import { botaoPrimario, botaoSecundario } from "@/ui/botoes";
 import { Campo, inputClass } from "@/ui/campo";
 import { Vazio } from "@/ui/lista";
+import { descreverResponsavel, rotuloDaPendencia, textosDaSituacao } from "@/lib/painel-cliente-regras";
 import { BotaoImprimir, FormularioMontagem } from "./acoes-relatorio";
 
 const dia = (data: Date) => formatarDataCadastro(data);
@@ -86,6 +87,47 @@ function SecaoProjetos({ relatorio }: { relatorio: RelatorioCliente }) {
   );
 }
 
+function SecaoSituacao({ relatorio }: { relatorio: RelatorioCliente }) {
+  if (!relatorio.situacao) return null;
+  const textos = textosDaSituacao(relatorio.situacao);
+  return (
+    <div className="text-[13px]">
+      <p className="font-semibold">
+        {textos.titulo}
+        {relatorio.situacao.percentual !== null && <span className="ml-1 tabular-nums text-cinza">({relatorio.situacao.percentual}%)</span>}
+      </p>
+      <p className="text-cinza">{textos.frase}</p>
+      <ul className="mt-2 grid gap-2 sm:grid-cols-3">
+        {textos.quadros.map((quadro) => (
+          <li key={quadro.chave} className="rounded-controle border border-linha px-3 py-2">
+            <p className="text-xs text-cinza">{quadro.rotulo}</p>
+            <p><span className="text-base font-semibold tabular-nums">{quadro.numero}</span> <span className="text-cinza">{quadro.texto}</span></p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function SecaoPendencias({ relatorio }: { relatorio: RelatorioCliente }) {
+  if (relatorio.pendencias.length === 0) return <SemItens>Nada pendente com a sua empresa.</SemItens>;
+  return (
+    <ul className="divide-y divide-linha text-[13px]">
+      {relatorio.pendencias.map((linha) => (
+        <li key={linha.id} className="grid gap-x-3 gap-y-0.5 py-1.5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+          <span className="min-w-0 break-words">
+            {linha.nome}
+            <span className="block text-cinza">{descreverResponsavel(linha, relatorio.mostrarUnidade)}</span>
+          </span>
+          <span className={`tabular-nums sm:text-right ${linha.situacao.tipo === "atrasado" ? "font-semibold text-critico" : "text-cinza"}`}>
+            {linha.prazo ? `${dia(linha.prazo)} · ` : ""}{rotuloDaPendencia(linha.situacao)}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function SecaoEntregas({ relatorio }: { relatorio: RelatorioCliente }) {
   if (relatorio.entregas.length === 0) return <SemItens>Nenhuma entrega concluída no período.</SemItens>;
   return (
@@ -133,7 +175,9 @@ function Folha({ relatorio }: { relatorio: RelatorioCliente }) {
           {relatorio.secoes.map((secao, indice) => (
             <section key={secao}>
               <TituloSecao numero={indice + 1} secao={secao} />
+              {secao === "situacao" && <SecaoSituacao relatorio={relatorio} />}
               {secao === "projetos" && <SecaoProjetos relatorio={relatorio} />}
+              {secao === "pendencias" && <SecaoPendencias relatorio={relatorio} />}
               {secao === "entregas" && <SecaoEntregas relatorio={relatorio} />}
               {secao === "vencimentos" && <SecaoVencimentos relatorio={relatorio} />}
             </section>

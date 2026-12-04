@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { armazenarImagemComentario, removerImagemComentario } from "@/lib/storage";
 import { Perfil } from "@prisma/client";
 import { validarUrlHttp } from "@/lib/validacao-url";
+import { buscarProjetoAtivoDaTarefa, listarClientesAtivosDoProjeto } from "@/lib/notificacoes";
 
 export type AlvoComentario =
   | { projetoId: string; tarefaId?: never; subtarefaId?: never }
@@ -53,7 +54,7 @@ export async function listarUsuariosMencionaveis(ctx: ContextoUsuario, alvo: Alv
         ...(escopo.clienteAtivo ? [
           { perfil: Perfil.ADMIN_INTERNO, atribuicoes: { some: { entidadeTipo: "PROJETO" as const, entidadeId: escopo.projetoId } } },
           // O colaborador externo não lê comentários (a conversa dele são as mensagens do item), então não é mencionável.
-          { perfil: Perfil.CLIENTE, clienteId: escopo.clienteId },
+          // O cliente também não (Fase 5.3b, decisão 8a): ele só lê, no portal, o comentário marcado "Visível ao cliente".
         ] : []),
       ],
     },
@@ -86,6 +87,25 @@ export async function listarComentarios(ctx: ContextoUsuario, alvo: AlvoComentar
     autor: { nome: nomesDosAutores.get(comentario.id) ?? "Colaborador" },
     nomesMencionados: comentario.mencoesUsuarioIds.map((id) => nomesPorId.get(id)).filter((nome): nome is string => Boolean(nome)),
   }));
+}
+
+/**
+ * Destinatários do aviso "Novo comentário": quem lê o registro (administração e interno do projeto, sem o autor) e,
+ * só quando o comentário foi marcado "Visível ao cliente", os clientes ativos do projeto, com o link do portal
+ * (Fase 5.3b, decisão 8a). Comentário de subtarefa nunca é marcado, então nunca avisa o cliente.
+ */
+export async function destinatariosDoAvisoDeComentario(
+  ctx: ContextoUsuario,
+  alvo: AlvoComentario,
+  comentario: { visivelCliente: boolean },
+): Promise<{ usuarioIds: string[]; urlCliente?: string }> {
+  const comAcesso = (await listarUsuariosMencionaveis(ctx, alvo)).map(({ id }) => id);
+  if (!comentario.visivelCliente) return { usuarioIds: comAcesso };
+  const projetoId = "projetoId" in alvo && alvo.projetoId ? alvo.projetoId
+    : "tarefaId" in alvo && alvo.tarefaId ? await buscarProjetoAtivoDaTarefa(alvo.tarefaId) : null;
+  if (!projetoId) return { usuarioIds: comAcesso };
+  const clientes = await listarClientesAtivosDoProjeto(projetoId);
+  return { usuarioIds: [...comAcesso, ...clientes.filter((id) => id !== ctx.usuarioId)], urlCliente: `/portal/${projetoId}` };
 }
 
 /** Fase 5.3 — quem pode marcar "Visível ao cliente" e onde. O gatilho do banco repete a regra. */

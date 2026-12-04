@@ -77,7 +77,8 @@ for (const [indice, largura] of [375, 1280].entries()) {
     await entregas.uncheck();
     await expect(page).toHaveURL(/montado=1/);
     await expect(folha.getByRole("heading", { name: /Entregas do período/ })).toHaveCount(0);
-    await expect(folha.getByRole("heading", { name: "2. Próximos vencimentos" })).toBeVisible();
+    // Com as 5 seções (5.3b-1), sem a de entregas, os vencimentos são a quarta.
+    await expect(folha.getByRole("heading", { name: "4. Próximos vencimentos" })).toBeVisible();
 
     const [pdf] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "Baixar PDF" }).click()]);
     expect(pdf.suggestedFilename()).toMatch(/^relatorio-empresa-relatorio-[a-z0-9-]+\.pdf$/);

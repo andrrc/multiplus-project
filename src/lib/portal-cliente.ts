@@ -1,7 +1,14 @@
-import type { Prisma } from "@prisma/client";
+import type { Prisma, StatusProjeto } from "@prisma/client";
 import { comContextoDeUsuario, type ContextoUsuario } from "@/lib/prisma-app";
 import { calcularPercentualConclusao } from "@/lib/regras-projetos-tarefas";
-import { descreverAtualizacao, montarTrilha, statusDaEtapa, type Atualizacao, type AtualizacaoEntrada } from "@/lib/etapas-portal-regras";
+import {
+  descreverAtualizacao, montarTrilha, statusDaEtapa, type Atualizacao, type AtualizacaoEntrada, type TrilhaDeEtapas,
+} from "@/lib/etapas-portal-regras";
+import { lerConsultoresDoCliente, lerObrigacoesDoCliente } from "@/lib/painel-cliente";
+import {
+  feitoRecentemente, pendenciasDaEmpresa, proximosNoventaDias, responsaveisPorProjeto, situacaoGeral,
+} from "@/lib/painel-cliente-regras";
+import type { ProjetoDoRelatorio } from "@/lib/relatorio-cliente-regras";
 
 // O portal fornece leitura restrita ao cliente associado à sessão autenticada.
 function exigirCliente(ctx: ContextoUsuario) {
@@ -63,7 +70,32 @@ export async function listarUnidadesDoClienteLogado(ctx: ContextoUsuario) {
   }));
 }
 
-export async function carregarPainelPortal(ctx: ContextoUsuario, unidade?: string | string[]) {
+/**
+ * Fase 5.3b-1 — blocos do Painel completo: situação geral, "Precisa de vocês", linha do tempo e consultores, a partir das
+ * obrigações e dos consultores lidos pelas funções do portal e dos projetos com a trilha.
+ */
+async function blocosDoPainel(
+  tx: Prisma.TransactionClient,
+  unidadeId: string | null,
+  projetos: Array<{ id: string; nome: string; status: StatusProjeto; dataPrevistaConclusao: Date | null; unidade: { nome: string } | null; trilha: TrilhaDeEtapas }>,
+  agora: Date,
+) {
+  const [obrigacoes, consultores] = await Promise.all([lerObrigacoesDoCliente(tx, unidadeId, agora), lerConsultoresDoCliente(tx, unidadeId)]);
+  const paraLinhaDoTempo: ProjetoDoRelatorio[] = projetos.map((projeto) => ({
+    id: projeto.id, nome: projeto.nome, status: projeto.status, unidade: projeto.unidade?.nome ?? null,
+    dataPrevistaConclusao: projeto.dataPrevistaConclusao, trilha: projeto.trilha,
+  }));
+  return {
+    situacao: situacaoGeral(obrigacoes),
+    pendencias: pendenciasDaEmpresa(obrigacoes),
+    proximos: proximosNoventaDias(paraLinhaDoTempo, agora),
+    feitos: feitoRecentemente(paraLinhaDoTempo, agora),
+    consultores,
+    responsaveis: responsaveisPorProjeto(consultores),
+  };
+}
+
+export async function carregarPainelPortal(ctx: ContextoUsuario, unidade?: string | string[], agora = new Date()) {
   exigirCliente(ctx);
   return comContextoDeUsuario(ctx, async (tx) => {
     // O vínculo clienteId da própria sessão limita a busca ao cadastro associado.
@@ -75,7 +107,7 @@ export async function carregarPainelPortal(ctx: ContextoUsuario, unidade?: strin
     }) : [];
     const unidadeId = unidades.find(({ id }) => id === unidade)?.id;
     const unidadeIndisponivel = Boolean(unidade) && !unidadeId;
-    if (!usuario?.clienteId || unidadeIndisponivel) return { projetos: [], unidades, unidadeId, unidadeIndisponivel };
+    if (!usuario?.clienteId || unidadeIndisponivel) return { projetos: [], unidades, unidadeId, unidadeIndisponivel, blocos: null };
     const projetos = await tx.projeto.findMany({
       where: { ...projetosAtivosDoCliente(usuario.clienteId), unidadeId },
       select: {
@@ -95,7 +127,8 @@ export async function carregarPainelPortal(ctx: ContextoUsuario, unidade?: strin
     }));
     // Ordena por atividade mais recente; projetos sem data ficam ao final.
     comAtividade.sort((a, b) => (b.ultimaAtualizacao?.getTime() ?? 0) - (a.ultimaAtualizacao?.getTime() ?? 0));
-    return { projetos: comAtividade, unidades, unidadeId, unidadeIndisponivel };
+    const blocos = await blocosDoPainel(tx, unidadeId ?? null, comAtividade, agora);
+    return { projetos: comAtividade, unidades, unidadeId, unidadeIndisponivel, blocos };
   });
 }
 

@@ -10,6 +10,7 @@ import { ROTULO_SELO } from "@/lib/etapas-portal-regras";
 import type { RelatorioCliente } from "@/lib/relatorio-cliente";
 import { AVISO_DOCUMENTOS_OFICIAIS, ROTULO_SECAO, rodapeDoRelatorio, rotuloDoMes } from "@/lib/relatorio-cliente-regras";
 import type { DadosResumoMensal } from "@/lib/resumo-mensal-regras";
+import { descreverResponsavel, rotuloDaPendencia, textosDaSituacao } from "@/lib/painel-cliente-regras";
 
 const FONTES = path.join(process.cwd(), "src", "app", "fonts", "pdf-exportacao");
 const LOGO = path.join(process.cwd(), "public", "logo-multiplus.png");
@@ -148,6 +149,29 @@ export async function gerarRelatorioClientePdf(relatorio: RelatorioCliente) {
   if (relatorio.secoes.length === 0) folha.vazio("Nenhuma seção escolhida.");
   relatorio.secoes.forEach((secao, indice) => {
     folha.secao(`${indice + 1}. ${ROTULO_SECAO[secao]}`);
+    if (secao === "situacao" && relatorio.situacao) {
+      const textos = textosDaSituacao(relatorio.situacao);
+      const percentual = relatorio.situacao.percentual;
+      folha.escrever(percentual === null ? textos.titulo : `${textos.titulo} (${percentual}%)`, { fonte: "Montserrat-Bold", tamanho: 10 });
+      folha.escrever(textos.frase, { tamanho: 9, cor: CORES.cinza });
+      folha.y += 6;
+      folha.tabela(
+        textos.quadros.map((quadro) => ({ titulo: quadro.rotulo, largura: 1 })),
+        [textos.quadros.map((quadro) => ({ texto: `${quadro.numero} ${quadro.texto}` }))],
+      );
+    }
+    if (secao === "pendencias") {
+      if (relatorio.pendencias.length === 0) return folha.vazio("Nada pendente com a sua empresa.");
+      folha.tabela(
+        [{ titulo: "Item", largura: 36 }, { titulo: "Responsável", largura: 30 }, { titulo: "Prazo", largura: 12 }, { titulo: "Situação", largura: 22 }],
+        relatorio.pendencias.map((linha) => [
+          { texto: linha.nome },
+          { texto: descreverResponsavel(linha, relatorio.mostrarUnidade) },
+          { texto: linha.prazo ? dia(linha.prazo) : "—" },
+          { texto: rotuloDaPendencia(linha.situacao), cor: linha.situacao.tipo === "atrasado" ? CORES.vermelho : undefined },
+        ]),
+      );
+    }
     if (secao === "projetos") {
       if (relatorio.projetos.length === 0) return folha.vazio("Nenhum projeto em andamento.");
       folha.tabela(

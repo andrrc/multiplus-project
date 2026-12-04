@@ -26,8 +26,8 @@ import {
   decidirSolicitacaoConclusao,
   solicitarConclusao,
 } from "@/lib/projetos-tarefas";
-import { criarComentario, listarUsuariosMencionaveis, retirarComentarioDoPortal } from "@/lib/comentarios";
-import { buscarProjetoAtivoDaTarefa, dispararNotificacoesMencaoComentario, dispararEventoNotificacao, listarAdministradoresAtivos, listarClientesAtivosDoProjeto, listarInternosAtribuidosAoProjeto } from "@/lib/notificacoes";
+import { criarComentario, destinatariosDoAvisoDeComentario, retirarComentarioDoPortal } from "@/lib/comentarios";
+import { dispararNotificacoesMencaoComentario, dispararEventoNotificacao, listarAdministradoresAtivos, listarClientesAtivosDoProjeto, listarInternosAtribuidosAoProjeto } from "@/lib/notificacoes";
 import type { AlvoDoAviso } from "@/lib/avisos-contexto";
 import { lerExigenciaDoComprovante } from "@/lib/comprovantes-arquivos";
 import { armazenarFotoExemplo } from "@/lib/storage";
@@ -335,11 +335,8 @@ export async function criarComentarioAction(formData: FormData): Promise<void> {
   const rotaRegistro = nivel === "projeto"
     ? `${ctx.perfil === "ADMIN" ? "/projetos" : "/meus-projetos"}/${id}`
     : `${ctx.perfil === "ADMIN" ? "/tarefas" : "/minhas-tarefas"}/${nivel === "tarefa" ? id : texto(formData, "tarefaId")}`;
-  const destinatariosComAcesso = await listarUsuariosMencionaveis(ctx, alvo);
-  const projetoIdPortal = nivel === "projeto" ? id : await buscarProjetoAtivoDaTarefa(nivel === "tarefa" ? id : texto(formData, "tarefaId"));
-  const clientesDestinatarios = projetoIdPortal ? await listarClientesAtivosDoProjeto(projetoIdPortal) : [];
-  const destinatariosDeAviso = [...destinatariosComAcesso.map(({ id: usuarioId }) => usuarioId), ...clientesDestinatarios];
-  const urlCliente = projetoIdPortal ? `/portal/${projetoIdPortal}` : undefined;
+  // O cliente só recebe o aviso do comentário que pode ler no portal (Fase 5.3b, decisão 8a).
+  const { usuarioIds: destinatariosDeAviso, urlCliente } = await destinatariosDoAvisoDeComentario(ctx, alvo, comentario);
   if (mencoesUsuarioIds.length) {
     void dispararNotificacoesMencaoComentario({ destinatarioIds: [ctx.usuarioId, ...mencoesUsuarioIds], autorId: ctx.usuarioId, comentario: comentario.texto, url: rotaRegistro, entidadeId: comentario.id, alvo: alvoDoAviso });
     void dispararEventoNotificacao(EventoNotificacao.NOVO_COMENTARIO, {
