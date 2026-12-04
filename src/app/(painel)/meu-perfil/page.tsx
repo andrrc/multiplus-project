@@ -3,13 +3,16 @@
  * perfis. Cartões "Meus dados", "Senha" e "O que você acessa". Cada pessoa vê e edita só a própria
  * linha, identificada pela sessão (RF-042), por isso não usa `exigirAcessoARota` com restrição de perfil.
  * "Avisos que você recebe" (Fase 6.3) mostra, só para leitura, o que a administração configurou para o perfil.
- * O nome e o telefone podem ser editados em Meus dados.
+ * O nome e o telefone podem ser editados em Meus dados. Para o cliente, "O que você acessa" mostra o painel da
+ * empresa, as unidades e a pasta do Drive (Fase 5.2).
  */
 import Link from "next/link";
 import type { Perfil } from "@prisma/client";
 import { obterContexto } from "@/server/auth/contexto";
 import { buscarUsuario, listarAtribuicoesDetalhadas } from "@/lib/usuarios";
 import { listarAvisosQueVoceRecebe } from "@/lib/notificacoes";
+import { buscarPastaDriveDoCliente } from "@/lib/pasta-drive";
+import { listarUnidadesDoClienteLogado } from "@/lib/portal-cliente";
 import { formatarCnpj, formatarCpf } from "@/lib/formatacao";
 import { Cartao, Avatar } from "@/ui/cartao";
 import { Etiqueta } from "@/ui/campo";
@@ -25,10 +28,13 @@ const NOME_PERFIL: Record<Perfil, string> = {
 export default async function MeuPerfilPage() {
   const ctx = await obterContexto();
 
-  const [usuario, atribuicoes, avisosRecebidos] = await Promise.all([
+  const ehCliente = ctx.perfil === "CLIENTE";
+  const [usuario, atribuicoes, avisosRecebidos, unidades, pastaDrive] = await Promise.all([
     buscarUsuario(ctx, ctx.usuarioId),
     listarAtribuicoesDetalhadas(ctx, ctx.usuarioId),
     listarAvisosQueVoceRecebe(ctx),
+    ehCliente ? listarUnidadesDoClienteLogado(ctx) : [],
+    buscarPastaDriveDoCliente(ctx),
   ]);
 
   if (!usuario) return null;
@@ -102,6 +108,31 @@ export default async function MeuPerfilPage() {
                 ))}
               </ul>
             )}
+          </Cartao>
+        )}
+
+        {ehCliente && (
+          <Cartao titulo="O que você acessa" semMargem acao={<span className="text-[13px] text-cinza">Para mudar, fale com a Múltiplus.</span>}>
+            <ul>
+              <li className="border-b border-linha px-5 py-3 text-sm">
+                <Link href="/portal" className="font-[family-name:var(--font-interface)] font-medium text-azul-esc hover:underline">Painel da empresa</Link>
+                <span className="mt-0.5 block break-words text-cinza">
+                  Projetos, progresso e prazos{unidades.length > 0 ? ` · unidades: ${unidades.map(({ nome }) => nome).join(", ")}` : ""}.
+                </span>
+              </li>
+              <li className="px-5 py-3 text-sm">
+                {pastaDrive ? (
+                  <a href={pastaDrive} target="_blank" rel="noopener noreferrer" className="font-[family-name:var(--font-interface)] font-medium text-azul-esc hover:underline">
+                    Pasta de documentos no Google Drive <span aria-hidden="true">↗</span><span className="sr-only">(abre em nova aba)</span>
+                  </a>
+                ) : (
+                  <span className="font-[family-name:var(--font-interface)] font-medium">Pasta de documentos no Google Drive</span>
+                )}
+                <span className="mt-0.5 block text-cinza">
+                  {pastaDrive ? "O acesso à pasta é liberado no próprio Drive, para os e-mails da diretoria." : "Ainda não cadastrada pela Múltiplus."}
+                </span>
+              </li>
+            </ul>
           </Cartao>
         )}
 

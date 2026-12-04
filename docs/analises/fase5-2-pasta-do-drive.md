@@ -1,7 +1,7 @@
 # Análise da etapa 5.2 — Pasta do Drive do cliente
 
 - **Data** — 04/12/2026.
-- **Status** — André aprovou as recomendações 1a a 5a em 04/12/2026. Implementação a seguir.
+- **Status** — André aprovou as recomendações 1a a 5a em 04/12/2026. Implementada em 04/12/2026 (seção 8).
 - **Referências** — Especificação do cliente, seções 3.4, 4, 5.1 (bloco 8) e 5.4 (`telas-novas/cliente/00-especificacao-cliente.md`). Protótipos `cliente/01-painel.html` (menu "Documentos ↗" e cartão "Documentos"), `sistema-gestao-multiplus/06-clientes.html` e `colaborador-interno/06-clientes.html` (item "Pasta do cliente" na ficha).
 
 ## 1. Escopo
@@ -80,3 +80,11 @@ Tabela própria, uma linha por cliente:
 | **5. Bloqueio de acesso** | **5a.** Aviso fixo na ficha e lembrete na confirmação de bloqueio do usuário cliente, quando há pasta. | **5b.** Só o aviso fixo na ficha. |
 
 **Pergunta à Talita (não bloqueia):** os clientes com várias unidades usam uma pasta só ou uma por unidade? A resposta define se a 4b vale a pena depois.
+
+## 8. Implementação de 04/12/2026
+
+- **Banco.** A migration `20261204150000_pasta_drive_cliente` cria `pastas_drive_cliente` com as políticas da decisão 3a, `GRANT` sem `DELETE`, `CHECK` da forma canônica e o gatilho que carimba quem e quando pela sessão e impede trocar o cliente da linha.
+- **Regra do link.** `normalizarLinkPastaDrive` aceita `/drive/folders/<id>` e `/drive/u/<n>/folders/<id>` em `https://drive.google.com`, descarta os parâmetros menos a `resourcekey` e dá mensagem própria para link de arquivo.
+- **Telas.** Ficha da administração (bloco "Pasta do Drive" e lembrete no acesso bloqueado), ficha do interno, menu "Documentos ↗", cartão no Painel e "O que você acessa" em Meu perfil do cliente. **Desvio do texto da seção 5:** o item do menu não entrou em `navegacao.ts`, que guarda rotas e permissões; o layout passa o link a `NavegacaoPainel`, que monta o item externo. **Decisão 5a:** o bloqueio de acesso não tem diálogo de confirmação; o lembrete aparece fixo no bloco "Portal do cliente" enquanto o acesso estiver bloqueado e houver pasta.
+- **Mudança de comportamento.** Antes, o cliente não tinha o cartão "O que você acessa" em Meu perfil; agora tem, sem a lista de atribuições dos colaboradores. A jornada `colaborador.spec.ts` foi atualizada para isso.
+- **Testes.** Unitário do link (16 casos), integração do acesso por perfil permitido e negado, cliente desativado e remoção (11 casos), smoke do cadastro à leitura no portal e jornada de navegador (administração no desktop, cliente em 375 px).

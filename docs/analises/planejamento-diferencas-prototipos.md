@@ -22,7 +22,7 @@
 2. **Fase 4**, administração: **concluída em 03/12/2026** (histórico automático: 4a-1 e 4a-2 em 02/12; cobrar responsável: 4b-1 em 02/12; avisos com contexto: 4b-2 em 03/12; [empresa antes do perfil](fase4-empresa-antes-do-perfil.md) em 03/12). O botão "Cobrar responsável" dentro do aviso foi para a Fase 6.
 3. **Fase 7**, status "A iniciar" de subtarefa: **concluída em 03/12/2026** ([análise aprovada](fase7-subtarefa-a-iniciar.md) com as cinco recomendações). A subtarefa nasce "A iniciar" e começa pelo botão "Começar", pelo primeiro comprovante ou pelo pedido de conclusão.
 4. **Fase 6**, avisos e preferências: [análise aprovada em 03/12/2026](fase6-avisos-e-preferencias.md) com as sete recomendações. **6.1 (régua, atraso e escalada com "Cobrar responsável" no aviso) feita em 03/12/2026**; **6.3 ("Avisos que você recebe" e tabela única) implementada em 03/12/2026**. **6.4 (telefone editável) implementada em 03/12/2026**. **6.2 (resumo mensal por e-mail) publicada em 03/12/2026** (`292803b`). As quatro etapas da Fase 6 estão publicadas em `staging`.
-5. **Fase 5**, portal do cliente. A [5.1 — Unidades do cliente](fase5-1-unidades-do-cliente.md) foi publicada em 03/12/2026 (`c505c3f`), e a exigência de unidade no banco saiu em 04/12/2026. A [análise da 5.2 — Pasta do Drive](fase5-2-pasta-do-drive.md) foi aprovada em 04/12/2026 (recomendações 1a a 5a). "Ver como cliente" fica por último, com análise de segurança própria.
+5. **Fase 5**, portal do cliente. A [5.1 — Unidades do cliente](fase5-1-unidades-do-cliente.md) foi publicada em 03/12/2026 (`c505c3f`), e a exigência de unidade no banco saiu em 04/12/2026. A [5.2 — Pasta do Drive](fase5-2-pasta-do-drive.md) foi implementada em 04/12/2026 e aguarda publicação. "Ver como cliente" fica por último, com análise de segurança própria.
 
 **Pendências que não são fase**
 - **Banco de desenvolvimento:** `npm run db:migrate` no `multiplus_dev` para as migrations `20261124140000` e `20261124150000` (e a da 4a, depois de integrada). O Prisma não reaplica migration alterada, então quem aplicou a versão antiga da `20261124130000` precisa recriar as funções `item_do_pedido_prazo` e `cancelar_pedido_prazo_item_fechado` ou refazer o banco.
@@ -98,7 +98,7 @@ Regras que valem para todas as fases (AGENTS.md): trabalhar na `staging`, um com
 | Filtro "Em andamento / Concluídos" na lista de projetos | **Feito em 18/11/2026** | Filtro por status que o portal já entrega. |
 | Trilha de etapas e atualizações da Múltiplus | B/D | Precisa de etapas nomeadas e de comentários liberados ao cliente; definir com a Talita. |
 | Unidades do cliente e seletor de unidade | B/D | [Implementação da 5.1](fase5-1-unidades-do-cliente.md#8-implementação-de-03122026). Unidade é um CNPJ do cliente, vinculado ao projeto. O preenchimento do legado depende do mapa da Talita. |
-| Drive do cliente | B/D | [Análise da 5.2](fase5-2-pasta-do-drive.md): link da pasta por empresa, sem integração com a API do Google. |
+| Drive do cliente | **Feito em 04/12/2026** | [5.2](fase5-2-pasta-do-drive.md): link da pasta por empresa, sem integração com a API do Google. |
 | Relatórios e "Gerar relatório" (PDF, histórico) | B/C | Dependem de unidades e do que o cliente pode ver. Nunca expor comentário interno nem valor. |
 | "Ver como cliente" | C | Representação de usuário: risco de segurança alto; precisa de análise própria e registro. |
 
@@ -150,7 +150,7 @@ Itens: histórico automático, cobrar responsável, avisos com contexto e açõe
 ### Fase 5: portal do cliente
 Itens: unidades e seletor, Drive, trilha de etapas e atualizações, Relatórios e "Gerar relatório", "Ver como cliente".
 - **5.1 publicada em 03/12/2026** ([Unidades do cliente](fase5-1-unidades-do-cliente.md), `c505c3f`). Cadastro de unidades por CNPJ e filtro de projetos no portal. A exigência de unidade no banco (migration separada) saiu em 04/12/2026. O vínculo dos projetos existentes espera o mapa da Talita.
-- **5.2 em análise** ([Pasta do Drive](fase5-2-pasta-do-drive.md)): um link de pasta por empresa, cadastrado na ficha e mostrado no menu "Documentos ↗", no Painel e em Meu perfil do cliente. Recomendações 1a a 5a aprovadas em 04/12/2026.
+- **5.2 implementada em 04/12/2026** ([Pasta do Drive](fase5-2-pasta-do-drive.md), seção 8): um link de pasta por empresa, cadastrado na ficha e mostrado no menu "Documentos ↗", no Painel e em Meu perfil do cliente. Aguarda publicação; depois, a Talita cadastra a pasta de cada cliente.
 - Maior fase e a que mais depende da Talita. Fazer uma análise única do portal, com a regra de o cliente nunca ver comentário interno, valor nem comprovante.
 - "Ver como cliente" fica por último e com análise de segurança própria.
 

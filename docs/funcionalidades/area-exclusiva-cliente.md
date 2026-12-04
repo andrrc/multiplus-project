@@ -19,6 +19,7 @@ O portal mostra status, datas, última movimentação, progresso dos projetos, t
 | Acessar `/portal` | Não | Não | Não | Projetos próprios ativos |
 | Ver tarefas e responsáveis | Não | Não | Não | Tarefas ativas dos próprios projetos |
 | Abrir documentos | Não | Não | Não | Links ativos próprios |
+| Abrir a pasta do Drive da empresa (Fase 5.2) | Não pelo portal | Não pelo portal | Não | Link da própria empresa, se cadastrado |
 | Ler conteúdo de subtarefas, comentários ou valor contratado | Não pelo portal | Não pelo portal | Não pelo portal | Não |
 | Criar ou editar registros | Não pelo portal | Não pelo portal | Não pelo portal | Não |
 | Bloquear acesso do cliente na ficha | Sim | Não | Não | Não |
@@ -27,6 +28,15 @@ O portal mostra status, datas, última movimentação, progresso dos projetos, t
 
 Os cartões de acompanhamento do cliente estão em adaptação visual, mantendo os dados já autorizados e os links atuais.
 
+
+### C0. Pasta do Drive da empresa (Fase 5.2)
+
+**Como funciona.**
+- Com a pasta cadastrada na ficha, o cliente a abre em nova aba por três caminhos: o item **Documentos ↗** do menu, o cartão **Documentos** no fim do Painel (botão "Abrir pasta no Google Drive") e **Meu perfil → O que você acessa**. O seletor de unidade não muda o link: é uma pasta por empresa.
+- Sem pasta, o menu não mostra "Documentos", o cartão diz que a pasta ainda não foi cadastrada e Meu perfil mostra "Ainda não cadastrada pela Múltiplus".
+- O sistema só guarda o link. Quem abre a pasta é definido no compartilhamento do Google Drive.
+
+**Detalhes técnicos.** `buscarPastaDriveDoCliente` (`src/lib/pasta-drive.ts`) lê `pastas_drive_cliente` sob o RLS do cliente. O layout do painel passa o link a `NavegacaoPainel`, que monta o item externo fora de `MENU`, porque ele não é rota do sistema. Meu perfil usa também `listarUnidadesDoClienteLogado`. Cobertura em `pasta-drive.integration.test.ts`, `pasta-drive.smoke.test.ts` e `tests/browser/pasta-drive.spec.ts` (375 px).
 
 ### C1. Painel e detalhe do projeto (RF-012, RF-050)
 
@@ -97,7 +107,8 @@ A leitura usa o cadastro autorizado da sessão. As unidades retornam id e nome, 
 
 | Data | Commit | Alteração |
 |---|---|---|
-| 2026-12-03 | este commit | Fase 5.1: filtrar lista e resumo do portal por unidade do cliente. |
+| 2026-12-04 | este commit | Fase 5.2: pasta do Drive da empresa no menu, no Painel e em Meu perfil. |
+| 2026-12-03 | c505c3f | Fase 5.1: filtrar lista e resumo do portal por unidade do cliente. |
 | 2026-11-12 | este commit | Organizar o detalhe do projeto no portal |
 | 2026-11-10 | este commit | Simplificar a apresentação dos cartões do portal, preservando dados e acesso |
 | 2026-11-10 | este commit | Iniciar adaptação visual do acompanhamento do cliente |

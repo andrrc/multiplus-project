@@ -2,6 +2,7 @@ import type { Perfil } from "@prisma/client";
 import { auth, signOut } from "@/server/auth";
 import { obterContexto } from "@/server/auth/contexto";
 import { contarNotificacoesNaoLidas } from "@/lib/notificacoes";
+import { buscarPastaDriveDoCliente } from "@/lib/pasta-drive";
 import { podeGerarToastsDemonstracao } from "@/lib/notificacoes-toasts";
 import Link from "next/link";
 import { BotaoNovo } from "./botao-novo";
@@ -24,8 +25,8 @@ const NOME_PERFIL: Record<string, string> = {
 };
 
 /** RF-043 — o menu mostra só o que o perfil acessa; item inacessível não aparece. */
-function Navegacao({ perfil, naoLidas }: { perfil: Perfil; naoLidas: number }) {
-  return <NavegacaoPainel perfil={perfil} naoLidas={naoLidas} />;
+function Navegacao({ perfil, naoLidas, linkDocumentos }: { perfil: Perfil; naoLidas: number; linkDocumentos: string | null }) {
+  return <NavegacaoPainel perfil={perfil} naoLidas={naoLidas} linkDocumentos={linkDocumentos} />;
 }
 
 function BlocoUsuario({ nome, perfil }: { nome?: string | null; perfil: string }) {
@@ -73,12 +74,15 @@ export default async function PainelLayout({ children }: { children: React.React
   const session = await auth();
   const ctx = await obterContexto();
   const usuario = session!.user;
-  const naoLidas = ctx.perfil === "CLIENTE" ? 0 : await contarNotificacoesNaoLidas(ctx);
+  const [naoLidas, linkDocumentos] = await Promise.all([
+    ctx.perfil === "CLIENTE" ? 0 : contarNotificacoesNaoLidas(ctx),
+    buscarPastaDriveDoCliente(ctx),
+  ]);
 
   return (
     <>
       <CascaPainel
-        navegacao={<Navegacao perfil={ctx.perfil} naoLidas={naoLidas} />}
+        navegacao={<Navegacao perfil={ctx.perfil} naoLidas={naoLidas} linkDocumentos={linkDocumentos} />}
         rodape={<BlocoUsuario nome={usuario.name} perfil={ctx.perfil} />}
         acoes={ctx.perfil === "ADMIN" ? <BotaoNovo /> : ctx.perfil === "ADMIN_INTERNO" ? <BotaoNovo atalhos={ATALHOS_DO_INTERNO} /> : undefined}
         busca={ctx.perfil === "ADMIN" || ctx.perfil === "ADMIN_INTERNO" ? <CampoBusca /> : undefined}

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { buscarClienteContextual } from "@/lib/clientes";
+import { buscarPastaDrive } from "@/lib/pasta-drive";
 import { documentoCliente, numeroCliente } from "@/lib/formatacao";
 import { exigirAcessoARota } from "@/server/auth/contexto";
 import { BlocoLateral, Cartao, CartaoLateral, ListaChaveValor, NaoInformado, Trilha } from "@/ui/cartao";
@@ -13,7 +14,7 @@ const ouNaoInformado = (valor: React.ReactNode) => (valor ? valor : <NaoInformad
 export default async function MeuClienteDetalhePage({ params }: { params: Promise<{ id: string }> }) {
   const ctx = await exigirAcessoARota("/meus-clientes");
   const { id } = await params;
-  const cliente = await buscarClienteContextual(ctx, id);
+  const [cliente, pastaDrive] = await Promise.all([buscarClienteContextual(ctx, id), buscarPastaDrive(ctx, id)]);
   if (!cliente) notFound();
 
   const documento = documentoCliente(cliente);
@@ -59,7 +60,13 @@ export default async function MeuClienteDetalhePage({ params }: { params: Promis
           />
         </BlocoLateral>
         <BlocoLateral titulo="Documentos">
-          {cliente.documentos.length === 0 ? <p className="text-[13px] text-cinza">Nenhum link do Drive vinculado a este cliente.</p> : (
+          {/* Fase 5.2: a pasta da empresa vem antes dos links avulsos, como no protótipo do interno. */}
+          {pastaDrive && (
+            <a href={pastaDrive.url} target="_blank" rel="noopener noreferrer" title={pastaDrive.url} className="mb-2 block min-w-0 truncate text-[13.5px] font-medium text-azul-esc hover:underline">
+              Pasta do cliente <span className="text-faint">Drive ↗</span>
+            </a>
+          )}
+          {cliente.documentos.length === 0 ? (!pastaDrive && <p className="text-[13px] text-cinza">Nenhum link do Drive vinculado a este cliente.</p>) : (
             <ul className="flex flex-col gap-2">
               {cliente.documentos.map((doc) => (
                 <li key={doc.id} className="min-w-0 text-[13.5px]">

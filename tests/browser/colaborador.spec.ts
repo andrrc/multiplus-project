@@ -208,9 +208,13 @@ test("cliente abre o painel do portal e ele cabe no celular", async ({ page }) =
   await expect(page.getByRole("region", { name: "Resumo do projeto" })).toBeVisible();
   await expect(page.getByRole("heading", { name: `Tarefa colaborador ${sufixo}`, level: 3 })).toBeVisible();
   expect(await semRolagemLateral(page)).toBe(true);
-  // Perfil do cliente: sem a lista de atribuições, que é só dos colaboradores.
+  // Perfil do cliente: "O que você acessa" mostra o painel da empresa e a pasta do Drive (Fase 5.2),
+  // sem a lista de atribuições, que é só dos colaboradores.
   await page.goto("/meu-perfil");
   await expect(page.getByRole("heading", { name: "Meu perfil", level: 1 })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "O que você acessa", level: 2 })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "O que você acessa", level: 2 })).toHaveCount(1);
+  await expect(page.getByRole("link", { name: "Painel da empresa" })).toHaveAttribute("href", "/portal");
+  await expect(page.getByText("Ainda não cadastrada pela Múltiplus.")).toBeVisible();
+  await expect(page.getByText("Você ainda não tem nada atribuído.", { exact: false })).toHaveCount(0);
   expect(await semRolagemLateral(page)).toBe(true);
 });

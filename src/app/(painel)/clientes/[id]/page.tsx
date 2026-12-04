@@ -8,7 +8,9 @@ import { exigirAcessoARota } from "@/server/auth/contexto";
 import { buscarClienteDetalheSeguro } from "@/lib/clientes";
 import { listarUnidadesAdministracao } from "@/lib/unidades-cliente";
 import { UnidadesCliente } from "./unidades-cliente";
-import { formatarDataCadastro } from "@/lib/datas";
+import { buscarPastaDrive } from "@/lib/pasta-drive";
+import { PastaDriveCliente } from "./pasta-drive";
+import { formatarDataCadastro, formatarDataHoraBrasilia } from "@/lib/datas";
 import { documentoCliente, formatarCpf, formatarMoeda, formatarTelefone, numeroCliente } from "@/lib/formatacao";
 import { buscarLimitesSemaforo } from "@/lib/semaforo";
 import { Etiqueta } from "@/ui/campo";
@@ -76,7 +78,10 @@ export default async function DetalheClientePage({
 
   const { cliente, responsavelLegal, pontoContato, pessoasEnvolvidas, documentos, projetos, usuarioAcesso, valorTotalProjetos } = detalhe;
   const souAdmin = ctx.perfil === "ADMIN";
-  const unidades = souAdmin && cliente.tipo === "PESSOA_JURIDICA" ? await listarUnidadesAdministracao(ctx, id) : null;
+  const [unidades, pastaDrive] = await Promise.all([
+    souAdmin && cliente.tipo === "PESSOA_JURIDICA" ? listarUnidadesAdministracao(ctx, id) : null,
+    buscarPastaDrive(ctx, id),
+  ]);
 
   const statusChave = !usuarioAcesso
     ? null
@@ -334,11 +339,26 @@ export default async function DetalheClientePage({
               {statusChave === "pendente" && cliente.ativo && usuarioAcesso?.email && (
                 <BotaoReenviarConviteCliente clienteId={id} email={usuarioAcesso.email} />
               )}
+              {statusChave === "bloqueado" && pastaDrive && (
+                <p role="note" className="mt-3 text-[13px] text-ambar">
+                  Retire também o acesso desta pessoa à pasta no Google Drive: o bloqueio aqui não muda o compartilhamento da pasta.
+                </p>
+              )}
               {statusChave === "ativo" && (
                 <p className="mt-3 text-[13px] text-cinza">
                   A conta já foi ativada. Se o cliente perdeu acesso, ele pode usar “Esqueci minha senha” na tela de login.
                 </p>
               )}
+            </BlocoLateral>
+          )}
+
+          {souAdmin && (
+            <BlocoLateral titulo="Pasta do Drive">
+              <PastaDriveCliente
+                clienteId={id}
+                ativo={cliente.ativo}
+                pasta={pastaDrive && { ...pastaDrive, atualizadoEm: formatarDataHoraBrasilia(pastaDrive.atualizadoEm) }}
+              />
             </BlocoLateral>
           )}
 

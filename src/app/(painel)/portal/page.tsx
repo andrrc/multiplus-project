@@ -2,12 +2,14 @@
  * Painel do cliente (protótipo cliente/01-painel), em `/portal`. Mostra só o que o portal já entrega ao cliente:
  * os projetos próprios com status, progresso, prazo e última atualização. Os dados vêm de `carregarPainelPortal`,
  * que aplica o limite de dados do portal no servidor e no banco; esta página não amplia nada.
+ * O cartão "Documentos" (Fase 5.2) leva à pasta da empresa no Google Drive, quando cadastrada.
  */
 import { formatarDataHoraBrasilia } from "@/lib/datas";
 import Link from "next/link";
 import { auth } from "@/server/auth";
 import { exigirAcessoARota } from "@/server/auth/contexto";
 import { carregarPainelPortal } from "@/lib/portal-cliente";
+import { buscarPastaDriveDoCliente } from "@/lib/pasta-drive";
 import { contarProjetosPorFiltro, hrefPortalProjetos, interpretarFiltroProjetosPortal, projetoNoFiltroPortal, ROTULOS_FILTRO_PROJETOS_PORTAL } from "@/lib/portal-filtro-projetos";
 import { IndicadorSemaforoProjeto } from "@/ui/indicador-dias-restantes";
 import { codigoProjeto } from "@/lib/identificadores-hierarquicos";
@@ -24,7 +26,10 @@ export default async function PortalPage({ searchParams }: {
   searchParams: Promise<{ situacao?: string | string[]; unidade?: string | string[] }>;
 }) {
   const [ctx, parametros, sessao] = await Promise.all([exigirAcessoARota("/portal"), searchParams, auth()]);
-  const { projetos, unidades, unidadeId, unidadeIndisponivel } = await carregarPainelPortal(ctx, parametros.unidade);
+  const [{ projetos, unidades, unidadeId, unidadeIndisponivel }, pastaDrive] = await Promise.all([
+    carregarPainelPortal(ctx, parametros.unidade),
+    buscarPastaDriveDoCliente(ctx),
+  ]);
   const filtro = interpretarFiltroProjetosPortal(parametros.situacao);
   const primeiroNome = (sessao?.user?.name ?? "").trim().split(/\s+/)[0] || "cliente";
 
@@ -133,6 +138,21 @@ export default async function PortalPage({ searchParams }: {
           )}
         </>
       )}
+
+      <section aria-labelledby="documentos-titulo" className="mt-6 rounded-cartao border border-linha bg-branco px-5 py-4">
+        <h2 id="documentos-titulo" className="text-base font-semibold">Documentos</h2>
+        {pastaDrive ? (
+          <>
+            <p className="mt-1.5 text-[13px] text-cinza">Licenças, protocolos, relatórios e laudos entregues ficam na pasta da sua empresa no Google Drive.</p>
+            <a href={pastaDrive} target="_blank" rel="noopener noreferrer" className={`${botaoSecundario} mt-3 max-sm:w-full`}>
+              Abrir pasta no Google Drive <span aria-hidden="true">↗</span>
+              <span className="sr-only">(abre em nova aba)</span>
+            </a>
+          </>
+        ) : (
+          <p className="mt-1.5 text-[13px] text-cinza">A pasta de documentos da sua empresa ainda não foi cadastrada. Fale com a Múltiplus.</p>
+        )}
+      </section>
     </div>
   );
 }

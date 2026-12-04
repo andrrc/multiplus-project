@@ -28,6 +28,8 @@ Além dos dados cadastrais, um cliente PJ pode ter:
 | Ver dados financeiros (valor contratado) | Sim | Não | Não | Não |
 | Criar e bloquear o acesso do cliente ao portal | Sim | Não | Não | Não |
 | Consultar/gerir laudo, anotações, links e filtro de laudo | Sim | Não | Não | Não |
+| Cadastrar, trocar ou remover a **pasta do Drive** (Fase 5.2) | Sim | Não | Não | Não |
+| Ver a pasta do Drive | Sim | Clientes que já enxerga | **Não** | A da própria empresa, no portal |
 
 ---
 
@@ -109,9 +111,20 @@ A listagem administrativa e os cabeçalhos das fichas de clientes para administr
   fichas contextuais de colaboradores nem no portal.
 - **Projetos:** o bloco mostra o total contratado em projetos ativos e tem o atalho para
   criar um projeto já com o cliente selecionado.
+- **Pasta do Drive (Fase 5.2):** bloco próprio, acima de Documentos. Mostra "Abrir pasta do cliente ↗" e quem trocou
+  o link por último, com "Cadastrar link", "Trocar link" e "Remover link". Só aceita link de pasta em
+  `drive.google.com` (link de arquivo tem mensagem própria) e grava a forma canônica, mantendo só a `resourcekey`.
+  O aviso fixo lembra de compartilhar a pasta só com os e-mails da diretoria. Com o acesso ao portal bloqueado e
+  pasta cadastrada, o bloco "Portal do cliente" lembra de retirar o acesso da pessoa à pasta no Drive. O interno
+  vê "Pasta do cliente ↗" no topo dos documentos em `/meus-clientes/[id]`.
 
 **Detalhes técnicos.**
 - **Rotas:** `/clientes/[id]` e `/clientes/[id]/editar`.
+- **Pasta do Drive:** tabela `pastas_drive_cliente` (uma linha por cliente, `url` nula quando removida, sem `DELETE`),
+  com RLS própria: a administração grava em cliente ativo; o cliente e o interno leem só os clientes que a política
+  de `clientes` já lhes mostra; o externo nunca lê. Tabela própria porque a linha de `clientes` é legível pelo
+  externo. Um gatilho carimba `atualizadoEm` e `atualizadoPorId` pela sessão, e um `CHECK` exige a forma canônica.
+  Funções em `src/lib/pasta-drive.ts`; regra do link em `src/lib/pasta-drive-regras.ts`.
 - **Funções:** `buscarClienteDetalheSeguro`, `atualizarCliente` e `adicionarDocumento`.
 - **Data de cadastro:** usa `Cliente.criadoEm`, campo existente preenchido no banco; a
   ficha administrativa formata somente o dia em UTC por `formatarDataCadastro`.
@@ -278,7 +291,8 @@ de cadastro. A situação do cliente continua controlada pelo filtro de clientes
 
 | Data | Commit | Alteração |
 |---|---|---|
-| 2026-12-03 | este commit | Fase 5.1: gerenciar unidades de PJ e aceitar CNPJs alfanuméricos. |
+| 2026-12-04 | este commit | Fase 5.2: pasta do Drive do cliente na ficha da administração e do interno. |
+| 2026-12-03 | c505c3f | Fase 5.1: gerenciar unidades de PJ e aceitar CNPJs alfanuméricos. |
 | 2026-12-03 | este commit | "Criar acesso" da pessoa envolvida abre o cadastro de usuário preenchido, com a empresa travada ([análise](../analises/fase4-empresa-antes-do-perfil.md)) |
 | 2026-11-18 | este commit | Botão "Cadastro incompleto" (sem segmento ou sem cidade) na lista de clientes da administração |
 | 2026-11-16 | este commit | Botão "Com atraso" na lista de clientes da administração e do colaborador interno |

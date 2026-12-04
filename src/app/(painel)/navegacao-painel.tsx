@@ -2,7 +2,7 @@
 
 import type { Perfil } from "@prisma/client";
 import { menuDoPerfil, type ItemMenu } from "@/lib/navegacao";
-import { IconeRota } from "./icones-shell";
+import { IconePasta, IconeRota } from "./icones-shell";
 import { NavLink } from "./nav-link";
 
 // A organização é visual: a lista de rotas e permissões continua em menuDoPerfil.
@@ -41,7 +41,27 @@ function Item({ item, naoLidas }: { item: ItemMenu; naoLidas: number }) {
   );
 }
 
-export function NavegacaoPainel({ perfil, naoLidas = 0 }: { perfil: Perfil; naoLidas?: number }) {
+/**
+ * Fase 5.2 — "Documentos ↗" do cliente abre a pasta da empresa no Google Drive, em nova aba. Não é rota do
+ * sistema, por isso fica fora de `MENU` (que também guarda as rotas) e só aparece com link cadastrado.
+ */
+function ItemDocumentos({ url }: { url: string }) {
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="relative flex items-center gap-3 rounded-controle px-3 py-2 font-[family-name:var(--font-interface)] text-sm text-menu-texto hover:bg-branco/5 hover:text-branco max-lg:min-h-11"
+    >
+      <IconePasta />
+      <span>Documentos</span>
+      <span aria-hidden="true" className="text-menu-inativo">↗</span>
+      <span className="sr-only">(abre a pasta no Google Drive em nova aba)</span>
+    </a>
+  );
+}
+
+export function NavegacaoPainel({ perfil, naoLidas = 0, linkDocumentos }: { perfil: Perfil; naoLidas?: number; linkDocumentos?: string | null }) {
   const itens = menuDoPerfil(perfil).filter((item) => !ROTAS_FORA_DA_LISTA.has(item.href));
   const grupos = perfil === "ADMIN" ? gruposAdmin : perfil === "CLIENTE" ? [{ titulo: "Acompanhamento", rotas: ["/portal"] }] : gruposEquipe;
   const porHref = new Map(itens.map((item) => [item.href, item]));
@@ -62,6 +82,7 @@ export function NavegacaoPainel({ perfil, naoLidas = 0 }: { perfil: Perfil; naoL
             </p>
             <div className="flex flex-col gap-0.5">
               {encontrados.map((item) => <Item key={item.href} item={item} naoLidas={naoLidas} />)}
+              {perfil === "CLIENTE" && linkDocumentos && <ItemDocumentos url={linkDocumentos} />}
             </div>
           </div>
         );

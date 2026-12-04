@@ -29,6 +29,16 @@ export async function listarProjetosPortal(ctx: ContextoUsuario) {
   return (await carregarPainelPortal(ctx)).projetos;
 }
 
+/** Nomes das unidades ativas da empresa do cliente logado, para "O que você acessa" em Meu perfil. */
+export async function listarUnidadesDoClienteLogado(ctx: ContextoUsuario) {
+  exigirCliente(ctx);
+  return comContextoDeUsuario(ctx, (tx) => tx.unidadeCliente.findMany({
+    where: { ativo: true, cliente: { ativo: true, usuarios: { some: { id: ctx.usuarioId } } } },
+    select: { id: true, nome: true },
+    orderBy: [{ principal: "desc" }, { nome: "asc" }, { id: "asc" }],
+  }));
+}
+
 export async function carregarPainelPortal(ctx: ContextoUsuario, unidade?: string | string[]) {
   exigirCliente(ctx);
   return comContextoDeUsuario(ctx, async (tx) => {

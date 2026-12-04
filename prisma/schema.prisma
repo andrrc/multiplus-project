@@ -201,6 +201,7 @@ model Usuario {
   enviosResumosMensais   EnvioResumoMensal[]
   modelosInstrucao      ModeloInstrucao[]
   tokensAcesso          TokenAcesso[]
+  pastasDriveAtualizadas PastaDriveCliente[]
 
   criadoEm     DateTime @default(now())
   atualizadoEm DateTime @updatedAt
@@ -251,6 +252,7 @@ model Cliente {
   usuarios          Usuario[]
   projetos          Projeto[]
   unidades          UnidadeCliente[]
+  pastaDrive        PastaDriveCliente?
   responsavelLegal  ResponsavelLegal?
   pontoContato      PontoContato?
   pessoasEnvolvidas PessoaEnvolvida[]
@@ -263,6 +265,19 @@ model Cliente {
 
   @@index([ativo])
   @@map("clientes")
+}
+
+/// Fase 5.2 — link da pasta do Google Drive da empresa, um por cliente. Tabela própria para o RLS não
+/// expor o link ao externo, que lê a linha de `clientes`. `url` nula = removida; quem e quando vêm da sessão.
+model PastaDriveCliente {
+  clienteId       String   @id
+  cliente         Cliente  @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  url             String?
+  atualizadoEm    DateTime @default(now())
+  atualizadoPorId String?
+  atualizadoPor   Usuario? @relation(fields: [atualizadoPorId], references: [id], onDelete: SetNull)
+
+  @@map("pastas_drive_cliente")
 }
 
 /// Estabelecimento de uma PJ. A unidade principal usa o CNPJ do cadastro.

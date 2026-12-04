@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { definirAtivo } from "@/lib/desativacao";
 import { duplicarProjeto } from "@/lib/duplicar-projeto";
-import { buscarProjetoPortal, carregarPainelPortal } from "@/lib/portal-cliente";
+import { buscarProjetoPortal, carregarPainelPortal, listarUnidadesDoClienteLogado } from "@/lib/portal-cliente";
 import { atualizarProjeto, criarProjeto } from "@/lib/projetos-tarefas";
 import { atualizarUnidadeCliente, cadastrarUnidadeCliente } from "@/lib/unidades-cliente";
 import { comoUsuario, fecharConexoes, limparFixtures, ownerDb, type ContextoUsuario } from "./setup/helpers";
@@ -85,6 +85,11 @@ it("limita a leitura de unidades ao cliente ativo e reserva a escrita à adminis
   for (const ctx of [interno, externo]) {
     expect(await comoUsuario(ctx, (tx) => tx.unidadeCliente.count())).toBe(0);
   }
+  // Meu perfil do cliente (Fase 5.2) lista só as unidades ativas da própria empresa.
+  const doPerfil = (await listarUnidadesDoClienteLogado(cliente)).map(({ id }) => id);
+  expect(doPerfil).toEqual(expect.arrayContaining([principalId, filialId]));
+  expect(doPerfil).not.toContain(unidadeAlheia);
+  await expect(listarUnidadesDoClienteLogado(interno)).rejects.toThrow("Visão exclusiva do cliente.");
 });
 
 it("exige unidade na criação de PJ e impede vínculo cruzado e mudança de empresa da unidade", async () => {
