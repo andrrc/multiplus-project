@@ -95,7 +95,7 @@ mencionada recebe aviso pelos canais configurados para o perfil dela.
 
 | Data | Commit | Alteração |
 |---|---|---|
-| 2026-12-04 | este commit | Fase 5.3b-1: o cliente sai da lista de menção e só recebe o aviso de comentário marcado "Visível ao cliente" ([análise](../analises/fase5-3b-painel-do-cliente.md), decisão 8a) |
+| 2026-12-04 | 8d006f9 | Fase 5.3b-1: o cliente sai da lista de menção e só recebe o aviso de comentário marcado "Visível ao cliente" ([análise](../analises/fase5-3b-painel-do-cliente.md), decisão 8a) |
 | 2026-12-04 | este commit | Fase 5.3: marcação "Visível ao cliente" em comentário de projeto e tarefa e "Retirar do portal" ([análise](../analises/fase5-3-etapas-e-atualizacoes.md)) |
 | 2026-10-27 | este commit | Explicar validações, armazenamento privado, menções e efeitos de notificação no código ([guia](../codigo/README.md), [análise](../analises/documentacao-codigo-portugues.md)) |
 | 2026-10-01 | `9e20f9c` | Links de comentário limitados a URLs HTTP/HTTPS no servidor ([análise](../analises/validacao-esquema-links.md)) |

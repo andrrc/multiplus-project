@@ -1,16 +1,19 @@
 /**
  * Fase 5.3b-1 — o cliente vê no Painel a situação geral, o "Precisa de vocês" com nome e setor do responsável, a linha
  * do tempo e os consultores com e-mail e WhatsApp, em 375 px e no desktop, sem rolagem lateral.
+ * Fase 5.3b-2 — o Painel lista só os projetos em andamento; a página Projetos tem os filtros, e o endereço antigo do
+ * Painel com filtro redireciona para ela.
  */
 import { expect, test, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { createHash, randomBytes } from "node:crypto";
 import { validarDestinosDeTeste } from "../integration/setup/banco-teste-seguro";
+import { aguardarHidratacao } from "./hidratacao";
 
 validarDestinosDeTeste(process.env.TEST_DATABASE_URL, process.env.TEST_APP_DATABASE_URL);
 const db = new PrismaClient({ datasources: { db: { url: process.env.TEST_DATABASE_URL } } });
 const sufixo = randomBytes(6).toString("hex");
-const tokens = [randomBytes(32).toString("hex"), randomBytes(32).toString("hex")];
+const tokens = [0, 1, 2].map(() => randomBytes(32).toString("hex"));
 const usuarios: string[] = [];
 let clienteId: string;
 
@@ -22,6 +25,7 @@ const daqui = (dias: number) => {
 test.beforeAll(async () => {
   clienteId = (await db.cliente.create({ data: { razaoSocial: `Empresa Painel ${sufixo}`, segmento: "Teste", origemContato: "Teste" } })).id;
   const projeto = await db.projeto.create({ data: { clienteId, nome: `Licença ${sufixo}`, status: "EM_ANDAMENTO" } });
+  await db.projeto.create({ data: { clienteId, nome: `Licença antiga ${sufixo}`, status: "CONCLUIDO" } });
   const carlos = await db.pessoaEnvolvida.create({ data: { clienteId, nome: "Carlos Souza", cargo: "Manutenção" } });
   await db.tarefa.create({ data: { projetoId: projeto.id, nome: "Laudos de efluentes", prazo: daqui(-12), responsavelId: carlos.id } });
   await db.tarefa.create({ data: { projetoId: projeto.id, nome: "Inventário trimestral", prazo: daqui(5) } });
@@ -45,7 +49,10 @@ test.afterAll(async () => {
 
 async function entrar(page: Page, valor: string) {
   await page.goto(`/definir-senha?token=${valor}`);
-  await page.getByLabel("Nova senha").fill("SenhaForte123!");
+  const senha = page.getByLabel("Nova senha");
+  // Sem esperar a hidratação, o que se digita pode ser apagado e o login não sai quando a máquina está lenta.
+  await aguardarHidratacao(senha);
+  await senha.fill("SenhaForte123!");
   await page.getByLabel("Confirmar senha").fill("SenhaForte123!");
   await page.getByRole("button", { name: "Definir senha e entrar" }).click();
   await expect(page).toHaveURL(/\/portal$/);
@@ -80,3 +87,38 @@ for (const [indice, largura] of [375, 1280].entries()) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   });
 }
+
+test("o Painel mostra só os em andamento e a página Projetos filtra, inclusive pelo endereço antigo", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 900 });
+  await entrar(page, tokens[2]);
+
+  const andamento = page.getByRole("region", { name: "Projetos em andamento" });
+  await expect(andamento.getByRole("link", { name: `Licença ${sufixo}`, exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: `Licença antiga ${sufixo}` })).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "Situação dos projetos" })).toHaveCount(0);
+
+  // O endereço antigo do Painel com filtro leva à página Projetos com a mesma situação.
+  await page.goto("/portal?situacao=concluidos");
+  await expect(page).toHaveURL(/\/portal\/projetos\?situacao=concluidos$/);
+  await expect(page.getByRole("heading", { name: "Projetos", level: 1 })).toBeVisible();
+  await expect(page.getByRole("link", { name: `Licença antiga ${sufixo}` })).toBeVisible();
+  await expect(page.getByRole("link", { name: `Licença ${sufixo}`, exact: true })).toHaveCount(0);
+
+  const filtros = page.getByRole("group", { name: "Situação dos projetos" });
+  await expect(filtros.getByRole("link", { name: /^Concluídos/ })).toHaveAttribute("aria-current", "true");
+  await expect(filtros.getByRole("link", { name: /^Todos/ })).toHaveText(/Todos\s*2/);
+  await filtros.getByRole("link", { name: /^Em andamento/ }).click();
+  await expect(page).toHaveURL(/\/portal\/projetos$/);
+  const lista = page.getByRole("region", { name: "Projetos em andamento" });
+  await expect(lista.getByText("Responsável: André Vieira")).toBeVisible();
+  await expect(lista.getByText("Ver etapas e atualizações →")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  await expect(page.getByRole("link", { name: "Projetos", exact: true }).first()).toHaveAttribute("href", "/portal/projetos");
+  await lista.getByRole("link", { name: `Licença ${sufixo}`, exact: true }).click();
+  await expect(page.getByRole("heading", { name: `Licença ${sufixo}`, level: 1 })).toBeVisible();
+  const voltar = page.getByRole("navigation", { name: "Caminho" }).getByRole("link", { name: "Projetos", exact: true });
+  await expect(voltar).toHaveAttribute("href", "/portal/projetos");
+});

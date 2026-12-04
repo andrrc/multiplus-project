@@ -51,7 +51,10 @@ test.afterAll(async () => {
 
 async function entrar(page: Page, token: string) {
   await page.goto(`/definir-senha?token=${token}`);
-  await page.getByLabel("Nova senha").fill("SenhaForte123!");
+  const senha = page.getByLabel("Nova senha");
+  // Sem esperar a hidratação, o que se digita pode ser apagado e o login não sai quando a máquina está lenta.
+  await aguardarHidratacao(senha);
+  await senha.fill("SenhaForte123!");
   await page.getByLabel("Confirmar senha").fill("SenhaForte123!");
   await page.getByRole("button", { name: "Definir senha e entrar" }).click();
   await expect(page).not.toHaveURL(/\/(login|definir-senha)/);

@@ -92,7 +92,9 @@ describe("RF-043 — menu e tela inicial por perfil", () => {
 
   it("o cliente recebe o portal na tela inicial e o portal só abre para CLIENTE", () => {
     expect(telaInicial("CLIENTE")).toBe("/portal");
-    expect(menuDoPerfil("CLIENTE").map((item) => item.href)).toEqual(["/meu-perfil", "/portal", "/portal/relatorios"]);
+    expect(menuDoPerfil("CLIENTE").map((item) => item.href)).toEqual(["/meu-perfil", "/portal", "/portal/projetos", "/portal/relatorios"]);
+    expect(perfilPodeAcessar("CLIENTE", "/portal/projetos")).toBe(true);
+    expect(perfilPodeAcessar("ADMIN_INTERNO", "/portal/projetos")).toBe(false);
     expect(perfilPodeAcessar("CLIENTE", "/portal")).toBe(true);
     expect(perfilPodeAcessar("CLIENTE", "/portal/projeto-123")).toBe(true);
     expect(perfilPodeAcessar("ADMIN", "/portal")).toBe(false);

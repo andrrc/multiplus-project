@@ -15,16 +15,33 @@ export function interpretarFiltroProjetosPortal(valor?: string | string[]): Filt
   return valor === "concluidos" || valor === "todos" ? valor : "andamento";
 }
 
-/** A situação filtra a lista e a unidade delimita também os indicadores do painel. */
+/**
+ * Endereço da página Projetos (`/portal/projetos`, Fase 5.3b-2) ou do detalhe de um projeto, guardando a situação e a
+ * unidade para o "voltar" do detalhe.
+ */
 export function hrefPortalProjetos(filtro: FiltroProjetosPortal, unidadeId?: string, projetoId?: string) {
-  const caminho = projetoId ? `/portal/${encodeURIComponent(projetoId)}` : "/portal";
+  const caminho = projetoId ? `/portal/${encodeURIComponent(projetoId)}` : "/portal/projetos";
   const parametros = new URLSearchParams();
   if (filtro !== "andamento") parametros.set("situacao", filtro);
   if (unidadeId) parametros.set("unidade", unidadeId);
   return parametros.size ? `${caminho}?${parametros}` : caminho;
 }
 
-const ABERTOS = new Set(["A_INICIAR", "EM_ANDAMENTO"]);
+/** O Painel só aceita a unidade; a situação mora na página Projetos. */
+export function hrefPainelPortal(unidadeId?: string) {
+  return unidadeId ? `/portal?unidade=${encodeURIComponent(unidadeId)}` : "/portal";
+}
+
+/**
+ * O endereço antigo do Painel com filtro (`/portal?situacao=…`) leva à página Projetos com a mesma situação e unidade.
+ * Devolve `null` quando não há situação na URL, e o Painel abre normalmente.
+ */
+export function redirecionamentoDoFiltroAntigo(situacao?: string | string[], unidade?: string | string[]) {
+  if (situacao === undefined) return null;
+  return hrefPortalProjetos(interpretarFiltroProjetosPortal(situacao), typeof unidade === "string" && unidade ? unidade : undefined);
+}
+
+const ABERTOS =new Set(["A_INICIAR", "EM_ANDAMENTO"]);
 
 export function projetoNoFiltroPortal(status: string, filtro: FiltroProjetosPortal): boolean {
   if (filtro === "todos") return true;

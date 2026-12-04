@@ -7,7 +7,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { definirAtivo } from "@/lib/desativacao";
 import { cadastrarUnidadeCliente } from "@/lib/unidades-cliente";
-import { carregarPainelPortal } from "@/lib/portal-cliente";
+import { carregarPainelPortal, carregarProjetosPortal } from "@/lib/portal-cliente";
 import { montarRelatorioCliente } from "@/lib/relatorio-cliente";
 import { gerarRelatorioClientePdf } from "@/lib/relatorio-cliente-pdf";
 import { criarComentario, destinatariosDoAvisoDeComentario, listarUsuariosMencionaveis } from "@/lib/comentarios";
@@ -207,6 +207,25 @@ describe("Painel e relatório", () => {
     expect(daUnidade.situacao).toMatchObject({ total: 1, atrasadas: 0 });
     expect(daUnidade.consultores.map((c) => c.nome)).toEqual(["André Vieira"]);
     expect((await carregarPainelPortal(clienteA, unidadeB)).blocos).toBeNull();
+  });
+
+  it("a página Projetos (5.3b-2) traz os projetos da empresa, da unidade escolhida, com o responsável de cada um", async () => {
+    const todos = await carregarProjetosPortal(clienteA);
+    expect(todos.projetos.map((p) => p.nome).sort()).toEqual(["Projeto a iniciar", "Renovação da licença", "Treinamento de resíduos"]);
+    expect(todos.responsaveis.get(licenca)).toEqual(["André Vieira"]);
+    expect(todos.responsaveis.get(aIniciar)).toEqual(["Beatriz Lima"]);
+    expect(todos.projetos.find((p) => p.id === licenca)?.trilha.modo).toBeDefined();
+
+    const daUnidade = await carregarProjetosPortal(clienteA, tatui);
+    expect(daUnidade.projetos.map((p) => p.id)).toEqual([projetoTatui]);
+    expect([...daUnidade.responsaveis.keys()]).toEqual([projetoTatui]);
+
+    const alheia = await carregarProjetosPortal(clienteA, unidadeB);
+    expect(alheia).toMatchObject({ projetos: [], unidadeIndisponivel: true });
+    expect(alheia.responsaveis.size).toBe(0);
+    // O cliente de outra empresa só vê os próprios projetos; outros perfis não usam a página.
+    expect((await carregarProjetosPortal(clienteB)).projetos.map((p) => p.nome)).toEqual(["Projeto da Beta"]);
+    await expect(carregarProjetosPortal(interno)).rejects.toThrow("Visão exclusiva do cliente.");
   });
 
   it("o relatório com as 5 seções traz as mesmas contas na prévia e no PDF", async () => {

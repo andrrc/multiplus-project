@@ -112,16 +112,22 @@ Os cartões de acompanhamento do cliente estão em adaptação visual, mantendo 
 - Links externos são validados no servidor como HTTP/HTTPS e abrem com proteção `noreferrer`.
 
 **Detalhes técnicos.**
-- **Rotas:** `/portal` e `/portal/[id]`, protegidas por `exigirAcessoARota`.
+- **Rotas:** `/portal`, `/portal/projetos` (desde a 5.3b-2) e `/portal/[id]`, protegidas por `exigirAcessoARota`.
 - **Etiquetas de status:** `src/ui/etiqueta-status-portal.tsx` mapeia os quatro status principais para os tokens de cor da identidade visual.
 - **Indicador de prazo:** `IndicadorSemaforoProjeto` em `src/ui/indicador-dias-restantes.tsx`, calculado com `calcularDiasRestantes`; usa somente `dataPrevistaConclusao` e `status` já selecionados pelo portal.
 - **Consultas:** `listarProjetosPortal` e `buscarProjetoPortal` em `src/lib/portal-cliente.ts`; selects explícitos não retornam descrição, subtarefas, comentários ou valor contratado.
 - **Acesso:** RLS filtra projetos/tarefas/documentos por `clienteId`, inclui herança de desativação e nega IDs de outras contas.
 - **Teste:** `portal-cliente-sprint6.integration.test.ts` cobre vínculo, IDOR, documentos, payload minimizado e presença do prazo/status usados pelo indicador.
 
-### C1b. Filtro da lista de projetos (18/11/2026)
+### C1b. Filtro da lista de projetos (18/11/2026; página Projetos desde a 5.3b-2)
 
-A lista do painel (`/portal`) tem os botões **Em andamento**, **Concluídos** e **Todos**, com contagem, como no protótipo `cliente/02-projetos`. "Em andamento" (o padrão) inclui o projeto que ainda vai começar; o cancelado só aparece em "Todos". O resumo acima da lista soma os projetos ativos da unidade escolhida. O filtro de situação vai na URL (`?situacao=concluidos` ou `?situacao=todos`) e só escolhe o que a lista mostra. `src/lib/portal-filtro-projetos.ts`, com teste unitário.
+**Desde a Fase 5.3b-2 (04/12/2026)** a lista com os filtros fica na página **Projetos** (`/portal/projetos`), com item próprio no menu do cliente entre Painel e Relatórios:
+- O Painel mostra só os projetos em andamento (inclui os que vão começar), no cartão "Projetos em andamento", com "Ver todos" para a página Projetos.
+- A página Projetos tem os filtros com contagem e o seletor de unidade. Cada projeto mostra a trilha, a etapa atual com quem está, o responsável da Múltiplus, o prazo com o semáforo e "Ver etapas e atualizações", que abre o detalhe.
+- O endereço antigo do Painel com filtro (`/portal?situacao=…`) redireciona para `/portal/projetos` com a mesma situação e unidade. O caminho do detalhe passou a voltar para "Projetos".
+- Lista comum ao Painel e a Projetos em `src/app/(painel)/portal/lista-projetos.tsx`; dados de `carregarProjetosPortal` (`src/lib/portal-cliente.ts`), que lê os responsáveis pela mesma função dos consultores. Cobertura em `portal-filtro-projetos.unit.test.ts`, `painel-cliente.integration.test.ts` e `tests/browser/painel-cliente.spec.ts`.
+
+Até a 5.3b-2, a lista do painel (`/portal`) tinha os botões **Em andamento**, **Concluídos** e **Todos**, com contagem, como no protótipo `cliente/02-projetos`. "Em andamento" (o padrão) inclui o projeto que ainda vai começar; o cancelado só aparece em "Todos". O resumo acima da lista soma os projetos ativos da unidade escolhida. O filtro de situação vai na URL (`?situacao=concluidos` ou `?situacao=todos`) e só escolhe o que a lista mostra. `src/lib/portal-filtro-projetos.ts`, com teste unitário.
 
 ### C1c. Filtro de unidade (Fase 5.1)
 
@@ -168,7 +174,8 @@ A leitura usa o cadastro autorizado da sessão. As unidades retornam id e nome, 
 
 | Data | Commit | Alteração |
 |---|---|---|
-| 2026-12-04 | este commit | Fase 5.3b-1: situação geral, "Precisa de vocês", linha do tempo, consultores e responsável no Painel; seções 1 e 3 do relatório; aviso de comentário só do marcado. |
+| 2026-12-04 | este commit | Fase 5.3b-2: página Projetos com os filtros; o Painel mostra só os projetos em andamento, com "Ver todos"; `/portal?situacao=` redireciona para a página nova. |
+| 2026-12-04 | 8d006f9 | Fase 5.3b-1: situação geral, "Precisa de vocês", linha do tempo, consultores e responsável no Painel; seções 1 e 3 do relatório; aviso de comentário só do marcado. |
 | 2026-12-04 | e83d18d | Fase 5.4: página Relatórios com prévia, PDF, impressão e resumos mensais; botão "Gerar relatório" no Painel. |
 | 2026-12-04 | e13362d | Fase 5.3: trilha de etapas, tabela de etapas e atualizações da Múltiplus no Painel e no detalhe. |
 | 2026-12-04 | 63a62d2 | Fase 5.2: pasta do Drive da empresa no menu, no Painel e em Meu perfil. |

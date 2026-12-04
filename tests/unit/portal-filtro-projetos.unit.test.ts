@@ -1,8 +1,11 @@
 /**
- * Filtro da lista de projetos do portal do cliente: Em andamento, Concluídos e Todos.
+ * Filtro da lista de projetos do portal do cliente: Em andamento, Concluídos e Todos, na página Projetos (Fase 5.3b-2).
  */
 import { describe, expect, it } from "vitest";
-import { contarProjetosPorFiltro, hrefPortalProjetos, interpretarFiltroProjetosPortal, projetoNoFiltroPortal } from "@/lib/portal-filtro-projetos";
+import {
+  contarProjetosPorFiltro, hrefPainelPortal, hrefPortalProjetos, interpretarFiltroProjetosPortal, projetoNoFiltroPortal,
+  redirecionamentoDoFiltroAntigo,
+} from "@/lib/portal-filtro-projetos";
 
 describe("interpretarFiltroProjetosPortal", () => {
   it("aceita os três valores e cai em Em andamento nos demais casos", () => {
@@ -15,12 +18,35 @@ describe("interpretarFiltroProjetosPortal", () => {
   });
 });
 
-it("mantém a unidade ao mudar a situação e permite voltar para Todas as unidades", () => {
-  expect(hrefPortalProjetos("concluidos", "filial&id")).toBe("/portal?situacao=concluidos&unidade=filial%26id");
-  expect(hrefPortalProjetos("andamento", "filial")).toBe("/portal?unidade=filial");
-  expect(hrefPortalProjetos("todos")).toBe("/portal?situacao=todos");
-  expect(hrefPortalProjetos("andamento")).toBe("/portal");
+it("leva a lista à página Projetos, mantém a unidade e permite voltar para Todas as unidades", () => {
+  expect(hrefPortalProjetos("concluidos", "filial&id")).toBe("/portal/projetos?situacao=concluidos&unidade=filial%26id");
+  expect(hrefPortalProjetos("andamento", "filial")).toBe("/portal/projetos?unidade=filial");
+  expect(hrefPortalProjetos("todos")).toBe("/portal/projetos?situacao=todos");
+  expect(hrefPortalProjetos("andamento")).toBe("/portal/projetos");
   expect(hrefPortalProjetos("todos", "filial", "projeto")).toBe("/portal/projeto?situacao=todos&unidade=filial");
+});
+
+it("o Painel guarda só a unidade", () => {
+  expect(hrefPainelPortal()).toBe("/portal");
+  expect(hrefPainelPortal("filial&id")).toBe("/portal?unidade=filial%26id");
+});
+
+describe("redirecionamentoDoFiltroAntigo", () => {
+  it("sem situação na URL, o Painel abre normalmente", () => {
+    expect(redirecionamentoDoFiltroAntigo(undefined, "filial")).toBeNull();
+  });
+
+  it("o endereço antigo com situação leva à página Projetos com a mesma situação e unidade", () => {
+    expect(redirecionamentoDoFiltroAntigo("concluidos")).toBe("/portal/projetos?situacao=concluidos");
+    expect(redirecionamentoDoFiltroAntigo("todos", "filial")).toBe("/portal/projetos?situacao=todos&unidade=filial");
+    expect(redirecionamentoDoFiltroAntigo("andamento", "filial")).toBe("/portal/projetos?unidade=filial");
+  });
+
+  it("situação desconhecida ou repetida cai em Em andamento, e unidade repetida ou vazia é descartada", () => {
+    expect(redirecionamentoDoFiltroAntigo("qualquer")).toBe("/portal/projetos");
+    expect(redirecionamentoDoFiltroAntigo(["todos", "concluidos"], ["a", "b"])).toBe("/portal/projetos");
+    expect(redirecionamentoDoFiltroAntigo("todos", "")).toBe("/portal/projetos?situacao=todos");
+  });
 });
 
 describe("projetoNoFiltroPortal", () => {

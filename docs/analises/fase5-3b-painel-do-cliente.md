@@ -1,7 +1,7 @@
 # Análise da etapa 5.3b — Painel completo do cliente e página Projetos
 
 - **Data** — 04/12/2026.
-- **Status** — André aprovou as recomendações 1a a 8a em 04/12/2026. A 5.3b-1 foi implementada em 04/12/2026 (seção 7). A 5.3b-2 (página Projetos) vem a seguir.
+- **Status** — André aprovou as recomendações 1a a 8a em 04/12/2026. A 5.3b-1 foi publicada em 04/12/2026 (`8d006f9`, seção 7). A 5.3b-2 (página Projetos) foi implementada no mesmo dia (seção 8).
 - **Referências:**
   - Especificação do cliente, seções 3.1, 3.3 (regra 1), 4, 5.1, 5.2 e 5.3 (`telas-novas/cliente/00-especificacao-cliente.md`).
   - Protótipos `cliente/01-painel.html` e `cliente/02-projetos.html`.
@@ -208,7 +208,7 @@ O Painel do cliente ganha os blocos do protótipo que ainda faltam, e o menu gan
 - "Seus consultores";
 - Documentos.
 
-A lista de projetos com os filtros continua no Painel até a 5.3b-2.
+A lista de projetos com os filtros ficou no Painel até a 5.3b-2.
 
 **Aviso de comentário (decisão 8a).**
 - O cliente saiu da lista de menção.
@@ -232,3 +232,24 @@ A lista de projetos com os filtros continua no Painel até a 5.3b-2.
   - `relatorio-cliente-regras.unit.test.ts`: 5 seções;
   - `tests/browser/relatorio-cliente.spec.ts`: numeração das seções;
   - `tests/browser/unidades-cliente.spec.ts`: a situação geral no lugar do resumo de tarefas.
+
+## 8. Implementação da 5.3b-2 (04/12/2026)
+
+Sem migration. A página usa as funções que a 5.3b-1 já criou.
+
+- **Página Projetos** (`/portal/projetos`, item "Projetos" no menu do cliente entre Painel e Relatórios). Tem:
+  - os filtros Em andamento, Concluídos e Todos, com contagem, e o seletor de unidade;
+  - em cada projeto, a trilha, a etapa atual com quem está, "Responsável", o prazo com o semáforo e "Ver etapas e atualizações". O cartão inteiro leva ao detalhe.
+- **Painel:** só os projetos em andamento, no cartão "Projetos em andamento", com "Ver todos" para a página Projetos. Sem nenhum em andamento, aparece um aviso com o mesmo link.
+- **Endereço antigo:** `/portal?situacao=…` redireciona para `/portal/projetos` com a mesma situação e unidade. Situação desconhecida cai em "Em andamento", como antes. O caminho do detalhe passou de "Painel" para "Projetos".
+- **Código:**
+  - `carregarProjetosPortal` em `src/lib/portal-cliente.ts`, que compartilha com o Painel a leitura dos projetos (`projetosDaSessao`) e lê os responsáveis por `consultores_portal`;
+  - `hrefPainelPortal` e `redirecionamentoDoFiltroAntigo` em `src/lib/portal-filtro-projetos.ts`;
+  - a lista e o seletor de unidade, comuns às duas páginas, em `src/app/(painel)/portal/lista-projetos.tsx`.
+- **Testes:**
+  - `portal-filtro-projetos.unit.test.ts`: endereços e redirecionamento;
+  - `administracao-acesso.unit.test.ts`: menu e acesso do cliente à rota nova, com o perfil negado;
+  - `painel-cliente.integration.test.ts`: a página com cliente próprio, alheio, unidade e perfil negado;
+  - `tests/browser/painel-cliente.spec.ts`: o Painel só com os em andamento, o redirecionamento, os filtros, a rota em 375 px e 1280 px, e o "voltar" do detalhe;
+  - `tests/browser/unidades-cliente.spec.ts`: ajustado ao "Ver todos" e ao caminho "Projetos".
+- O login dos specs `painel-cliente` e `etapas-atualizacoes-portal` passou a esperar a hidratação, que falhava às vezes com a máquina lenta.

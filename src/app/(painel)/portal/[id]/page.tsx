@@ -40,7 +40,7 @@ export default async function PortalProjetoPage({ params, searchParams }: {
 
   return (
     <div className="w-full max-w-[1280px]">
-      <Trilha itens={[{ rotulo: "Painel", href: voltar }, { rotulo: projeto.nome }]} />
+      <Trilha itens={[{ rotulo: "Projetos", href: voltar }, { rotulo: projeto.nome }]} />
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <h1 className="break-words text-2xl">{projeto.nome}</h1>

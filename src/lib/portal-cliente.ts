@@ -95,40 +95,65 @@ async function blocosDoPainel(
   };
 }
 
+/**
+ * Projetos da empresa do cliente logado, na unidade escolhida, com a última atividade, a trilha e a última atualização.
+ * Base comum do Painel e da página Projetos. Unidade de outra empresa ou inventada devolve `unidadeIndisponivel`.
+ */
+async function projetosDaSessao(tx: Prisma.TransactionClient, ctx: ContextoUsuario, unidade?: string | string[]) {
+  // O vínculo clienteId da própria sessão limita a busca ao cadastro associado.
+  const usuario = await tx.usuario.findUnique({ where: { id: ctx.usuarioId }, select: { clienteId: true } });
+  const unidades = usuario?.clienteId ? await tx.unidadeCliente.findMany({
+    where: { clienteId: usuario.clienteId, ativo: true },
+    select: { id: true, nome: true },
+    orderBy: [{ principal: "desc" }, { nome: "asc" }, { id: "asc" }],
+  }) : [];
+  const unidadeId = unidades.find(({ id }) => id === unidade)?.id;
+  const unidadeIndisponivel = Boolean(unidade) && !unidadeId;
+  if (!usuario?.clienteId || unidadeIndisponivel) return { projetos: [], unidades, unidadeId, unidadeIndisponivel, temEmpresa: false };
+  const projetos = await tx.projeto.findMany({
+    where: { ...projetosAtivosDoCliente(usuario.clienteId), unidadeId },
+    select: {
+      id: true, numeroLocal: true, nome: true, status: true, dataInicio: true, dataPrevistaConclusao: true,
+      cliente: { select: { numeroIdentificacao: true } },
+      unidade: { select: { nome: true } },
+      tarefas: { where: { ativo: true }, select: { id: true, status: true, ativo: true } },
+    },
+    orderBy: [{ atualizadoEm: "desc" }, { id: "asc" }],
+  });
+  // Cada projeto recebe sua última atividade e o indicador agregado de conclusão.
+  const comAtividade = await Promise.all(projetos.map(async (projeto) => {
+    const atualizacoes = await tx.$queryRaw<Array<{ em: Date | null }>>`SELECT ultima_atualizacao_portal(${projeto.id}) AS em`;
+    const conclusao = calcularPercentualConclusao(projeto.tarefas);
+    const [trilha, [ultimaNoticia]] = await Promise.all([trilhaDoProjeto(tx, projeto.id), atualizacoesDoProjeto(tx, projeto.id, 1)]);
+    return { ...projeto, ultimaAtualizacao: atualizacoes[0]?.em ?? null, conclusao, trilha, ultimaNoticia: ultimaNoticia ?? null };
+  }));
+  // Ordena por atividade mais recente; projetos sem data ficam ao final.
+  comAtividade.sort((a, b) => (b.ultimaAtualizacao?.getTime() ?? 0) - (a.ultimaAtualizacao?.getTime() ?? 0));
+  return { projetos: comAtividade, unidades, unidadeId, unidadeIndisponivel, temEmpresa: true };
+}
+
+/** Painel do cliente: os projetos e os blocos da 5.3b-1. `blocos` é `null` sem empresa ou com unidade indisponível. */
 export async function carregarPainelPortal(ctx: ContextoUsuario, unidade?: string | string[], agora = new Date()) {
   exigirCliente(ctx);
   return comContextoDeUsuario(ctx, async (tx) => {
-    // O vínculo clienteId da própria sessão limita a busca ao cadastro associado.
-    const usuario = await tx.usuario.findUnique({ where: { id: ctx.usuarioId }, select: { clienteId: true } });
-    const unidades = usuario?.clienteId ? await tx.unidadeCliente.findMany({
-      where: { clienteId: usuario.clienteId, ativo: true },
-      select: { id: true, nome: true },
-      orderBy: [{ principal: "desc" }, { nome: "asc" }, { id: "asc" }],
-    }) : [];
-    const unidadeId = unidades.find(({ id }) => id === unidade)?.id;
-    const unidadeIndisponivel = Boolean(unidade) && !unidadeId;
-    if (!usuario?.clienteId || unidadeIndisponivel) return { projetos: [], unidades, unidadeId, unidadeIndisponivel, blocos: null };
-    const projetos = await tx.projeto.findMany({
-      where: { ...projetosAtivosDoCliente(usuario.clienteId), unidadeId },
-      select: {
-        id: true, numeroLocal: true, nome: true, status: true, dataInicio: true, dataPrevistaConclusao: true,
-        cliente: { select: { numeroIdentificacao: true } },
-        unidade: { select: { nome: true } },
-        tarefas: { where: { ativo: true }, select: { id: true, status: true, ativo: true } },
-      },
-      orderBy: [{ atualizadoEm: "desc" }, { id: "asc" }],
-    });
-    // Cada projeto recebe sua última atividade e o indicador agregado de conclusão.
-    const comAtividade = await Promise.all(projetos.map(async (projeto) => {
-      const atualizacoes = await tx.$queryRaw<Array<{ em: Date | null }>>`SELECT ultima_atualizacao_portal(${projeto.id}) AS em`;
-      const conclusao = calcularPercentualConclusao(projeto.tarefas);
-      const [trilha, [ultimaNoticia]] = await Promise.all([trilhaDoProjeto(tx, projeto.id), atualizacoesDoProjeto(tx, projeto.id, 1)]);
-      return { ...projeto, ultimaAtualizacao: atualizacoes[0]?.em ?? null, conclusao, trilha, ultimaNoticia: ultimaNoticia ?? null };
-    }));
-    // Ordena por atividade mais recente; projetos sem data ficam ao final.
-    comAtividade.sort((a, b) => (b.ultimaAtualizacao?.getTime() ?? 0) - (a.ultimaAtualizacao?.getTime() ?? 0));
-    const blocos = await blocosDoPainel(tx, unidadeId ?? null, comAtividade, agora);
-    return { projetos: comAtividade, unidades, unidadeId, unidadeIndisponivel, blocos };
+    const { temEmpresa, ...base } = await projetosDaSessao(tx, ctx, unidade);
+    const blocos = temEmpresa ? await blocosDoPainel(tx, base.unidadeId ?? null, base.projetos, agora) : null;
+    return { ...base, blocos };
+  });
+}
+
+/**
+ * Fase 5.3b-2 — página Projetos: os projetos com a trilha e os responsáveis da Múltiplus de cada um, lidos pela mesma
+ * função dos consultores do Painel.
+ */
+export async function carregarProjetosPortal(ctx: ContextoUsuario, unidade?: string | string[]) {
+  exigirCliente(ctx);
+  return comContextoDeUsuario(ctx, async (tx) => {
+    const { temEmpresa, ...base } = await projetosDaSessao(tx, ctx, unidade);
+    const responsaveis = temEmpresa
+      ? responsaveisPorProjeto(await lerConsultoresDoCliente(tx, base.unidadeId ?? null))
+      : new Map<string, string[]>();
+    return { ...base, responsaveis };
   });
 }
 

@@ -94,16 +94,18 @@ test("admin cadastra uma unidade e cliente filtra o resumo e os projetos em 375 
     await expect(portal).toHaveURL(new RegExp(`unidade=${unidadeId}`));
     await expect(portal.getByText("1 de 1 obrigações em dia")).toBeVisible();
     await expect(portal.getByRole("link", { name: "Projeto da principal" })).toHaveCount(0);
-    await portal.getByRole("link", { name: /^Todos/ }).click();
-    await expect(portal).toHaveURL(new RegExp(`situacao=todos&unidade=${unidadeId}`));
+    // Fase 5.3b-2 — "Ver todos" leva à página Projetos, guardando a unidade.
+    await portal.getByRole("link", { name: "Ver todos os projetos" }).click();
+    await expect(portal).toHaveURL(new RegExp(`/portal/projetos\\?situacao=todos&unidade=${unidadeId}`));
+    await expect(portal.getByRole("link", { name: "Projeto da principal" })).toHaveCount(0);
     await semRolagemLateral(portal);
     await portal.setViewportSize({ width: 1280, height: 800 });
     await semRolagemLateral(portal);
     await portal.getByRole("link", { name: "Projeto da Filial Leste" }).click();
     await expect(portal.getByRole("heading", { name: "Projeto da Filial Leste", level: 1 })).toBeVisible();
     await expect(portal.getByText("Filial Leste", { exact: true })).toBeVisible();
-    const voltar = portal.getByRole("navigation", { name: "Caminho" }).getByRole("link", { name: "Painel", exact: true });
-    await expect(voltar).toHaveAttribute("href", `/portal?situacao=todos&unidade=${unidadeId}`);
+    const voltar = portal.getByRole("navigation", { name: "Caminho" }).getByRole("link", { name: "Projetos", exact: true });
+    await expect(voltar).toHaveAttribute("href", `/portal/projetos?situacao=todos&unidade=${unidadeId}`);
     await voltar.click();
     await expect(portal).toHaveURL(new RegExp(`situacao=todos&unidade=${unidadeId}`));
   } finally {
