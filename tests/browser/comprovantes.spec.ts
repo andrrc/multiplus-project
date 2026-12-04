@@ -7,6 +7,7 @@ import { test, expect } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { createHash, randomBytes } from "node:crypto";
 import { validarDestinosDeTeste } from "../integration/setup/banco-teste-seguro";
+import { aguardarHidratacao } from "./hidratacao";
 
 validarDestinosDeTeste(process.env.TEST_DATABASE_URL, process.env.TEST_APP_DATABASE_URL);
 const db = new PrismaClient({ datasources: { db: { url: process.env.TEST_DATABASE_URL } } });
@@ -80,7 +81,10 @@ test("o externo envia o comprovante, o interno devolve com motivo e o externo v�
   expect(await semRolagemLateral(page)).toBe(true);
 
   // Remover um arquivo mantém a contagem e o botão de enviar depende da quantidade exigida.
-  await page.getByRole("button", { name: "Remover caldeira-3.pdf" }).click();
+  // O clique antes da hidratação se perde e a contagem fica em "3 de 2" (falhou assim no CI em 04/12/2026).
+  const remover3 = page.getByRole("button", { name: "Remover caldeira-3.pdf" });
+  await aguardarHidratacao(remover3);
+  await remover3.click();
   await expect(page.getByText("2 de 2 arquivos exigidos")).toBeVisible();
   await page.getByRole("button", { name: "Remover caldeira-2.pdf" }).click();
   await expect(page.getByText("1 de 2 arquivos exigidos")).toBeVisible();
@@ -92,7 +96,9 @@ test("o externo envia o comprovante, o interno devolve com motivo e o externo v�
   await page.reload();
   await expect(page.getByText("2 de 2 arquivos exigidos")).toBeVisible();
 
-  await page.getByLabel("Observação (opcional)").fill("A caldeira estava em manutenção preventiva.");
+  const observacao = page.getByLabel("Observação (opcional)");
+  await aguardarHidratacao(observacao);
+  await observacao.fill("A caldeira estava em manutenção preventiva.");
   await page.getByRole("button", { name: "Enviar comprovante" }).click();
   await expect(page.getByRole("heading", { name: "Comprovantes da tarefa", level: 3 })).toBeVisible();
   await expect(page.getByText("Aguardando conferência").first()).toBeVisible();
