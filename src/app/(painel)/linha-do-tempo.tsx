@@ -3,7 +3,7 @@
  * novo para o mais antigo, com o filtro Tudo / Comentários / Histórico e o "Mostrar mais". O filtro e o limite vêm da URL.
  */
 import Link from "next/link";
-import { listarComentarios, listarUsuariosMencionaveis } from "@/lib/comentarios";
+import { listarComentarios, listarUsuariosMencionaveis, podeMarcarVisivelAoCliente } from "@/lib/comentarios";
 import { formatarDataHoraBrasilia } from "@/lib/datas";
 import {
   FILTROS_DA_LINHA, LIMITE_INICIAL_DA_LINHA, filtroDaLinha, juntarLinhaDoTempo, limiteDaLinha, listarEventosDaLinhaDoTempo,
@@ -101,7 +101,7 @@ export async function LinhaDoTempo({ alvo, nivel, entidadeId, criadoEm, caminho,
       }
       semMargem
     >
-      <FormularioComentario nivel={nivel} entidadeId={entidadeId} usuariosMencionaveis={usuariosMencionaveis} />
+      <FormularioComentario nivel={nivel} entidadeId={entidadeId} usuariosMencionaveis={usuariosMencionaveis} podeMarcarVisivel={podeMarcarVisivelAoCliente(ctx.perfil, alvo)} />
       {itens.length === 0 ? (
         <p className="px-5 py-6 text-center text-sm text-cinza">
           {filtro === "comentarios" ? "Nenhum comentário ainda." : filtro === "historico" ? "Nenhuma alteração registrada." : "Nenhum comentário nem alteração registrada."}
@@ -109,7 +109,7 @@ export async function LinhaDoTempo({ alvo, nivel, entidadeId, criadoEm, caminho,
       ) : (
         <ol className="px-5">
           {itens.map((item) => (item.tipo === "COMENTARIO"
-            ? <ItemDeComentario key={`comentario-${item.id}`} comentario={item.comentario} />
+            ? <ItemDeComentario key={`comentario-${item.id}`} comentario={item.comentario} podeRetirarDoPortal={ctx.perfil === "ADMIN"} />
             : <ItemDeEvento key={item.id} evento={item.evento} />))}
         </ol>
       )}

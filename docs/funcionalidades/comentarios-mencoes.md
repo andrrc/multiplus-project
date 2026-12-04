@@ -1,6 +1,6 @@
 # Comentários e menções
 
-- **Última revisão:** 2026-10-20.
+- **Última revisão:** 2026-12-04.
 - **Requisitos:** RF-016, RF-017, RF-047.
 - **Módulos relacionados:** Projetos, Tarefas, Subtarefas, Notificações.
 
@@ -17,6 +17,8 @@ mencionada recebe aviso pelos canais configurados para o perfil dela.
 |---|---|---|---|---|
 | Ler e publicar comentários | Em qualquer registro | Nos projetos a que está atribuído, **nos três níveis**: projeto (em `/meus-projetos/[id]`), tarefa e subtarefa (em `/minhas-tarefas/[id]`), desde 2026-12-01 | **Não** (desde 2026-11-30; a conversa dele são as [mensagens do item](tarefas.md)) | Não |
 | Editar ou apagar comentário | Não (ninguém) | Não | Não | Não |
+| Marcar "Visível ao cliente" ao publicar (Fase 5.3) | Em projeto e tarefa | Em projeto e tarefa dos projetos atribuídos | Não | Não |
+| Retirar do portal um comentário marcado | Sim | Não | Não | Não |
 | Mencionar | Pessoas com acesso ao registro (administração e internos atribuídos; o externo não é mencionável) | Idem | Não | Não |
 
 ---
@@ -60,6 +62,19 @@ mencionada recebe aviso pelos canais configurados para o perfil dela.
 
 ---
 
+### M2b. Comentário visível ao cliente (Fase 5.3)
+
+**Como funciona.**
+- No comentário de **projeto** ou de **tarefa**, a administração e o interno podem marcar **Visível ao cliente** antes de publicar. A caixa não aparece em subtarefa nem para o externo.
+- O comentário marcado ganha o selo "Visível ao cliente" na lista. O cliente vê nas atualizações do portal só o texto, o nome do autor e a data. Imagem, link e menções continuam internos.
+- A marcação só acontece na publicação. Depois, a administração pode **Retirar do portal**: o comentário continua na lista interna, sem o selo, e não pode ser marcado de novo. O texto não muda (RF-047).
+
+**Detalhes técnicos.**
+- Coluna `comentarios.visivelCliente`.
+- A regra vale em dois lugares. No servidor, por `podeMarcarVisivelAoCliente` em `criarComentario` (`src/lib/comentarios.ts`). No banco, pelo gatilho `validar_visibilidade_comentario`.
+- A retirada passa pela função `retirar_comentario_do_portal`, restrita à administração; a role da aplicação continua sem `UPDATE` em `comentarios`.
+- Cobertura em `etapas-atualizacoes-portal.integration.test.ts` e `tests/browser/etapas-atualizacoes-portal.spec.ts`.
+
 ### M3. Horário dos comentários
 
 **Como funciona.** A data e a hora dos comentários de projetos, tarefas e subtarefas aparecem em Brasília para todos os usuários com acesso, independentemente do fuso do servidor.
@@ -80,6 +95,7 @@ mencionada recebe aviso pelos canais configurados para o perfil dela.
 
 | Data | Commit | Alteração |
 |---|---|---|
+| 2026-12-04 | este commit | Fase 5.3: marcação "Visível ao cliente" em comentário de projeto e tarefa e "Retirar do portal" ([análise](../analises/fase5-3-etapas-e-atualizacoes.md)) |
 | 2026-10-27 | este commit | Explicar validações, armazenamento privado, menções e efeitos de notificação no código ([guia](../codigo/README.md), [análise](../analises/documentacao-codigo-portugues.md)) |
 | 2026-10-01 | `9e20f9c` | Links de comentário limitados a URLs HTTP/HTTPS no servidor ([análise](../analises/validacao-esquema-links.md)) |
 | 2026-10-01 | 83f7524 | Avisos de comentário limitados a usuários ativos com acesso ao registro ([análise](../analises/notificacao-comentario-com-acesso.md)) |

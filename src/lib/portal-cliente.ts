@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { comContextoDeUsuario, type ContextoUsuario } from "@/lib/prisma-app";
 import { calcularPercentualConclusao } from "@/lib/regras-projetos-tarefas";
+import { descreverAtualizacao, montarTrilha, statusDaEtapa, type Atualizacao, type AtualizacaoEntrada } from "@/lib/etapas-portal-regras";
 
 // O portal fornece leitura restrita ao cliente associado à sessão autenticada.
 function exigirCliente(ctx: ContextoUsuario) {
@@ -23,6 +24,29 @@ async function nomeResponsavel(tx: Prisma.TransactionClient, tarefaId: string) {
   // O banco resolve o nome segundo as permissões específicas do portal.
   const rows = await tx.$queryRaw<Array<{ nome: string | null }>>`SELECT responsavel_nome_portal(${tarefaId}) AS nome`;
   return rows[0]?.nome ?? null;
+}
+
+/** Fase 5.3 — etapas do projeto pela função do portal, que confere projeto, cliente e sessão no banco. */
+async function trilhaDoProjeto(tx: Prisma.TransactionClient, projetoId: string) {
+  const linhas = await tx.$queryRaw<Array<{
+    id: string; nome: string; status: string; prazo: Date | null; concluida_em: Date | null;
+    responsavel_externo: boolean; responsavel_nome: string | null;
+  }>>`SELECT * FROM etapas_portal(${projetoId})`;
+  return montarTrilha(linhas.map((linha) => ({
+    id: linha.id,
+    nome: linha.nome,
+    status: statusDaEtapa(linha.status),
+    prazo: linha.prazo,
+    concluidaEm: linha.concluida_em,
+    responsavelExterno: linha.responsavel_externo,
+    responsavelNome: linha.responsavel_nome,
+  })));
+}
+
+/** Fase 5.3 — atualizações do projeto, da mais recente para a mais antiga, só das fontes permitidas ao cliente. */
+async function atualizacoesDoProjeto(tx: Prisma.TransactionClient, projetoId: string, limite: number): Promise<Atualizacao[]> {
+  const linhas = await tx.$queryRaw<AtualizacaoEntrada[]>`SELECT * FROM atualizacoes_portal(${projetoId}, ${limite}::int)`;
+  return linhas.map(descreverAtualizacao).filter((atualizacao): atualizacao is Atualizacao => atualizacao !== null);
 }
 
 export async function listarProjetosPortal(ctx: ContextoUsuario) {
@@ -66,7 +90,8 @@ export async function carregarPainelPortal(ctx: ContextoUsuario, unidade?: strin
     const comAtividade = await Promise.all(projetos.map(async (projeto) => {
       const atualizacoes = await tx.$queryRaw<Array<{ em: Date | null }>>`SELECT ultima_atualizacao_portal(${projeto.id}) AS em`;
       const conclusao = calcularPercentualConclusao(projeto.tarefas);
-      return { ...projeto, ultimaAtualizacao: atualizacoes[0]?.em ?? null, conclusao };
+      const [trilha, [ultimaNoticia]] = await Promise.all([trilhaDoProjeto(tx, projeto.id), atualizacoesDoProjeto(tx, projeto.id, 1)]);
+      return { ...projeto, ultimaAtualizacao: atualizacoes[0]?.em ?? null, conclusao, trilha, ultimaNoticia: ultimaNoticia ?? null };
     }));
     // Ordena por atividade mais recente; projetos sem data ficam ao final.
     comAtividade.sort((a, b) => (b.ultimaAtualizacao?.getTime() ?? 0) - (a.ultimaAtualizacao?.getTime() ?? 0));
@@ -98,8 +123,10 @@ export async function buscarProjetoPortal(ctx: ContextoUsuario, projetoId: strin
     // Não revela se o id existe para outro cliente: ambos os casos retornam null.
     if (!projeto) return null;
     // Consultas auxiliares independentes são executadas em paralelo para reduzir latência.
-    const [ultimaAtualizacao, tarefas] = await Promise.all([
+    const [ultimaAtualizacao, trilha, atualizacoes, tarefas] = await Promise.all([
       tx.$queryRaw<Array<{ em: Date | null }>>`SELECT ultima_atualizacao_portal(${projeto.id}) AS em`,
+      trilhaDoProjeto(tx, projeto.id),
+      atualizacoesDoProjeto(tx, projeto.id, 50),
       Promise.all(projeto.tarefas.map(async (tarefa) => {
         // Contagem de subtarefas e nome de responsável passam pelas funções seguras do portal.
         const [contagem, responsavel] = await Promise.all([contarSubtarefas(tx, tarefa.id), nomeResponsavel(tx, tarefa.id)]);
@@ -116,6 +143,8 @@ export async function buscarProjetoPortal(ctx: ContextoUsuario, projetoId: strin
     return {
       ...projeto,
       tarefas,
+      trilha,
+      atualizacoes,
       conclusao,
       ultimaAtualizacao: ultimaAtualizacao[0]?.em ?? null,
       documentos: [...projeto.documentos, ...projeto.cliente.documentos],

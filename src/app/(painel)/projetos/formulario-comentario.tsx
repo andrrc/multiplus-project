@@ -32,7 +32,7 @@ const perfilLabel: Record<string, string> = {
   CLIENTE: "Cliente",
 };
 
-export function FormularioComentario({ nivel, entidadeId, tarefaId, usuariosMencionaveis }: { nivel: "projeto" | "tarefa" | "subtarefa"; entidadeId: string; tarefaId?: string; usuariosMencionaveis: UsuarioMencionavel[] }) {
+export function FormularioComentario({ nivel, entidadeId, tarefaId, usuariosMencionaveis, podeMarcarVisivel = false }: { nivel: "projeto" | "tarefa" | "subtarefa"; entidadeId: string; tarefaId?: string; usuariosMencionaveis: UsuarioMencionavel[]; podeMarcarVisivel?: boolean }) {
   const [enviando, startTransition] = useTransition();
   const [erro, setErro] = useState<string | null>(null);
   const [sucesso, setSucesso] = useState(false);
@@ -157,6 +157,15 @@ export function FormularioComentario({ nivel, entidadeId, tarefaId, usuariosMenc
         <button type="button" onClick={removerImagem} className="shrink-0 font-[family-name:var(--font-interface)] text-[13px] text-azul-esc hover:underline">Remover</button>
       </div>}
 
+      {podeMarcarVisivel && nivel !== "subtarefa" && (
+        <label className="mt-3 flex min-h-11 cursor-pointer items-start gap-2.5 font-[family-name:var(--font-interface)] text-[13px] text-ink md:min-h-0">
+          <input name="visivelCliente" type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-azul-esc" />
+          <span>
+            <span className="font-semibold">Visível ao cliente</span>
+            <span className="block text-[12px] text-cinza">O texto aparece nas atualizações do portal, com seu nome e a data. Imagem, link e menções não aparecem.</span>
+          </span>
+        </label>
+      )}
       {erro && <p role="alert" className="mt-2 text-[13px] text-critico">{erro}</p>}
       {sucesso && <p role="status" className="mt-2 text-[13px] text-verde-esc">Comentário publicado.</p>}
       <button disabled={enviando} className={`mt-3 ${botaoPrimario}`}>{enviando ? "Publicando…" : "Publicar comentário"}</button>

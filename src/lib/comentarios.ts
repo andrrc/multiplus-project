@@ -88,10 +88,18 @@ export async function listarComentarios(ctx: ContextoUsuario, alvo: AlvoComentar
   }));
 }
 
-export async function criarComentario(ctx: ContextoUsuario, alvo: AlvoComentario, texto: string, link?: string | null, imagem?: File | null, mencoesUsuarioIds: string[] = []) {
+/** Fase 5.3 — quem pode marcar "Visível ao cliente" e onde. O gatilho do banco repete a regra. */
+export function podeMarcarVisivelAoCliente(perfil: Perfil, alvo: AlvoComentario) {
+  return (perfil === Perfil.ADMIN || perfil === Perfil.ADMIN_INTERNO) && !("subtarefaId" in alvo && alvo.subtarefaId);
+}
+
+export async function criarComentario(ctx: ContextoUsuario, alvo: AlvoComentario, texto: string, link?: string | null, imagem?: File | null, mencoesUsuarioIds: string[] = [], visivelCliente = false) {
   // Remove espaços externos e exige conteúdo textual, mesmo quando há link ou imagem.
   const conteudo = texto.trim();
   if (!conteudo) throw new Error("Escreva um comentário antes de publicar.");
+  if (visivelCliente && !podeMarcarVisivelAoCliente(ctx.perfil, alvo)) {
+    throw new Error("Só a administração e a equipe interna marcam comentários de projeto ou tarefa como visíveis ao cliente.");
+  }
   const url = link?.trim() || null;
   // Links são validados também no servidor antes de serem persistidos.
   const urlValidada = url ? validarUrlHttp(url) : null;
@@ -110,11 +118,19 @@ export async function criarComentario(ctx: ContextoUsuario, alvo: AlvoComentario
   try {
     // O comentário e suas menções são gravados dentro da transação protegida por RLS.
     return await comContextoDeUsuario(ctx, (tx) => tx.comentario.create({
-      data: { ...alvo, texto: conteudo, link: urlValidada, imagemChave, autorId: ctx.usuarioId, mencoesUsuarioIds: mencoesUnicas },
+      data: { ...alvo, texto: conteudo, link: urlValidada, imagemChave, autorId: ctx.usuarioId, mencoesUsuarioIds: mencoesUnicas, visivelCliente },
     }));
   } catch (erro) {
     // Se a gravação falhar, remove a imagem órfã para manter banco e storage sincronizados.
     if (imagemChave) await removerImagemComentario(imagemChave).catch(() => undefined);
     throw erro;
   }
+}
+
+/** Fase 5.3 — a administração tira o comentário do portal sem apagá-lo. Devolve falso se já não estava marcado. */
+export async function retirarComentarioDoPortal(ctx: ContextoUsuario, comentarioId: string) {
+  if (ctx.perfil !== Perfil.ADMIN) throw new Error("Ação restrita ao Administrador.");
+  const linhas = await comContextoDeUsuario(ctx, (tx) =>
+    tx.$queryRaw<Array<{ retirado: boolean }>>`SELECT retirar_comentario_do_portal(${comentarioId}) AS retirado`);
+  return linhas[0]?.retirado ?? false;
 }

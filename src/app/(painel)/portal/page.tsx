@@ -3,6 +3,7 @@
  * os projetos próprios com status, progresso, prazo e última atualização. Os dados vêm de `carregarPainelPortal`,
  * que aplica o limite de dados do portal no servidor e no banco; esta página não amplia nada.
  * O cartão "Documentos" (Fase 5.2) leva à pasta da empresa no Google Drive, quando cadastrada.
+ * Cada projeto mostra a trilha de etapas e a última atualização (Fase 5.3).
  */
 import { formatarDataHoraBrasilia } from "@/lib/datas";
 import Link from "next/link";
@@ -17,6 +18,7 @@ import { Cartao } from "@/ui/cartao";
 import { Campo, inputClass } from "@/ui/campo";
 import { botaoSecundario } from "@/ui/botoes";
 import { AnelProgresso, StatusPonto, Vazio } from "@/ui/lista";
+import { ItemDeAtualizacao, TrilhaDoProjeto } from "./trilha-etapas";
 
 const data = (valor: Date | null) => valor ? new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" }).format(valor) : null;
 const atualizacao = (valor: Date | null) => valor ? formatarDataHoraBrasilia(valor) : "Sem movimentação";
@@ -130,6 +132,16 @@ export default async function PortalPage({ searchParams }: {
                   <div className="flex flex-wrap items-center gap-2 md:flex-col md:items-end md:gap-1">
                     <span className="text-[13px] tabular-nums text-ink">{data(projeto.dataPrevistaConclusao) ?? "Sem previsão"}</span>
                     <IndicadorSemaforoProjeto prazo={projeto.dataPrevistaConclusao} status={projeto.status} />
+                  </div>
+                  {/* Sem eventos de ponteiro: o cartão inteiro é o link para o detalhe, e a trilha (posicionada) não pode bloqueá-lo. */}
+                  <div className="pointer-events-none min-w-0 md:col-span-3">
+                    <TrilhaDoProjeto trilha={projeto.trilha} />
+                    {projeto.ultimaNoticia && (
+                      <div className="mt-3">
+                        <p className="mb-1.5 text-xs font-semibold text-cinza">Última atualização da Múltiplus</p>
+                        <ItemDeAtualizacao atualizacao={projeto.ultimaNoticia} compacto />
+                      </div>
+                    )}
                   </div>
                 </li>
               ))}

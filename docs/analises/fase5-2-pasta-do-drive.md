@@ -1,7 +1,7 @@
 # Análise da etapa 5.2 — Pasta do Drive do cliente
 
 - **Data** — 04/12/2026.
-- **Status** — André aprovou as recomendações 1a a 5a em 04/12/2026. Implementada em 04/12/2026 (seção 8).
+- **Status** — André aprovou as recomendações 1a a 5a em 04/12/2026. Implementada e publicada em 04/12/2026 (`63a62d2`, seção 8).
 - **Referências** — Especificação do cliente, seções 3.4, 4, 5.1 (bloco 8) e 5.4 (`telas-novas/cliente/00-especificacao-cliente.md`). Protótipos `cliente/01-painel.html` (menu "Documentos ↗" e cartão "Documentos"), `sistema-gestao-multiplus/06-clientes.html` e `colaborador-interno/06-clientes.html` (item "Pasta do cliente" na ficha).
 
 ## 1. Escopo

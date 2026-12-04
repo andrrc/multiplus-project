@@ -620,6 +620,8 @@ model Comentario {
   tarefa      Tarefa?    @relation(fields: [tarefaId], references: [id], onDelete: Cascade)
   subtarefaId String?
   subtarefa   Subtarefa? @relation(fields: [subtarefaId], references: [id], onDelete: Cascade)
+  /// Fase 5.3 — marcado ao publicar (administração ou interno, projeto ou tarefa); o cliente lê pelo portal.
+  visivelCliente Boolean  @default(false)
   criadoEm    DateTime   @default(now())
 
   @@index([projetoId, criadoEm])

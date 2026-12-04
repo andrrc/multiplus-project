@@ -26,7 +26,7 @@ import {
   decidirSolicitacaoConclusao,
   solicitarConclusao,
 } from "@/lib/projetos-tarefas";
-import { criarComentario, listarUsuariosMencionaveis } from "@/lib/comentarios";
+import { criarComentario, listarUsuariosMencionaveis, retirarComentarioDoPortal } from "@/lib/comentarios";
 import { buscarProjetoAtivoDaTarefa, dispararNotificacoesMencaoComentario, dispararEventoNotificacao, listarAdministradoresAtivos, listarClientesAtivosDoProjeto, listarInternosAtribuidosAoProjeto } from "@/lib/notificacoes";
 import type { AlvoDoAviso } from "@/lib/avisos-contexto";
 import { lerExigenciaDoComprovante } from "@/lib/comprovantes-arquivos";
@@ -330,7 +330,8 @@ export async function criarComentarioAction(formData: FormData): Promise<void> {
   const alvoDoAviso: AlvoDoAviso = nivel === "projeto" ? { tipo: "PROJETO", id } : nivel === "tarefa" ? { tipo: "TAREFA", id } : { tipo: "SUBTAREFA", id };
   const imagem = formData.get("imagem");
   const mencoesUsuarioIds = formData.getAll("mencaoUsuarioId").map(String);
-  const comentario = await criarComentario(ctx, alvo, texto(formData, "texto"), texto(formData, "link"), imagem instanceof File ? imagem : null, mencoesUsuarioIds);
+  const visivelCliente = formData.get("visivelCliente") === "on";
+  const comentario = await criarComentario(ctx, alvo, texto(formData, "texto"), texto(formData, "link"), imagem instanceof File ? imagem : null, mencoesUsuarioIds, visivelCliente);
   const rotaRegistro = nivel === "projeto"
     ? `${ctx.perfil === "ADMIN" ? "/projetos" : "/meus-projetos"}/${id}`
     : `${ctx.perfil === "ADMIN" ? "/tarefas" : "/minhas-tarefas"}/${nivel === "tarefa" ? id : texto(formData, "tarefaId")}`;
@@ -365,6 +366,16 @@ export async function criarComentarioAction(formData: FormData): Promise<void> {
   if (nivel === "projeto") { revalidatePath(`/projetos/${id}`); revalidatePath(`/meus-projetos/${id}`); }
   if (nivel === "tarefa") { revalidatePath(`/tarefas/${id}`); revalidatePath(`/minhas-tarefas/${id}`); }
   if (nivel === "subtarefa") { revalidatePath(`/tarefas/${texto(formData, "tarefaId")}`); revalidatePath(`/minhas-tarefas/${texto(formData, "tarefaId")}`); }
+  if (visivelCliente) revalidatePath("/portal", "layout");
+}
+
+/** Fase 5.3 — a administração retira do portal um comentário marcado "Visível ao cliente", sem apagá-lo. */
+export async function retirarComentarioDoPortalAction(comentarioId: string): Promise<void> {
+  const ctx = await obterContexto();
+  await retirarComentarioDoPortal(ctx, comentarioId);
+  revalidatePath("/projetos", "layout");
+  revalidatePath("/tarefas", "layout");
+  revalidatePath("/portal", "layout");
 }
 
 export async function atualizarSubtarefaAction(subtarefaId: string, formData: FormData) {

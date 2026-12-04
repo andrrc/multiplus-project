@@ -1,6 +1,6 @@
 # Área Exclusiva do Cliente
 
-- **Última revisão:** 2026-10-23.
+- **Última revisão:** 2026-12-04.
 - **Requisitos:** RF-011, RF-012, RF-022, RF-048, RF-049, RF-050; RN-009, RN-014, RN-015, RN-016.
 - **Módulos relacionados:** Projetos, Tarefas, Subtarefas, Documentos, Notificações, Autenticação.
 
@@ -8,7 +8,7 @@
 
 O cliente entra com as credenciais já criadas pela equipe e acompanha os projetos do próprio cadastro em `/portal`. A área é somente leitura; documentos do cliente e do projeto abrem no Google Drive.
 
-O portal mostra status, datas, última movimentação, progresso dos projetos, tarefas, prazos, responsáveis e progresso agregado de subtarefas. O cliente não vê comentários, valor contratado nem conteúdo de subtarefa. A equipe continua usando `/meus-projetos` para sua própria visão.
+O portal mostra status, datas, última movimentação, progresso dos projetos, tarefas, prazos, responsáveis e progresso agregado de subtarefas. O cliente não vê comentários internos, valor contratado nem conteúdo de subtarefa. Desde a Fase 5.3, vê a trilha de etapas e as atualizações do projeto, incluindo o texto dos comentários que a administração ou o interno marcaram como "Visível ao cliente". A equipe continua usando `/meus-projetos` para sua própria visão.
 
 **Prazo em conferência (23/11/2026).** O portal não muda: ele mostra só o semáforo do projeto e a data da tarefa, e o projeto não tem pedido de conclusão. O cliente continua sem ler pedidos de conclusão nem arquivos de comprovante (RLS). Quando o anel de "obrigações em dia" do protótipo for feito, deve usar uma função booleana `SECURITY DEFINER`, sem data, autor, motivo ou arquivo ([análise](../analises/comprovantes-etapa2-prazo.md)).
 
@@ -20,7 +20,8 @@ O portal mostra status, datas, última movimentação, progresso dos projetos, t
 | Ver tarefas e responsáveis | Não | Não | Não | Tarefas ativas dos próprios projetos |
 | Abrir documentos | Não | Não | Não | Links ativos próprios |
 | Abrir a pasta do Drive da empresa (Fase 5.2) | Não pelo portal | Não pelo portal | Não | Link da própria empresa, se cadastrado |
-| Ler conteúdo de subtarefas, comentários ou valor contratado | Não pelo portal | Não pelo portal | Não pelo portal | Não |
+| Ver etapas e atualizações do projeto (Fase 5.3) | Não pelo portal | Não pelo portal | Não | Dos próprios projetos ativos, pelas funções do portal |
+| Ler conteúdo de subtarefas, comentários não marcados ou valor contratado | Não pelo portal | Não pelo portal | Não pelo portal | Não |
 | Criar ou editar registros | Não pelo portal | Não pelo portal | Não pelo portal | Não |
 | Bloquear acesso do cliente na ficha | Sim | Não | Não | Não |
 
@@ -37,6 +38,28 @@ Os cartões de acompanhamento do cliente estão em adaptação visual, mantendo 
 - O sistema só guarda o link. Quem abre a pasta é definido no compartilhamento do Google Drive.
 
 **Detalhes técnicos.** `buscarPastaDriveDoCliente` (`src/lib/pasta-drive.ts`) lê `pastas_drive_cliente` sob o RLS do cliente. O layout do painel passa o link a `NavegacaoPainel`, que monta o item externo fora de `MENU`, porque ele não é rota do sistema. Meu perfil usa também `listarUnidadesDoClienteLogado`. Cobertura em `pasta-drive.integration.test.ts`, `pasta-drive.smoke.test.ts` e `tests/browser/pasta-drive.spec.ts` (375 px).
+
+### C0b. Trilha de etapas e atualizações (Fase 5.3)
+
+**Como funciona.**
+- **Etapas** são as tarefas ativas e não canceladas do projeto. A ordem é por prazo, com as sem prazo ao final e, no empate, pela criação. A etapa atual é a primeira não concluída.
+- **Com quem está**:
+  - "Com a sua empresa": a tarefa aguarda documento do cliente, ou o responsável é colaborador externo da empresa.
+  - "Com o órgão ambiental": a tarefa está sob análise do órgão.
+  - "Com a Múltiplus": os demais status, inclusive Protocolado e Com exigência a cumprir.
+- **No Painel**, cada projeto mostra a trilha, a etapa atual com o selo, o responsável e a data prevista, e a última atualização da Múltiplus. Com mais de 6 etapas, aparece "X de Y entregas concluídas", com barra e o item em andamento. Sem tarefas, aparece "Etapas ainda não definidas". No celular, a trilha vira lista vertical.
+- **No detalhe**, aparecem a trilha, a tabela **Situação das etapas** e as **Atualizações da Múltiplus**.
+  - A tabela tem as situações Concluída, Com a sua empresa, No órgão, Em andamento e A seguir. A data é a de conclusão (vazia quando não houver registro) ou "Prevista para".
+  - As atualizações vêm da mais recente para a mais antiga.
+- **Atualizações** são de quatro tipos:
+  - etapa concluída;
+  - mudança de status do projeto;
+  - documento novo do projeto;
+  - comentário marcado "Visível ao cliente", só com autor, data e texto.
+
+  Cobranças, pedidos de prazo, mensagens, comentários não marcados, outros eventos do histórico e subtarefas nunca aparecem.
+
+**Detalhes técnicos.** O cliente lê só pelas funções `etapas_portal` e `atualizacoes_portal` (`SECURITY DEFINER`), chamadas em `src/lib/portal-cliente.ts`. Ele não tem política de leitura em `comentarios` nem em `historico_itens`. As regras puras ficam em `src/lib/etapas-portal-regras.ts` e a apresentação em `src/app/(painel)/portal/trilha-etapas.tsx`. Análise em [fase5-3-etapas-e-atualizacoes.md](../analises/fase5-3-etapas-e-atualizacoes.md). Cobertura em `etapas-portal-regras.unit.test.ts`, `etapas-atualizacoes-portal.integration.test.ts`, `etapas-atualizacoes-portal.smoke.test.ts` e `tests/browser/etapas-atualizacoes-portal.spec.ts` (375 px e desktop).
 
 ### C1. Painel e detalhe do projeto (RF-012, RF-050)
 
@@ -107,7 +130,8 @@ A leitura usa o cadastro autorizado da sessão. As unidades retornam id e nome, 
 
 | Data | Commit | Alteração |
 |---|---|---|
-| 2026-12-04 | este commit | Fase 5.2: pasta do Drive da empresa no menu, no Painel e em Meu perfil. |
+| 2026-12-04 | este commit | Fase 5.3: trilha de etapas, tabela de etapas e atualizações da Múltiplus no Painel e no detalhe. |
+| 2026-12-04 | 63a62d2 | Fase 5.2: pasta do Drive da empresa no menu, no Painel e em Meu perfil. |
 | 2026-12-03 | c505c3f | Fase 5.1: filtrar lista e resumo do portal por unidade do cliente. |
 | 2026-11-12 | este commit | Organizar o detalhe do projeto no portal |
 | 2026-11-10 | este commit | Simplificar a apresentação dos cartões do portal, preservando dados e acesso |

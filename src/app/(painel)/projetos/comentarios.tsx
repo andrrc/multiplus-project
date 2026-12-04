@@ -3,7 +3,8 @@
  */
 import { formatarDataHoraBrasilia } from "@/lib/datas";
 import type { ReactNode } from "react";
-import { listarComentarios, listarUsuariosMencionaveis, type AlvoComentario } from "@/lib/comentarios";
+import { listarComentarios, listarUsuariosMencionaveis, podeMarcarVisivelAoCliente, type AlvoComentario } from "@/lib/comentarios";
+import { retirarComentarioDoPortalAction } from "./actions";
 import { FormularioComentario } from "./formulario-comentario";
 import { ImagemComentario } from "./imagem-comentario";
 import { obterContexto } from "@/server/auth/contexto";
@@ -45,7 +46,7 @@ function textoComMencoes(texto: string, nomesMencionados: string[]) {
 export type ComentarioListado = Awaited<ReturnType<typeof listarComentarios>>[number];
 
 /** Um comentário: autor, data, texto com as menções, imagem e link anexados. Usado na lista da subtarefa e na linha do tempo. */
-export function ItemDeComentario({ comentario }: { comentario: ComentarioListado }) {
+export function ItemDeComentario({ comentario, podeRetirarDoPortal = false }: { comentario: ComentarioListado; podeRetirarDoPortal?: boolean }) {
   return (
       <li className="flex gap-3 border-t border-linha py-4 first:border-t-0">
         <Avatar nome={comentario.autor.nome} />
@@ -53,6 +54,14 @@ export function ItemDeComentario({ comentario }: { comentario: ComentarioListado
           <div className="flex flex-wrap items-baseline gap-x-2 font-[family-name:var(--font-interface)] text-xs text-cinza">
             <strong className="text-sm font-semibold text-ink">{comentario.autor.nome}</strong>
             <time>{formatarDataHoraBrasilia(comentario.criadoEm)}</time>
+            {comentario.visivelCliente && (
+              <span className="rounded-selo bg-verde-cl px-1.5 py-px text-[11.5px] font-semibold text-verde-esc">Visível ao cliente</span>
+            )}
+            {comentario.visivelCliente && podeRetirarDoPortal && (
+              <form action={retirarComentarioDoPortalAction.bind(null, comentario.id)} className="inline">
+                <button className="inline-flex min-h-11 items-center text-[12px] font-semibold text-azul-esc hover:underline md:min-h-0">Retirar do portal</button>
+              </form>
+            )}
           </div>
           <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-ink">{textoComMencoes(comentario.texto, comentario.nomesMencionados)}</p>
           {comentario.imagemChave && <ImagemComentario comentarioId={comentario.id} />}
@@ -84,9 +93,9 @@ export async function Comentarios({ alvo, nivel, entidadeId, tarefaId }: { alvo:
   const total = comentarios.length;
   const conteudo = (
     <>
-      <FormularioComentario nivel={nivel} entidadeId={entidadeId} tarefaId={tarefaId} usuariosMencionaveis={usuariosMencionaveis} />
+      <FormularioComentario nivel={nivel} entidadeId={entidadeId} tarefaId={tarefaId} usuariosMencionaveis={usuariosMencionaveis} podeMarcarVisivel={podeMarcarVisivelAoCliente(ctx.perfil, alvo)} />
       {total > 0 && <ol className="px-5">
-        {comentarios.map((comentario) => <ItemDeComentario key={comentario.id} comentario={comentario} />)}
+        {comentarios.map((comentario) => <ItemDeComentario key={comentario.id} comentario={comentario} podeRetirarDoPortal={ctx.perfil === "ADMIN"} />)}
       </ol>}
     </>
   );

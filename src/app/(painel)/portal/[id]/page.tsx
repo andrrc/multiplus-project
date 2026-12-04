@@ -2,6 +2,7 @@
  * Detalhe do projeto no portal do cliente (protótipo cliente/02-projetos). Mostra só o que o portal já entrega:
  * progresso, datas, tarefas com prazo, responsável e andamento, e os documentos vinculados. A busca pelo id e
  * pelo cliente da sessão acontece no servidor (`buscarProjetoPortal`); esta página não amplia nenhum dado.
+ * Fase 5.3: trilha e tabela de etapas, e as atualizações do projeto, da mais recente para a mais antiga.
  */
 import { formatarDataHoraBrasilia } from "@/lib/datas";
 import { notFound } from "next/navigation";
@@ -13,6 +14,7 @@ import { IndicadorSemaforoProjeto } from "@/ui/indicador-dias-restantes";
 import { codigoProjeto, codigoTarefa } from "@/lib/identificadores-hierarquicos";
 import { Cartao, CelulaResumo, FaixaResumo, Trilha } from "@/ui/cartao";
 import { StatusPonto } from "@/ui/status-ponto";
+import { ListaDeAtualizacoes, TabelaDeEtapas, TrilhaDoProjeto } from "../trilha-etapas";
 
 const data = (valor: Date | null) => valor
   ? new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "UTC" }).format(valor)
@@ -59,6 +61,20 @@ export default async function PortalProjetoPage({ params, searchParams }: {
         <CelulaResumo rotulo="Dias restantes"><IndicadorSemaforoProjeto prazo={projeto.dataPrevistaConclusao} status={projeto.status} /></CelulaResumo>
         <CelulaResumo rotulo="Última atualização"><span className="break-words text-base">{atualizacao(projeto.ultimaAtualizacao)}</span></CelulaResumo>
       </FaixaResumo>
+
+      <section aria-labelledby="etapas-titulo" className="mb-6 rounded-cartao border border-linha bg-branco px-5 py-4">
+        <h2 id="etapas-titulo" className="mb-3 text-base font-semibold">Etapas</h2>
+        <TrilhaDoProjeto trilha={projeto.trilha} />
+      </section>
+
+      <div className="mb-6 grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(260px,1fr)]">
+        <Cartao titulo="Situação das etapas" semMargem>
+          <TabelaDeEtapas trilha={projeto.trilha} />
+        </Cartao>
+        <Cartao titulo="Atualizações da Múltiplus" semMargem>
+          <ListaDeAtualizacoes atualizacoes={projeto.atualizacoes} />
+        </Cartao>
+      </div>
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(260px,1fr)]">
         <Cartao titulo="Tarefas" semMargem acao={<span className="text-[13px] tabular-nums text-cinza">{projeto.tarefas.length} {projeto.tarefas.length === 1 ? "tarefa" : "tarefas"}</span>}>
