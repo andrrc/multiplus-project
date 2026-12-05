@@ -16,11 +16,24 @@ export function interpretarFiltroProjetosPortal(valor?: string | string[]): Filt
 }
 
 /**
+ * Onde as páginas do portal moram. No portal do cliente, `/portal` e `/api/portal`. No "Ver como o cliente"
+ * (Fase 5.5), as mesmas páginas ficam sob a ficha da empresa, e os links internos continuam dentro da visão.
+ */
+export type RotasPortal = { base: string; api: string };
+
+export const ROTAS_DO_PORTAL: RotasPortal = { base: "/portal", api: "/api/portal" };
+
+export function rotasDaVisao(clienteId: string): RotasPortal {
+  const base = `/clientes/${encodeURIComponent(clienteId)}/como-cliente`;
+  return { base, api: `/api${base}` };
+}
+
+/**
  * Endereço da página Projetos (`/portal/projetos`, Fase 5.3b-2) ou do detalhe de um projeto, guardando a situação e a
  * unidade para o "voltar" do detalhe.
  */
-export function hrefPortalProjetos(filtro: FiltroProjetosPortal, unidadeId?: string, projetoId?: string) {
-  const caminho = projetoId ? `/portal/${encodeURIComponent(projetoId)}` : "/portal/projetos";
+export function hrefPortalProjetos(filtro: FiltroProjetosPortal, unidadeId?: string, projetoId?: string, base = ROTAS_DO_PORTAL.base) {
+  const caminho = projetoId ? `${base}/${encodeURIComponent(projetoId)}` : `${base}/projetos`;
   const parametros = new URLSearchParams();
   if (filtro !== "andamento") parametros.set("situacao", filtro);
   if (unidadeId) parametros.set("unidade", unidadeId);
@@ -28,20 +41,20 @@ export function hrefPortalProjetos(filtro: FiltroProjetosPortal, unidadeId?: str
 }
 
 /** O Painel só aceita a unidade; a situação mora na página Projetos. */
-export function hrefPainelPortal(unidadeId?: string) {
-  return unidadeId ? `/portal?unidade=${encodeURIComponent(unidadeId)}` : "/portal";
+export function hrefPainelPortal(unidadeId?: string, base = ROTAS_DO_PORTAL.base) {
+  return unidadeId ? `${base}?unidade=${encodeURIComponent(unidadeId)}` : base;
 }
 
 /**
  * O endereço antigo do Painel com filtro (`/portal?situacao=…`) leva à página Projetos com a mesma situação e unidade.
  * Devolve `null` quando não há situação na URL, e o Painel abre normalmente.
  */
-export function redirecionamentoDoFiltroAntigo(situacao?: string | string[], unidade?: string | string[]) {
+export function redirecionamentoDoFiltroAntigo(situacao?: string | string[], unidade?: string | string[], base = ROTAS_DO_PORTAL.base) {
   if (situacao === undefined) return null;
-  return hrefPortalProjetos(interpretarFiltroProjetosPortal(situacao), typeof unidade === "string" && unidade ? unidade : undefined);
+  return hrefPortalProjetos(interpretarFiltroProjetosPortal(situacao), typeof unidade === "string" && unidade ? unidade : undefined, undefined, base);
 }
 
-const ABERTOS =new Set(["A_INICIAR", "EM_ANDAMENTO"]);
+const ABERTOS = new Set(["A_INICIAR", "EM_ANDAMENTO"]);
 
 export function projetoNoFiltroPortal(status: string, filtro: FiltroProjetosPortal): boolean {
   if (filtro === "todos") return true;

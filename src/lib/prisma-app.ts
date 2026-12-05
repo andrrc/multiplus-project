@@ -29,6 +29,11 @@ if (process.env.NODE_ENV !== "production") {
 export type ContextoUsuario = {
   usuarioId: string;
   perfil: Perfil;
+  /**
+   * Fase 5.5 — "Ver como o cliente": a transação nasce `READ ONLY` no Postgres, e qualquer escrita falha no banco.
+   * Só `src/lib/ver-como-cliente.ts` monta esse contexto, a partir de uma sessão ADMIN conferida no servidor.
+   */
+  somenteLeitura?: true;
 };
 
 /**
@@ -43,6 +48,8 @@ export function comContextoDeUsuario<T>(
 ): Promise<T> {
   return prismaApp.$transaction(
     async (tx) => {
+      // Precisa ser o primeiro comando da transação: depois de qualquer consulta o Postgres recusa a troca de modo.
+      if (ctx.somenteLeitura) await tx.$executeRawUnsafe("SET TRANSACTION READ ONLY");
       await tx.$executeRaw`SELECT set_config('app.usuario_id', ${ctx.usuarioId}, true)`;
       await tx.$executeRaw`SELECT set_config('app.perfil', ${ctx.perfil}, true)`;
       return fn(tx);

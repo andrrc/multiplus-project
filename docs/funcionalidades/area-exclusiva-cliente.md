@@ -23,6 +23,7 @@ O portal mostra status, datas, última movimentação, progresso dos projetos, t
 | Ver etapas e atualizações do projeto (Fase 5.3) | Não pelo portal | Não pelo portal | Não | Dos próprios projetos ativos, pelas funções do portal |
 | Gerar relatório e baixar resumos mensais (Fase 5.4) | Não | Não | Não | Da própria empresa, por unidade; resumos já enviados |
 | Ver obrigações, pendências da empresa e consultores (Fase 5.3b-1) | Não pelo portal | Não pelo portal | Não | Da própria empresa e unidade, pelas funções do portal: nome, prazo e com quem está; nome e cargo só de quem é da empresa |
+| Ver o portal da empresa como ela vê ("Ver como o cliente", Fase 5.5) | Sim, pela ficha, somente leitura | Não | Não | — |
 | Ler conteúdo de subtarefas, comentários não marcados ou valor contratado | Não pelo portal | Não pelo portal | Não pelo portal | Não |
 | Criar ou editar registros | Não pelo portal | Não pelo portal | Não pelo portal | Não |
 | Bloquear acesso do cliente na ficha | Sim | Não | Não | Não |
@@ -174,7 +175,8 @@ A leitura usa o cadastro autorizado da sessão. As unidades retornam id e nome, 
 
 | Data | Commit | Alteração |
 |---|---|---|
-| 2026-12-04 | este commit | Fase 5.3b-2: página Projetos com os filtros; o Painel mostra só os projetos em andamento, com "Ver todos"; `/portal?situacao=` redireciona para a página nova. |
+| 2026-12-04 | este commit | Fase 5.5: o conteúdo das páginas do portal passou para `conteudo-*.tsx`, comum ao portal e ao "Ver como o cliente" da ficha (ver `clientes.md`, C11). Nada muda para o cliente. |
+| 2026-12-04 | 7439422 | Fase 5.3b-2: página Projetos com os filtros; o Painel mostra só os projetos em andamento, com "Ver todos"; `/portal?situacao=` redireciona para a página nova. |
 | 2026-12-04 | 8d006f9 | Fase 5.3b-1: situação geral, "Precisa de vocês", linha do tempo, consultores e responsável no Painel; seções 1 e 3 do relatório; aviso de comentário só do marcado. |
 | 2026-12-04 | e83d18d | Fase 5.4: página Relatórios com prévia, PDF, impressão e resumos mensais; botão "Gerar relatório" no Painel. |
 | 2026-12-04 | e13362d | Fase 5.3: trilha de etapas, tabela de etapas e atualizações da Múltiplus no Painel e no detalhe. |

@@ -10,6 +10,8 @@ import { listarUnidadesAdministracao } from "@/lib/unidades-cliente";
 import { UnidadesCliente } from "./unidades-cliente";
 import { buscarPastaDrive } from "@/lib/pasta-drive";
 import { PastaDriveCliente } from "./pasta-drive";
+import { MENSAGEM_SEM_ACESSO, ultimaVisualizacao, visaoDisponivel } from "@/lib/ver-como-cliente";
+import { rotasDaVisao } from "@/lib/portal-filtro-projetos";
 import { formatarDataCadastro, formatarDataHoraBrasilia } from "@/lib/datas";
 import { documentoCliente, formatarCpf, formatarMoeda, formatarTelefone, numeroCliente } from "@/lib/formatacao";
 import { buscarLimitesSemaforo } from "@/lib/semaforo";
@@ -78,9 +80,12 @@ export default async function DetalheClientePage({
 
   const { cliente, responsavelLegal, pontoContato, pessoasEnvolvidas, documentos, projetos, usuarioAcesso, valorTotalProjetos } = detalhe;
   const souAdmin = ctx.perfil === "ADMIN";
-  const [unidades, pastaDrive] = await Promise.all([
+  const [unidades, pastaDrive, podeVerComoCliente, ultimaVisao] = await Promise.all([
     souAdmin && cliente.tipo === "PESSOA_JURIDICA" ? listarUnidadesAdministracao(ctx, id) : null,
     buscarPastaDrive(ctx, id),
+    // Fase 5.5 — "Ver como o cliente", só da administração.
+    souAdmin ? visaoDisponivel(ctx, id) : false,
+    souAdmin ? ultimaVisualizacao(ctx, id) : null,
   ]);
 
   const statusChave = !usuarioAcesso
@@ -349,6 +354,22 @@ export default async function DetalheClientePage({
                   A conta já foi ativada. Se o cliente perdeu acesso, ele pode usar “Esqueci minha senha” na tela de login.
                 </p>
               )}
+              {/* Fase 5.5 — prévia somente leitura do portal da empresa, sem trocar a sessão. */}
+              <div className="mt-4 border-t border-linha pt-3">
+                {podeVerComoCliente ? (
+                  <Link href={rotasDaVisao(id).base} className={`${botaoSecundario} max-sm:w-full`}>Ver como o cliente</Link>
+                ) : (
+                  <>
+                    <button type="button" disabled aria-describedby="visao-indisponivel" className={`${botaoSecundario} max-sm:w-full`}>Ver como o cliente</button>
+                    <p id="visao-indisponivel" className="mt-1.5 text-[12.5px] text-cinza">{MENSAGEM_SEM_ACESSO}</p>
+                  </>
+                )}
+                {ultimaVisao && (
+                  <p className="mt-1.5 text-[12.5px] text-cinza">
+                    Visto como cliente por {ultimaVisao.administrador.nome} em <span className="tabular-nums">{formatarDataHoraBrasilia(ultimaVisao.criadoEm)}</span>.
+                  </p>
+                )}
+              </div>
             </BlocoLateral>
           )}
 

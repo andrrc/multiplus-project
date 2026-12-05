@@ -18,7 +18,13 @@ function exigirCliente(ctx: ContextoUsuario) {
   if (ctx.perfil !== "CLIENTE") throw new Error("Visão exclusiva do cliente.");
 }
 
-export type ParametrosRelatorio = { periodo: PeriodoRelatorio; unidade?: string; secoes: SecaoRelatorio[] };
+export type ParametrosRelatorio = {
+  periodo: PeriodoRelatorio;
+  unidade?: string;
+  secoes: SecaoRelatorio[];
+  /** Fase 5.5 — no "Ver como o cliente", o rodapé diz quem da Múltiplus gerou, e não o usuário da leitura. */
+  geradoPor?: string;
+};
 
 export type RelatorioCliente = {
   empresa: string;
@@ -91,7 +97,7 @@ export async function montarRelatorioCliente(ctx: ContextoUsuario, parametros: P
       periodo: intervalo.rotulo,
       situacaoEm: new Date(dataDeHojeEmSaoPaulo(agora)),
       geradoEm: agora,
-      geradoPor: usuario.nome,
+      geradoPor: parametros.geradoPor ?? usuario.nome,
       secoes,
       situacao: secoes.includes("situacao") ? situacaoGeral(obrigacoes) : null,
       projetos: secoes.includes("projetos") ? linhasDeProjetos(comTrilha) : [],

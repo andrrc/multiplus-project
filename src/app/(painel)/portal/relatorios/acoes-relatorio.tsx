@@ -6,10 +6,10 @@
 import type { ReactNode } from "react";
 import { botaoSecundario } from "@/ui/botoes";
 
-export function FormularioMontagem({ children, className }: { children: ReactNode; className?: string }) {
+export function FormularioMontagem({ children, className, acao }: { children: ReactNode; className?: string; acao: string }) {
   return (
     <form
-      action="/portal/relatorios"
+      action={acao}
       aria-label="Montar relatório"
       className={className}
       onChange={(evento) => evento.currentTarget.requestSubmit()}

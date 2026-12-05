@@ -30,6 +30,7 @@ Além dos dados cadastrais, um cliente PJ pode ter:
 | Consultar/gerir laudo, anotações, links e filtro de laudo | Sim | Não | Não | Não |
 | Cadastrar, trocar ou remover a **pasta do Drive** (Fase 5.2) | Sim | Não | Não | Não |
 | Ver a pasta do Drive | Sim | Clientes que já enxerga | **Não** | A da própria empresa, no portal |
+| **Ver como o cliente** (Fase 5.5): abrir o portal da empresa, somente leitura | Sim | Não | Não | Não |
 
 ---
 
@@ -210,6 +211,23 @@ A ficha administrativa lista os CNPJs, nomes, situação e quantidade de projeto
   estados, e-mail, invalidação e falha do Resend; `cadastro-clientes.smoke.test.ts` cobre
   reenvio e uso do novo link, além dos fluxos de criação para PJ e PF.
 
+### C11. Ver como o cliente (Fase 5.5)
+
+**Como funciona.**
+- No quadro "Portal do cliente" da ficha, o botão **"Ver como o cliente"** abre o portal da empresa exatamente como ela o vê: Painel, Projetos, detalhe do projeto e Relatórios, com a prévia, o PDF e os resumos mensais.
+- Uma faixa no topo diz "Você está vendo o portal como <empresa>. Somente leitura.", com as abas do cliente e "Sair da visão do cliente", que volta à ficha.
+- A sessão não muda: o menu e a barra superior continuam os da administradora. Meu perfil e os avisos do cliente ficam fora.
+- O relatório gerado pela visão diz no rodapé "por <nome> (Múltiplus)".
+- Sem usuário cliente ativo (sem acesso criado, com o acesso bloqueado ou com a empresa desativada), o botão fica indisponível com "A empresa ainda não tem acesso ativo ao portal.". O convite pendente conta como acesso: a administradora já vê o que o cliente vai ver.
+- Cada página aberta grava um registro. A ficha mostra "Visto como cliente por <nome> em <data e hora>".
+
+**Detalhes técnicos.**
+- **Rotas:** `/clientes/[id]/como-cliente` (e `/projetos`, `/[projetoId]`, `/relatorios`), e os PDFs em `/api/clientes/[id]/como-cliente/relatorio` e `/resumo-mensal/[resumoId]`. Só ADMIN; outro perfil é redirecionado, e o PDF responde 404.
+- **Leitura:** `abrirVisaoDoCliente` (`src/lib/ver-como-cliente.ts`) escolhe no banco o usuário CLIENTE ativo mais antigo da empresa e devolve o contexto `{ perfil: "CLIENTE", somenteLeitura: true }`. Com ele, `comContextoDeUsuario` começa a transação com `SET TRANSACTION READ ONLY`, e qualquer escrita falha no banco. As páginas usam o mesmo conteúdo do portal (`src/app/(painel)/portal/conteudo-*.tsx`), com os links sob a visão (`rotasDaVisao`).
+- **Registro:** tabela `visualizacoes_como_cliente` (migration `20261204220000_visualizacoes_como_cliente`). Administradora e data vêm da sessão por gatilho, o usuário usado precisa ser CLIENTE da mesma empresa, só ADMIN insere e lê, e não há `UPDATE` nem `DELETE`.
+- **Testes:** `ver-como-cliente.integration.test.ts` (somente leitura, escolha do usuário, mesma montagem do cliente, registro e RLS), `portal-filtro-projetos.unit.test.ts` (endereços) e `tests/browser/ver-como-cliente.spec.ts` (375 px e desktop, empresa sem acesso, perfil negado).
+- Análise: [fase5-5-ver-como-cliente.md](../analises/fase5-5-ver-como-cliente.md).
+
 ### C8. Desativar e reativar (RF-039, ADR-008)
 
 **Como funciona.**
@@ -285,13 +303,14 @@ de cadastro. A situação do cliente continua controlada pelo filtro de clientes
 | L2 | A migração assistida de dados (RF-044) e a exclusão por solicitação LGPD (RF-045) não foram implementadas. | — |
 | L5 | A policy RLS de `pessoas_envolvidas` ainda permite consulta contextual por colaboradores vinculados, embora as telas atuais não leiam essa tabela. | Uma consulta direta por função do servidor pode expor os campos permitidos pela policy; rever a policy em análise própria. |
 | L4 | Pasta vazia ``src/app/(painel)/meus-clientes/`[id`]``, resíduo de um comando do PowerShell. | Fora do git e sem efeito. Pode ser apagada. |
-| L6 | A lista e a ficha seguem o protótipo `06-clientes` só no visual (13/11/2026). | Não existem as colunas "Projetos ativos", "Pendências" e "Portal", o filtro de segmento, a situação "Cadastro incompleto", os cartões "Pendências" e "Último acesso" do resumo, "Ver como o cliente", "Exportar resumo" nem a opção de bloquear o portal junto com a desativação: dependem de consultas ou regras novas. |
+| L6 | A lista e a ficha seguem o protótipo `06-clientes` só no visual (13/11/2026). | Não existem as colunas "Projetos ativos", "Pendências" e "Portal", o filtro de segmento, a situação "Cadastro incompleto", os cartões "Pendências" e "Último acesso" do resumo, "Exportar resumo" nem a opção de bloquear o portal junto com a desativação: dependem de consultas ou regras novas. |
 
 ## Histórico de alterações
 
 | Data | Commit | Alteração |
 |---|---|---|
-| 2026-12-04 | este commit | Fase 5.2: pasta do Drive do cliente na ficha da administração e do interno. |
+| 2026-12-04 | este commit | Fase 5.5: "Ver como o cliente" na ficha, com a prévia somente leitura do portal e o registro de cada visualização. |
+| 2026-12-04 | 63a62d2 | Fase 5.2: pasta do Drive do cliente na ficha da administração e do interno. |
 | 2026-12-03 | c505c3f | Fase 5.1: gerenciar unidades de PJ e aceitar CNPJs alfanuméricos. |
 | 2026-12-03 | este commit | "Criar acesso" da pessoa envolvida abre o cadastro de usuário preenchido, com a empresa travada ([análise](../analises/fase4-empresa-antes-do-perfil.md)) |
 | 2026-11-18 | este commit | Botão "Cadastro incompleto" (sem segmento ou sem cidade) na lista de clientes da administração |

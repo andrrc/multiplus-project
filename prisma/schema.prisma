@@ -202,6 +202,8 @@ model Usuario {
   modelosInstrucao      ModeloInstrucao[]
   tokensAcesso          TokenAcesso[]
   pastasDriveAtualizadas PastaDriveCliente[]
+  visualizacoesComoClienteFeitas VisualizacaoComoCliente[] @relation("VisualizacaoAdministrador")
+  visualizacoesComoClienteUsadas VisualizacaoComoCliente[] @relation("VisualizacaoUsuarioCliente")
 
   criadoEm     DateTime @default(now())
   atualizadoEm DateTime @updatedAt
@@ -253,6 +255,7 @@ model Cliente {
   projetos          Projeto[]
   unidades          UnidadeCliente[]
   pastaDrive        PastaDriveCliente?
+  visualizacoesComoCliente VisualizacaoComoCliente[]
   responsavelLegal  ResponsavelLegal?
   pontoContato      PontoContato?
   pessoasEnvolvidas PessoaEnvolvida[]
@@ -278,6 +281,23 @@ model PastaDriveCliente {
   atualizadoPor   Usuario? @relation(fields: [atualizadoPorId], references: [id], onDelete: SetNull)
 
   @@map("pastas_drive_cliente")
+}
+
+/// Fase 5.5 — cada página do portal aberta pela administração no "Ver como o cliente". Só ADMIN insere e lê;
+/// administrador e data vêm da sessão (trigger), e não há UPDATE nem DELETE.
+model VisualizacaoComoCliente {
+  id               String   @id @default(cuid())
+  administradorId  String
+  administrador    Usuario  @relation("VisualizacaoAdministrador", fields: [administradorId], references: [id], onDelete: Cascade)
+  clienteId        String
+  cliente          Cliente  @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  usuarioClienteId String
+  usuarioCliente   Usuario  @relation("VisualizacaoUsuarioCliente", fields: [usuarioClienteId], references: [id], onDelete: Cascade)
+  pagina           String
+  criadoEm         DateTime @default(now())
+
+  @@index([clienteId, criadoEm(sort: Desc)])
+  @@map("visualizacoes_como_cliente")
 }
 
 /// Estabelecimento de uma PJ. A unidade principal usa o CNPJ do cadastro.

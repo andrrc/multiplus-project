@@ -4,6 +4,7 @@
  */
 import { obterContexto } from "@/server/auth/contexto";
 import type { ContextoUsuario } from "@/lib/prisma-app";
+import { abrirVisaoDoCliente, type PaginaDaVisao } from "@/lib/ver-como-cliente";
 
 export async function contextoDoClienteNaRota(): Promise<ContextoUsuario | Response> {
   let contexto: ContextoUsuario;
@@ -17,6 +18,26 @@ export async function contextoDoClienteNaRota(): Promise<ContextoUsuario | Respo
   }
   if (contexto.perfil !== "CLIENTE") return Response.json({ erro: "Relatório disponível somente para o cliente." }, { status: 403 });
   return contexto;
+}
+
+/**
+ * Fase 5.5 — PDFs do "Ver como o cliente": só ADMIN. Outro perfil, empresa inexistente ou sem acesso ativo responde
+ * 404, sem dizer se a empresa existe. Abrir a visão grava o registro e devolve o contexto somente leitura.
+ */
+export async function contextoDaVisaoNaRota(clienteId: string, pagina: PaginaDaVisao) {
+  let contexto: ContextoUsuario;
+  try {
+    contexto = await obterContexto();
+  } catch (erro) {
+    if (erro instanceof Error && erro.message === "Sessão não encontrada.") {
+      return Response.json({ erro: "Autenticação necessária." }, { status: 401 });
+    }
+    throw erro;
+  }
+  const naoEncontrado = Response.json({ erro: "Não encontrado." }, { status: 404 });
+  if (contexto.perfil !== "ADMIN") return naoEncontrado;
+  const visao = await abrirVisaoDoCliente(contexto, clienteId, pagina);
+  return visao.situacao === "ok" ? visao : naoEncontrado;
 }
 
 export function respostaPdf(pdf: Buffer, nomeArquivo: string) {

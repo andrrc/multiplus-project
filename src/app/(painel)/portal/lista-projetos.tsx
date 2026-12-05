@@ -50,13 +50,15 @@ export function SeletorDeUnidade({ acao, unidades, unidadeId, situacao }: {
  * Cartão com a lista de projetos. Cada linha leva ao detalhe (`/portal/[id]`), guardando a situação e a unidade para o
  * "voltar". O cartão inteiro é o link; a trilha e o texto "Ver etapas e atualizações" não recebem eventos de ponteiro.
  */
-export function ListaDeProjetos({ titulo, acao, projetos, responsaveis, filtro, unidadeId }: {
+export function ListaDeProjetos({ titulo, acao, projetos, responsaveis, filtro, unidadeId, base }: {
   titulo: string;
   acao?: ReactNode;
   projetos: ProjetoDoPortal[];
   responsaveis: ReadonlyMap<string, string[]>;
   filtro: FiltroProjetosPortal;
   unidadeId?: string;
+  /** Raiz das páginas do portal: `/portal` ou, no "Ver como o cliente" (Fase 5.5), a da visão. */
+  base?: string;
 }) {
   // A região leva o nome do título, para quem navega por regiões com leitor de tela.
   return (
@@ -69,7 +71,7 @@ export function ListaDeProjetos({ titulo, acao, projetos, responsaveis, filtro, 
               <li key={projeto.id} className="relative grid gap-3 border-t border-linha px-5 py-4 first:border-t-0 hover:bg-cabecalho md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] md:items-center md:gap-6">
                 <div className="min-w-0">
                   <h3 className="text-[15px] font-semibold">
-                    <Link href={hrefPortalProjetos(filtro, unidadeId, projeto.id)} className="break-words before:absolute before:inset-0 before:content-[''] hover:text-azul-esc">{projeto.nome}</Link>
+                    <Link href={hrefPortalProjetos(filtro, unidadeId, projeto.id, base)} className="break-words before:absolute before:inset-0 before:content-[''] hover:text-azul-esc">{projeto.nome}</Link>
                   </h3>
                   <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-cinza">
                     <span className="tabular-nums text-faint">{codigoProjeto(projeto.cliente.numeroIdentificacao, projeto.numeroLocal)}</span>

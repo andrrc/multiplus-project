@@ -1,7 +1,7 @@
 # Análise da etapa 5.3b — Painel completo do cliente e página Projetos
 
 - **Data** — 04/12/2026.
-- **Status** — André aprovou as recomendações 1a a 8a em 04/12/2026. A 5.3b-1 foi publicada em 04/12/2026 (`8d006f9`, seção 7). A 5.3b-2 (página Projetos) foi implementada no mesmo dia (seção 8).
+- **Status** — André aprovou as recomendações 1a a 8a em 04/12/2026. A 5.3b-1 foi publicada em 04/12/2026 (`8d006f9`, seção 7). A 5.3b-2 (página Projetos) foi publicada no mesmo dia (`7439422`, seção 8).
 - **Referências:**
   - Especificação do cliente, seções 3.1, 3.3 (regra 1), 4, 5.1, 5.2 e 5.3 (`telas-novas/cliente/00-especificacao-cliente.md`).
   - Protótipos `cliente/01-painel.html` e `cliente/02-projetos.html`.

@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import {
   contarProjetosPorFiltro, hrefPainelPortal, hrefPortalProjetos, interpretarFiltroProjetosPortal, projetoNoFiltroPortal,
-  redirecionamentoDoFiltroAntigo,
+  redirecionamentoDoFiltroAntigo, ROTAS_DO_PORTAL, rotasDaVisao,
 } from "@/lib/portal-filtro-projetos";
 
 describe("interpretarFiltroProjetosPortal", () => {
@@ -68,5 +68,16 @@ describe("contarProjetosPorFiltro", () => {
   it("conta cada botão sobre a lista inteira", () => {
     const projetos = [{ status: "A_INICIAR" }, { status: "EM_ANDAMENTO" }, { status: "CONCLUIDO" }, { status: "CANCELADO" }];
     expect(contarProjetosPorFiltro(projetos)).toEqual({ andamento: 2, concluidos: 1, todos: 4 });
+  });
+});
+
+describe("rotas do Ver como o cliente (Fase 5.5)", () => {
+  it("as páginas e os PDFs ficam sob a ficha da empresa, e os links internos continuam dentro da visão", () => {
+    expect(ROTAS_DO_PORTAL).toEqual({ base: "/portal", api: "/api/portal" });
+    const rotas = rotasDaVisao("cli&1");
+    expect(rotas).toEqual({ base: "/clientes/cli%261/como-cliente", api: "/api/clientes/cli%261/como-cliente" });
+    expect(hrefPortalProjetos("todos", "filial", undefined, rotas.base)).toBe("/clientes/cli%261/como-cliente/projetos?situacao=todos&unidade=filial");
+    expect(hrefPortalProjetos("andamento", undefined, "p1", rotas.base)).toBe("/clientes/cli%261/como-cliente/p1");
+    expect(hrefPainelPortal("filial", rotas.base)).toBe("/clientes/cli%261/como-cliente?unidade=filial");
   });
 });
