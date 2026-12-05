@@ -13,7 +13,9 @@ describe("selo de com quem a etapa está", () => {
     ["AGUARDANDO_DOCUMENTO_CLIENTE", false, "EMPRESA"],
     ["EM_ANDAMENTO", true, "EMPRESA"],
     ["SOB_ANALISE_ORGAO_AMBIENTAL", false, "ORGAO"],
-    ["PROTOCOLADO", false, "MULTIPLUS"],
+    // Fase 5.3c: o protocolado já está no órgão.
+    ["PROTOCOLADO", false, "ORGAO"],
+    ["PROTOCOLADO", true, "EMPRESA"],
     ["COM_EXIGENCIA_A_CUMPRIR", false, "MULTIPLUS"],
     ["VISITA_REUNIAO_AGENDADA", false, "MULTIPLUS"],
     ["A_INICIAR", false, "MULTIPLUS"],
@@ -51,8 +53,8 @@ describe("trilha", () => {
   });
 
   it("etapa atual com a Múltiplus fica em andamento, mesmo ainda a iniciar", () => {
-    const trilha = montarTrilha([etapa("A_INICIAR"), etapa("A_INICIAR"), etapa("PROTOCOLADO")]);
-    expect(trilha.etapas.map((e) => e.situacao)).toEqual(["Em andamento", "A seguir", "Em andamento"]);
+    const trilha = montarTrilha([etapa("A_INICIAR"), etapa("A_INICIAR"), etapa("COM_EXIGENCIA_A_CUMPRIR"), etapa("PROTOCOLADO")]);
+    expect(trilha.etapas.map((e) => e.situacao)).toEqual(["Em andamento", "A seguir", "Em andamento", "No órgão"]);
     expect(trilha.atual?.selo).toBe("MULTIPLUS");
   });
 

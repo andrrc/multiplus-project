@@ -81,6 +81,8 @@ beforeAll(async () => {
   await tarefa(licenca, "Laudos de efluentes", { status: "AGUARDANDO_DOCUMENTO_CLIENTE", prazo: daqui(-12) });
   await tarefa(licenca, "Relatório de automonitoramento", { status: "EM_ANDAMENTO", prazo: daqui(-2) });
   await tarefa(licenca, "Análise do órgão", { status: "SOB_ANALISE_ORGAO_AMBIENTAL", prazo: daqui(-5) });
+  // Fase 5.3c: o protocolado vencido está no órgão e não conta como atraso para o cliente.
+  await tarefa(licenca, "Licença protocolada", { status: "PROTOCOLADO", prazo: daqui(-8) });
   tarefaColeta = await tarefa(licenca, "Coleta de registros", { status: "EM_ANDAMENTO", prazo: daqui(3), responsavelId: carlos.id });
   const enviada = await tarefa(licenca, "Inventário enviado", { status: "EM_ANDAMENTO", prazo: daqui(-10), responsavelId: carlos.id });
   await tarefa(licenca, "Levantamento concluído", { status: "CONCLUIDO", prazo: daqui(-40) });
@@ -115,7 +117,7 @@ describe("obrigacoes_portal", () => {
     const linhas = await obrigacoesComo(clienteA);
     expect(linhas.map((l) => l.nome).sort()).toEqual([
       "Análise do órgão", "Coleta de registros", "Foto do armazenamento", "Inventário enviado", "Laudos de efluentes",
-      "Lista de presença", "Relatório de automonitoramento",
+      "Licença protocolada", "Lista de presença", "Relatório de automonitoramento",
     ]);
     // Só as colunas permitidas: nada de descrição da subtarefa nem contato da pessoa da empresa.
     expect(Object.keys(linhas[0]).sort()).toEqual([
@@ -190,7 +192,7 @@ describe("Painel e relatório", () => {
   it("o Painel monta situação geral, precisa de vocês, consultores e o responsável de cada projeto", async () => {
     const painel = await carregarPainelPortal(clienteA);
     const blocos = painel.blocos!;
-    expect(blocos.situacao).toEqual({ total: 7, emDia: 3, atrasadas: 4, percentual: 43, atrasadasComEmpresa: 3, atrasadasComMultiplus: 1, emAnaliseOrgao: 1 });
+    expect(blocos.situacao).toEqual({ total: 8, emDia: 4, atrasadas: 4, percentual: 50, atrasadasComEmpresa: 3, atrasadasComMultiplus: 1, emAnaliseOrgao: 2 });
     expect(blocos.pendencias.map((p) => [p.nome, p.responsavel, p.cargo, rotuloDaPendencia(p.situacao)])).toEqual([
       ["Laudos de efluentes", "Diretoria", null, "Atrasado 12 dias"],
       ["Inventário enviado", "Carlos Souza", "Manutenção", "Atrasado 10 dias"],
@@ -232,11 +234,11 @@ describe("Painel e relatório", () => {
     const montagem = await montarRelatorioCliente(clienteA, { periodo: "mes-atual", secoes: ["situacao", "projetos", "pendencias", "entregas", "vencimentos"] });
     if (montagem.situacao !== "ok") throw new Error(montagem.situacao);
     const { relatorio } = montagem;
-    expect(relatorio.situacao).toMatchObject({ total: 7, atrasadas: 4 });
+    expect(relatorio.situacao).toMatchObject({ total: 8, atrasadas: 4, emAnaliseOrgao: 2 });
     expect(relatorio.pendencias.map((p) => p.nome)).toEqual(["Laudos de efluentes", "Inventário enviado", "Foto do armazenamento", "Coleta de registros", "Lista de presença"]);
     const { textos } = await gerarRelatorioClientePdf(relatorio);
     const titulo = textosDaSituacao(relatorio.situacao!).titulo;
-    expect(textos).toEqual(expect.arrayContaining(["1. Situação geral", "3. Pendências da empresa", `${titulo} (43%)`, "Foto do armazenamento", "Atrasado 12 dias"]));
+    expect(textos).toEqual(expect.arrayContaining(["1. Situação geral", "3. Pendências da empresa", `${titulo} (50%)`, "Foto do armazenamento", "Atrasado 12 dias"]));
     expect(textos.some((texto) => texto.startsWith("Carlos Souza · Manutenção"))).toBe(true);
     expect(textos.join(" ")).not.toContain("SEGREDO");
 

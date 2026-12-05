@@ -48,8 +48,8 @@ Os cartões de acompanhamento do cliente estão em adaptação visual, mantendo 
 - **Etapas** são as tarefas ativas e não canceladas do projeto. A ordem é por prazo, com as sem prazo ao final e, no empate, pela criação. A etapa atual é a primeira não concluída.
 - **Com quem está**:
   - "Com a sua empresa": a tarefa aguarda documento do cliente, ou o responsável é colaborador externo da empresa.
-  - "Com o órgão ambiental": a tarefa está sob análise do órgão.
-  - "Com a Múltiplus": os demais status, inclusive Protocolado e Com exigência a cumprir.
+  - "Com o órgão ambiental": a tarefa está protocolada ou sob análise do órgão (o protocolado desde a Fase 5.3c).
+  - "Com a Múltiplus": os demais status, inclusive Com exigência a cumprir.
 - **No Painel**, cada projeto mostra a trilha, a etapa atual com o selo, o responsável e a data prevista, e a última atualização da Múltiplus. Com mais de 6 etapas, aparece "X de Y entregas concluídas", com barra e o item em andamento. Sem tarefas, aparece "Etapas ainda não definidas". No celular, a trilha vira lista vertical.
 - **No detalhe**, aparecem a trilha, a tabela **Situação das etapas** e as **Atualizações da Múltiplus**.
   - A tabela tem as situações Concluída, Com a sua empresa, No órgão, Em andamento e A seguir. A data é a de conclusão (vazia quando não houver registro) ou "Prevista para".
@@ -85,7 +85,7 @@ Os cartões de acompanhamento do cliente estão em adaptação visual, mantendo 
 
 **Como funciona.**
 - **Obrigações** são as tarefas e subtarefas abertas dos projetos **em andamento**. Projeto "A iniciar" fica fora, para nunca aparecer atrasado.
-- **Em dia:** no prazo, sem prazo, com comprovante em conferência ou "Sob análise do órgão ambiental". O resto com prazo vencido está atrasado.
+- **Em dia:** no prazo, sem prazo, com comprovante em conferência, "Protocolado" ou "Sob análise do órgão ambiental" (Fase 5.3c). O resto com prazo vencido está atrasado.
 - **Situação geral:** anel com "X de Y obrigações em dia" e três quadros:
   - atrasadas com a sua empresa;
   - atrasadas com a Múltiplus;
@@ -175,7 +175,8 @@ A leitura usa o cadastro autorizado da sessão. As unidades retornam id e nome, 
 
 | Data | Commit | Alteração |
 |---|---|---|
-| 2026-12-04 | este commit | Fase 5.5: o conteúdo das páginas do portal passou para `conteudo-*.tsx`, comum ao portal e ao "Ver como o cliente" da ficha (ver `clientes.md`, C11). Nada muda para o cliente. |
+| 2026-12-04 | este commit | Fase 5.3c: "Protocolado" aparece ao cliente como "No órgão" na trilha, no Painel e no relatório, e o prazo vencido dele não conta como atraso para o cliente ([análise](../analises/fase5-3c-protocolado-no-orgao.md)). A equipe continua vendo o atraso. |
+| 2026-12-04 | 4accd09 | Fase 5.5: o conteúdo das páginas do portal passou para `conteudo-*.tsx`, comum ao portal e ao "Ver como o cliente" da ficha (ver `clientes.md`, C11). Nada muda para o cliente. |
 | 2026-12-04 | 7439422 | Fase 5.3b-2: página Projetos com os filtros; o Painel mostra só os projetos em andamento, com "Ver todos"; `/portal?situacao=` redireciona para a página nova. |
 | 2026-12-04 | 8d006f9 | Fase 5.3b-1: situação geral, "Precisa de vocês", linha do tempo, consultores e responsável no Painel; seções 1 e 3 do relatório; aviso de comentário só do marcado. |
 | 2026-12-04 | e83d18d | Fase 5.4: página Relatórios com prévia, PDF, impressão e resumos mensais; botão "Gerar relatório" no Painel. |

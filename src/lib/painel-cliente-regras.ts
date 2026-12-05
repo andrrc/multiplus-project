@@ -58,15 +58,18 @@ export function comQuemEsta(entrada: Pick<ObrigacaoEntrada, "tipo" | "status" | 
   return seloDaEtapa({ status: statusDaEtapa(entrada.status), responsavelExterno: entrada.responsavelEmpresa }) ?? "MULTIPLUS";
 }
 
+/** Rótulos de status da tarefa em que o processo já está no órgão ambiental. */
+const STATUS_NO_ORGAO = new Set(["Protocolado", "Sob análise do órgão ambiental"]);
+
 /**
  * Em dia ou atrasada (decisão 2a): conta como em dia o que está no prazo, sem prazo, em conferência de comprovante
- * (prazo pausado) ou sob análise do órgão ambiental, mesmo com o prazo vencido.
+ * (prazo pausado) ou no órgão ambiental (protocolado ou sob análise, Fase 5.3c), mesmo com o prazo vencido.
  */
 export function classificarObrigacao(entrada: ObrigacaoEntrada, agora: Date): Obrigacao {
   const conferencia = emConferenciaDesde(entrada.pedidoPendenteEm
     ? [{ status: "PENDENTE", solicitadoEm: entrada.pedidoPendenteEm, quantidadeArquivos: entrada.pedidoPendenteArquivos ?? 0 }]
     : []);
-  const emAnaliseOrgao = entrada.tipo === "TAREFA" && entrada.status === "Sob análise do órgão ambiental";
+  const emAnaliseOrgao = entrada.tipo === "TAREFA" && STATUS_NO_ORGAO.has(entrada.status);
   const dias = entrada.prazo ? calcularDiasRestantes(entrada.prazo, agora) : null;
   return {
     ...entrada,

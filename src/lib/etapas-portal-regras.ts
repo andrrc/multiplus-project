@@ -64,8 +64,9 @@ export type TrilhaDeEtapas = {
 export function seloDaEtapa(etapa: Pick<EtapaEntrada, "status" | "responsavelExterno">): Selo | null {
   if (etapa.status === "CONCLUIDO" || etapa.status === "CANCELADO") return null;
   if (etapa.status === "AGUARDANDO_DOCUMENTO_CLIENTE" || etapa.responsavelExterno) return "EMPRESA";
-  if (etapa.status === "SOB_ANALISE_ORGAO_AMBIENTAL") return "ORGAO";
-  // Decisão 5a: "Protocolado" e "Com exigência a cumprir" ficam com a Múltiplus.
+  // Fase 5.3c (docs/analises/fase5-3c-protocolado-no-orgao.md): o protocolado já está no órgão, como o que está sob
+  // análise. "Com exigência a cumprir" continua com a Múltiplus (decisão 5a da 5.3).
+  if (etapa.status === "SOB_ANALISE_ORGAO_AMBIENTAL" || etapa.status === "PROTOCOLADO") return "ORGAO";
   return "MULTIPLUS";
 }
 

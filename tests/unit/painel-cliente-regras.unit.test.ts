@@ -23,7 +23,8 @@ describe("com quem está", () => {
   it("tarefa segue a etapa da 5.3; subtarefa é da empresa só com colaborador dela", () => {
     expect(comQuemEsta({ tipo: "TAREFA", status: "Aguardando documento do cliente", responsavelEmpresa: false })).toBe("EMPRESA");
     expect(comQuemEsta({ tipo: "TAREFA", status: "Sob análise do órgão ambiental", responsavelEmpresa: false })).toBe("ORGAO");
-    expect(comQuemEsta({ tipo: "TAREFA", status: "Protocolado", responsavelEmpresa: false })).toBe("MULTIPLUS");
+    expect(comQuemEsta({ tipo: "TAREFA", status: "Protocolado", responsavelEmpresa: false })).toBe("ORGAO");
+    expect(comQuemEsta({ tipo: "TAREFA", status: "Com exigência a cumprir", responsavelEmpresa: false })).toBe("MULTIPLUS");
     expect(comQuemEsta({ tipo: "TAREFA", status: "Em andamento", responsavelEmpresa: true })).toBe("EMPRESA");
     expect(comQuemEsta({ tipo: "SUBTAREFA", status: "EM_ANDAMENTO", responsavelEmpresa: true })).toBe("EMPRESA");
     expect(comQuemEsta({ tipo: "SUBTAREFA", status: "A_INICIAR", responsavelEmpresa: false })).toBe("MULTIPLUS");
@@ -43,6 +44,9 @@ describe("em dia ou atrasada (decisão 2a)", () => {
     // Pedido sem arquivo não pausa o prazo, como nas outras telas.
     expect(classificar({ prazo: dia("2026-11-20"), pedidoPendenteEm: enviado, pedidoPendenteArquivos: 0 })).toMatchObject({ atrasada: true, emConferenciaDesde: null });
     expect(classificar({ prazo: dia("2026-11-20"), status: "Sob análise do órgão ambiental" })).toMatchObject({ atrasada: false, emAnaliseOrgao: true });
+    // Fase 5.3c: o protocolado segue a regra do órgão; a exigência a cumprir continua contando atraso.
+    expect(classificar({ prazo: dia("2026-11-20"), status: "Protocolado" })).toMatchObject({ atrasada: false, emAnaliseOrgao: true, comQuem: "ORGAO" });
+    expect(classificar({ prazo: dia("2026-11-20"), status: "Com exigência a cumprir" })).toMatchObject({ atrasada: true, emAnaliseOrgao: false, comQuem: "MULTIPLUS" });
     // Só a tarefa tem o status do órgão.
     expect(classificar({ tipo: "SUBTAREFA", prazo: dia("2026-11-20"), status: "EM_ANDAMENTO" })).toMatchObject({ atrasada: true, emAnaliseOrgao: false });
   });
@@ -53,16 +57,18 @@ describe("em dia ou atrasada (decisão 2a)", () => {
       classificar({ tipo: "SUBTAREFA", status: "EM_ANDAMENTO", prazo: dia("2026-11-15"), responsavelEmpresa: true }),
       classificar({ prazo: dia("2026-12-01") }),
       classificar({ prazo: dia("2026-11-10"), status: "Sob análise do órgão ambiental" }),
+      classificar({ prazo: dia("2026-11-12"), status: "Protocolado" }),
       classificar({ prazo: dia("2027-01-10") }),
     ]);
-    expect(situacao).toEqual({ total: 5, emDia: 2, atrasadas: 3, percentual: 40, atrasadasComEmpresa: 2, atrasadasComMultiplus: 1, emAnaliseOrgao: 1 });
+    // O protocolado vencido entra no quadro do órgão e não no total de atrasadas: os quadros fecham com o total.
+    expect(situacao).toEqual({ total: 6, emDia: 3, atrasadas: 3, percentual: 50, atrasadasComEmpresa: 2, atrasadasComMultiplus: 1, emAnaliseOrgao: 2 });
     expect(textosDaSituacao(situacao)).toEqual({
-      titulo: "2 de 5 obrigações em dia",
+      titulo: "3 de 6 obrigações em dia",
       frase: "3 atrasadas. Veja abaixo com quem está cada uma.",
       quadros: [
         { chave: "EMPRESA", rotulo: "Com a sua empresa", numero: 2, texto: "atrasadas" },
         { chave: "MULTIPLUS", rotulo: "Com a Múltiplus", numero: 1, texto: "atrasada" },
-        { chave: "ORGAO", rotulo: "Com o órgão ambiental", numero: 1, texto: "em análise, dentro do prazo" },
+        { chave: "ORGAO", rotulo: "Com o órgão ambiental", numero: 2, texto: "em análise, dentro do prazo" },
       ],
     });
   });
