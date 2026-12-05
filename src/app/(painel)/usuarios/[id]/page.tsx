@@ -106,12 +106,16 @@ export default async function DetalheUsuarioPage({
   if (!usuario) notFound();
 
   const granularidade = granularidadeDoPerfil(usuario.perfil);
-  // O externo só recebe tarefas da própria empresa (Fase 4); sem empresa, nenhuma nova até a administração escolher uma.
+  // O externo de cliente só recebe tarefas da própria empresa (Fase 4); sem empresa, nenhuma nova até a administração escolher uma.
+  // O de prestador recebe de qualquer cliente, enquanto o prestador estiver ativo.
   const empresaDoExterno = usuario.perfil === "ADMIN_EXTERNO" ? await buscarEmpresaDoUsuario(ctx, id) : null;
   const semEmpresa = usuario.perfil === "ADMIN_EXTERNO" && !empresaDoExterno;
+  const prestadorInativo = empresaDoExterno?.tipo === "PRESTADOR" && !empresaDoExterno.ativo;
   const [atribuicoes, opcoes] = await Promise.all([
     listarAtribuicoesDetalhadas(ctx, id),
-    semEmpresa ? [] : listarOpcoesDeAtribuicao(ctx, usuario.perfil, empresaDoExterno?.clienteId),
+    semEmpresa || prestadorInativo
+      ? []
+      : listarOpcoesDeAtribuicao(ctx, usuario.perfil, empresaDoExterno?.tipo === "CLIENTE" ? empresaDoExterno.clienteId : undefined),
   ]);
 
   const jaAtribuidos = new Set(atribuicoes.map((a) => a.entidadeId));
@@ -141,7 +145,13 @@ export default async function DetalheUsuarioPage({
         <span className="text-[13.5px] text-cinza">{GRANULARIDADE[usuario.perfil]}</span>
         {usuario.perfil === "ADMIN_EXTERNO" && (
           empresaDoExterno
-            ? <span className="text-[13.5px] text-cinza">Empresa: {empresaDoExterno.nome}</span>
+            ? (
+              <span className="flex flex-wrap items-center gap-2 text-[13.5px] text-cinza">
+                Empresa: {empresaDoExterno.nome}
+                {empresaDoExterno.tipo === "PRESTADOR" && <Etiqueta tom="neutro">Prestador</Etiqueta>}
+                {prestadorInativo && <Etiqueta tom="atencao">Prestador desativado</Etiqueta>}
+              </span>
+            )
             : <Etiqueta tom="atencao">Sem empresa</Etiqueta>
         )}
         {/* Só a administração chega a esta página; o último acesso de outras pessoas não sai daqui. */}
@@ -237,7 +247,11 @@ export default async function DetalheUsuarioPage({
                     ? "Não há projetos disponíveis para atribuir. O módulo de Projetos entra na próxima sprint."
                     : semEmpresa
                       ? "Escolha a empresa deste colaborador para atribuir tarefas."
-                      : `Não há outras tarefas de ${empresaDoExterno?.nome ?? "esta empresa"} para atribuir.`
+                      : prestadorInativo
+                        ? "O prestador deste colaborador está desativado. Reative-o em Configurações para atribuir tarefas."
+                        : empresaDoExterno?.tipo === "PRESTADOR"
+                          ? "Não há outras tarefas para atribuir."
+                          : `Não há outras tarefas de ${empresaDoExterno?.nome ?? "esta empresa"} para atribuir.`
                 }
               />
             </div>

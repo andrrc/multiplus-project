@@ -1,11 +1,16 @@
 # Planejamento: diferenças restantes entre os protótipos e o sistema
 
 - **Data:** 2026-11-17
-- **Status:** em andamento (atualizado em 2026-11-30). Os itens marcados "Feito" já foram implementados; o resto segue como proposta.
+- **Status:** em andamento (atualizado em 2026-12-05). Os itens marcados "Feito" já foram implementados; o resto segue como proposta.
 - **Origem:** lista de diferenças que sobraram depois da migração visual de `telas-novas/` e da etapa 1 dos comprovantes ([interface](../funcionalidades/interface.md), [mapeamento](../mapeamento-telas-talita.md)).
 - **Aviso:** a classificação de cada item é leitura da documentação e do schema, não de cada tela. Antes de começar um item, a análise dele confirma o que existe no código.
 
-## Estado e próximos passos (atualizado em 2026-11-30)
+## Estado e próximos passos (atualizado em 2026-12-05)
+
+**Resumo em 05/12/2026.** As Fases 1 a 7 estão concluídas e publicadas, com as respostas da Talita de 04/12 aplicadas (5.2b, 5.3c
+e o prestador de serviço, na Fase 4). O que falta depende de dados ou respostas dela: o levantamento das unidades e o vínculo dos
+projetos existentes (5.1 e 5.2b), as pastas do Drive de cada cliente (5.2) e as três perguntas sobre prestadores
+([análise](externo-prestador-de-servico.md), seção 7). O histórico de cada fase segue abaixo.
 
 **Concluído.** Fase 1 inteira; da Fase 2, as etapas 2 e 3 (a etapa 3 saiu com a correção da conta da recorrência e com os três achados da revisão tratados). As respostas da Talita de 23/11 estão na seção 4.
 
@@ -146,6 +151,7 @@ Itens: abas "Minhas / Da equipe", Exportar PDF do colaborador, "Novo" com mais o
 Itens: histórico automático, cobrar responsável, avisos com contexto e ações diretas, duplicar projeto e escolha da empresa antes do perfil no cadastro de usuário. ("Cadastro incompleto" e "Último acesso" foram feitos em 18/11/2026, e "Duplicar projeto" em 23/11/2026.)
 - Começar pelo histórico automático, porque avisos com contexto e outros itens podem reaproveitá-lo.
 - Usuários com empresa exige modelo definido antes (classe D). **Feito em 03/12/2026** ([análise](fase4-empresa-antes-do-perfil.md)); com ele, a Fase 4 está concluída.
+- **Prestador de serviço implementado em 05/12/2026** ([análise](externo-prestador-de-servico.md), seção 8): resposta da Talita de 04/12 (existe externo que não é funcionário do cliente). O externo é de um cliente ou de um prestador; o de prestador recebe tarefas de qualquer cliente. Cadastro de prestadores em Configurações e "+ Novo prestador" no cadastro do usuário. Tem migration. Perguntas à Talita na seção 7 da análise, sem bloquear.
 
 ### Fase 5: portal do cliente
 Itens: unidades e seletor, Drive, trilha de etapas e atualizações, Relatórios e "Gerar relatório", "Ver como cliente".

@@ -15,6 +15,8 @@ import { hashSenha, verificarSenha } from "@/lib/senha";
 import { validarPoliticaSenha } from "@/lib/politica-senha";
 import { formatarTelefone, validarTelefoneCelular } from "@/lib/formatacao";
 import { perfilPermitidoNaEmpresa, situacaoDoExterno, type EscolhaEmpresa } from "@/lib/empresa-usuario";
+import { limparDadosPrestador, validarDadosPrestador, type DadosPrestador } from "@/lib/prestadores-regras";
+import { conferirDuplicidadePrestador } from "@/lib/prestadores";
 
 /**
  * RF-040 — status de acesso exibido na Tela A1. Derivado, não persistido: "pendente" é
@@ -79,8 +81,10 @@ export type UsuarioDaListagem = {
   totalAtribuicoes: number;
   /** ADR-005/ADR-007 — Pessoa Envolvida que originou este acesso (RF-028/RF-033), se houver. */
   origemPessoaEnvolvida: { nome: string; cliente: string } | null;
-  /** Empresa da pessoa: a Múltiplus para a equipe, o cliente para o portal e para pessoas envolvidas. */
+  /** Empresa da pessoa: a Múltiplus para a equipe, o cliente para o portal e para pessoas envolvidas, ou o prestador de serviço. */
   empresa: string | null;
+  /** A empresa é um prestador de serviço (etiqueta "Prestador" na lista). */
+  prestador: boolean;
   /** Cadastro do cliente, para os acessos do perfil CLIENTE. */
   clienteId: string | null;
   /** Último login bem-sucedido; nulo se nunca entrou ou entrou antes de o registro existir. */
@@ -122,6 +126,7 @@ export async function listarUsuarios(
                 { cargo: { contains: filtros.busca, mode: "insensitive" as const } },
                 { cliente: { razaoSocial: { contains: filtros.busca, mode: "insensitive" as const } } },
                 { pessoaEnvolvida: { cliente: { razaoSocial: { contains: filtros.busca, mode: "insensitive" as const } } } },
+                { prestador: { nome: { contains: filtros.busca, mode: "insensitive" as const } } },
               ],
             }
           : {}),
@@ -139,6 +144,7 @@ export async function listarUsuarios(
         cliente: { select: { razaoSocial: true } },
         _count: { select: { atribuicoes: true } },
         pessoaEnvolvida: { select: { nome: true, cliente: { select: { razaoSocial: true } } } },
+        prestador: { select: { nome: true } },
       },
       orderBy: { nome: "asc" },
     }),
@@ -158,7 +164,8 @@ export async function listarUsuarios(
       : null,
     empresa: u.perfil === "CLIENTE"
       ? u.cliente?.razaoSocial ?? null
-      : u.pessoaEnvolvida?.cliente.razaoSocial ?? (u.perfil === "ADMIN_EXTERNO" ? null : EMPRESA_DA_EQUIPE),
+      : u.pessoaEnvolvida?.cliente.razaoSocial ?? u.prestador?.nome ?? (u.perfil === "ADMIN_EXTERNO" ? null : EMPRESA_DA_EQUIPE),
+    prestador: u.prestador !== null,
     clienteId: u.clienteId,
     ultimoAcessoEm: u.ultimoAcessoEm,
     temSenha: u.senhaHash !== null,
@@ -172,17 +179,26 @@ export async function buscarUsuario(ctx: ContextoUsuario, usuarioId: string) {
   );
 }
 
-/** Empresa do externo: o cliente da pessoa envolvida dele; `null` para a equipe ou o externo sem empresa. */
-export async function buscarEmpresaDoUsuario(ctx: ContextoUsuario, usuarioId: string): Promise<{ clienteId: string; nome: string } | null> {
+export type EmpresaDoExterno =
+  | { tipo: "CLIENTE"; clienteId: string; nome: string }
+  | { tipo: "PRESTADOR"; prestadorId: string; nome: string; ativo: boolean };
+
+/** Empresa do externo: o cliente da pessoa envolvida dele ou o prestador de serviço; `null` para a equipe ou o externo sem empresa. */
+export async function buscarEmpresaDoUsuario(ctx: ContextoUsuario, usuarioId: string): Promise<EmpresaDoExterno | null> {
   if (ctx.perfil !== "ADMIN") return null;
   const usuario = await comContextoDeUsuario(ctx, (tx) =>
     tx.usuario.findUnique({
       where: { id: usuarioId },
-      select: { pessoaEnvolvida: { select: { cliente: { select: { id: true, razaoSocial: true } } } } },
+      select: {
+        pessoaEnvolvida: { select: { cliente: { select: { id: true, razaoSocial: true } } } },
+        prestador: { select: { id: true, nome: true, ativo: true } },
+      },
     }),
   );
   const cliente = usuario?.pessoaEnvolvida?.cliente;
-  return cliente ? { clienteId: cliente.id, nome: cliente.razaoSocial } : null;
+  if (cliente) return { tipo: "CLIENTE", clienteId: cliente.id, nome: cliente.razaoSocial };
+  const prestador = usuario?.prestador;
+  return prestador ? { tipo: "PRESTADOR", prestadorId: prestador.id, nome: prestador.nome, ativo: prestador.ativo } : null;
 }
 
 export type EmpresaDoCadastro = { id: string; nome: string };
@@ -230,8 +246,13 @@ export type NovoUsuarioInput = {
   email: string;
   perfil: Perfil;
   atribuicoes: AtribuicaoInput[];
-  /** Empresa escolhida no passo 1 (Fase 4): a equipe da Múltiplus ou um cliente. Para o externo, é o cliente da pessoa envolvida. */
+  /**
+   * Empresa escolhida no passo 1 (Fase 4): a equipe da Múltiplus, um cliente ou um prestador de serviço. Para o externo de cliente, é
+   * o cliente da pessoa envolvida.
+   */
   empresa: EscolhaEmpresa;
+  /** Com a empresa "+ Novo prestador": o prestador gravado junto com a conta (decisão 3a). */
+  novoPrestador?: DadosPrestador;
   /** "Dar acesso" da ficha do cliente: a pessoa envolvida que vira este externo, em vez de criar outra. */
   pessoaEnvolvidaId?: string;
 } & DadosCadastraisUsuario;
@@ -252,6 +273,11 @@ export type MotivoRecusaUsuario =
   | "atribuicao_de_outra_empresa"
   | "pessoa_invalida"
   | "responsavel_em_outra_empresa"
+  | "prestador_invalido"
+  | "prestador_nome_obrigatorio"
+  | "prestador_cnpj_invalido"
+  | "prestador_nome_duplicado"
+  | "prestador_cnpj_duplicado"
   | "nao_encontrado";
 
 /**
@@ -325,6 +351,23 @@ async function haTarefaForaDoCliente(tarefaIds: string[], clienteId: string): Pr
   return (await prisma.tarefa.count({ where: { id: { in: ids }, projeto: { clienteId } } })) !== ids.length;
 }
 
+/** Prestador ativo escolhido como empresa. Desativado não recebe pessoas novas (decisão 4a). */
+async function prestadorAtivo(prestadorId: string): Promise<boolean> {
+  return (await prisma.prestador.count({ where: { id: prestadorId, ativo: true } })) > 0;
+}
+
+/** Motivo de recusa do "+ Novo prestador", no vocabulário do cadastro de usuário. */
+async function validarNovoPrestador(dados: DadosPrestador | undefined): Promise<MotivoRecusaUsuario | null> {
+  if (!dados) return "prestador_nome_obrigatorio";
+  const erro = validarDadosPrestador(dados);
+  if (erro === "nome_obrigatorio" || erro === "nome_longo") return "prestador_nome_obrigatorio";
+  if (erro === "cnpj_invalido") return "prestador_cnpj_invalido";
+  const duplicado = await conferirDuplicidadePrestador(prisma, limparDadosPrestador(dados));
+  if (duplicado === "nome_duplicado") return "prestador_nome_duplicado";
+  if (duplicado === "cnpj_duplicado") return "prestador_cnpj_duplicado";
+  return null;
+}
+
 /** Pessoa envolvida ativa do cliente, com o mesmo e-mail e ainda sem acesso: é reaproveitada em vez de duplicada. */
 function pessoaSemAcessoComEmail(db: Prisma.TransactionClient, clienteId: string, email: string) {
   return db.pessoaEnvolvida.findFirst({
@@ -369,7 +412,7 @@ export async function criarUsuarioInterno(
   // na ficha do cliente (decisão 4a).
   if (dados.empresa.tipo === "SEM_EMPRESA") return { sucesso: false, motivo: "empresa_invalida" };
   if (!perfilPermitidoNaEmpresa(dados.perfil, dados.empresa)) return { sucesso: false, motivo: "perfil_fora_da_empresa" };
-  if (dados.empresa.tipo === "EQUIPE" && dados.pessoaEnvolvidaId) return { sucesso: false, motivo: "pessoa_invalida" };
+  if (dados.empresa.tipo !== "CLIENTE" && dados.pessoaEnvolvidaId) return { sucesso: false, motivo: "pessoa_invalida" };
 
   const email = dados.email.trim().toLowerCase();
   const existente = await prisma.usuario.findUnique({ where: { email } });
@@ -389,6 +432,14 @@ export async function criarUsuarioInterno(
       : await pessoaSemAcessoComEmail(prisma, clienteId, email);
     if (dados.pessoaEnvolvidaId && !pessoa) return { sucesso: false, motivo: "pessoa_invalida" };
   }
+  // O externo de prestador recebe tarefas de qualquer cliente (decisão 2a) e não ganha pessoa envolvida.
+  if (dados.empresa.tipo === "PRESTADOR" && !(await prestadorAtivo(dados.empresa.prestadorId))) {
+    return { sucesso: false, motivo: "prestador_invalido" };
+  }
+  if (dados.empresa.tipo === "NOVO_PRESTADOR") {
+    const erroPrestador = await validarNovoPrestador(dados.novoPrestador);
+    if (erroPrestador) return { sucesso: false, motivo: erroPrestador };
+  }
 
   const cadastrais = limparDadosCadastrais(dados);
   // O externo nasce ligado a uma pessoa envolvida do cliente (decisão 1a): a que veio do "Dar acesso" da ficha, uma já cadastrada
@@ -400,8 +451,13 @@ export async function criarUsuarioInterno(
         ? (await tx.pessoaEnvolvida.update({ where: { id: pessoa.id }, data: { temAcesso: true, ...(pessoa.email ? {} : { email }) } })).id
         : (await tx.pessoaEnvolvida.create({ data: dadosDaNovaPessoa(clienteId, dados.nome, email, cadastrais) })).id;
     }
+    const prestadorId = dados.empresa.tipo === "PRESTADOR"
+      ? dados.empresa.prestadorId
+      : dados.empresa.tipo === "NOVO_PRESTADOR" && dados.novoPrestador
+        ? (await tx.prestador.create({ data: limparDadosPrestador(dados.novoPrestador), select: { id: true } })).id
+        : undefined;
     return tx.usuario.create({
-      data: { nome: dados.nome.trim(), email, perfil: dados.perfil, ...cadastrais, pessoaEnvolvidaId },
+      data: { nome: dados.nome.trim(), email, perfil: dados.perfil, ...cadastrais, pessoaEnvolvidaId, prestadorId },
     });
   });
 
@@ -427,6 +483,8 @@ export type AtualizarUsuarioInput = {
   perfil: Perfil;
   /** Empresa do passo 1. "Sem empresa" só vale para o externo antigo que ainda não tem uma (decisão 3a). */
   empresa: EscolhaEmpresa;
+  /** Com a empresa "+ Novo prestador": o prestador gravado junto com a alteração. */
+  novoPrestador?: DadosPrestador;
 } & DadosCadastraisUsuario;
 
 export type ResultadoAtualizarUsuario =
@@ -461,13 +519,23 @@ export async function atualizarUsuario(
 
   const atual = await prisma.usuario.findUnique({
     where: { id: usuarioId },
-    select: { perfil: true, pessoaEnvolvidaId: true, pessoaEnvolvida: { select: { clienteId: true } } },
+    select: { perfil: true, pessoaEnvolvidaId: true, prestadorId: true, pessoaEnvolvida: { select: { clienteId: true } } },
   });
   if (!atual) return { sucesso: false, motivo: "nao_encontrado" };
   // "Sem empresa" só mantém o externo antigo como está; ninguém passa a ficar sem empresa.
-  if (dados.empresa.tipo === "SEM_EMPRESA" && (atual.perfil !== "ADMIN_EXTERNO" || atual.pessoaEnvolvidaId)) {
+  if (dados.empresa.tipo === "SEM_EMPRESA" && (atual.perfil !== "ADMIN_EXTERNO" || atual.pessoaEnvolvidaId || atual.prestadorId)) {
     return { sucesso: false, motivo: "empresa_invalida" };
   }
+  // Prestador: manter o atual vale mesmo desativado; passar para outro exige um ativo.
+  if (dados.empresa.tipo === "PRESTADOR" && dados.empresa.prestadorId !== atual.prestadorId && !(await prestadorAtivo(dados.empresa.prestadorId))) {
+    return { sucesso: false, motivo: "prestador_invalido" };
+  }
+  if (dados.empresa.tipo === "NOVO_PRESTADOR") {
+    const erroPrestador = await validarNovoPrestador(dados.novoPrestador);
+    if (erroPrestador) return { sucesso: false, motivo: erroPrestador };
+  }
+  // Virar prestador mantém as atribuições (o prestador atende qualquer cliente) e deixa a pessoa envolvida antiga sem acesso.
+  const viraPrestador = dados.perfil === "ADMIN_EXTERNO" && (dados.empresa.tipo === "PRESTADOR" || dados.empresa.tipo === "NOVO_PRESTADOR");
 
   // Decisão 5a: trocar a empresa (ou virar externo) liga a pessoa a outra pessoa envolvida e tira as atribuições de fora dela. Quem
   // ainda é responsável direto por item de outra empresa precisa trocar de responsável antes, senão continuaria vendo esses itens.
@@ -483,7 +551,7 @@ export async function atualizarUsuario(
     if (tarefas + subtarefas > 0) return { sucesso: false, motivo: "responsavel_em_outra_empresa" };
     pessoaReaproveitada = await pessoaSemAcessoComEmail(prisma, novoCliente, email);
   }
-  const deixaAPessoa = atual.pessoaEnvolvidaId !== null && (dados.perfil !== "ADMIN_EXTERNO" || trocaDeEmpresa);
+  const deixaAPessoa = atual.pessoaEnvolvidaId !== null && (dados.perfil !== "ADMIN_EXTERNO" || trocaDeEmpresa || viraPrestador);
 
   const granularidade = granularidadeDoPerfil(dados.perfil);
   const cadastrais = limparDadosCadastrais(dados);
@@ -503,6 +571,12 @@ export async function atualizarUsuario(
           })).id
         : (await tx.pessoaEnvolvida.create({ data: dadosDaNovaPessoa(novoCliente, dados.nome, email, cadastrais) })).id;
     }
+    // Só o externo de prestador fica com prestador; qualquer outra empresa limpa a coluna na mesma gravação (restrição do banco).
+    const prestadorId = !viraPrestador
+      ? dados.empresa.tipo === "SEM_EMPRESA" ? undefined : null
+      : dados.empresa.tipo === "PRESTADOR"
+        ? dados.empresa.prestadorId
+        : (await tx.prestador.create({ data: limparDadosPrestador(dados.novoPrestador!), select: { id: true } })).id;
 
     await tx.usuario.update({
       where: { id: usuarioId },
@@ -511,6 +585,7 @@ export async function atualizarUsuario(
         email,
         perfil: dados.perfil,
         ...(novaPessoaId ? { pessoaEnvolvidaId: novaPessoaId } : {}),
+        ...(prestadorId !== undefined ? { prestadorId } : {}),
         // `?? null` e não `undefined`: apagar o conteúdo de um campo no formulário precisa
         // limpar a coluna, e `undefined` faria o Prisma ignorar o campo, mantendo o valor
         // antigo — o campo voltaria preenchido depois de a pessoa apagá-lo e salvar.
@@ -529,7 +604,7 @@ export async function atualizarUsuario(
         ...(granularidade ? { entidadeTipo: { not: granularidade } } : {}),
       },
     });
-    // O externo com empresa fica só com as tarefas dela.
+    // O externo de cliente fica só com as tarefas dele; o de prestador mantém todas.
     if (dados.perfil !== "ADMIN_EXTERNO" || !novoCliente) return count;
     const tarefasAtribuidas = await tx.atribuicao.findMany({ where: { usuarioId, entidadeTipo: "TAREFA" }, select: { entidadeId: true } });
     const daEmpresa = new Set((await tx.tarefa.findMany({
@@ -772,7 +847,14 @@ export type ResultadoAtribuicao =
   | { sucesso: true }
   | {
       sucesso: false;
-      motivo: "sem_permissao" | "nao_encontrado" | "incompativel_com_perfil" | "automatica" | "sem_empresa" | "outra_empresa";
+      motivo:
+        | "sem_permissao"
+        | "nao_encontrado"
+        | "incompativel_com_perfil"
+        | "automatica"
+        | "sem_empresa"
+        | "outra_empresa"
+        | "prestador_inativo";
     };
 
 /** RF-041 — vincula manualmente um usuário a um projeto (Interno) ou a uma tarefa (Externo). */
@@ -784,7 +866,10 @@ export async function adicionarAtribuicao(
   if (ctx.perfil !== "ADMIN") return { sucesso: false, motivo: "sem_permissao" };
 
   const usuario = await comContextoDeUsuario(ctx, (tx) =>
-    tx.usuario.findUnique({ where: { id: usuarioId }, select: { perfil: true, pessoaEnvolvida: { select: { clienteId: true } } } }),
+    tx.usuario.findUnique({
+      where: { id: usuarioId },
+      select: { perfil: true, pessoaEnvolvida: { select: { clienteId: true } }, prestador: { select: { ativo: true } } },
+    }),
   );
   if (!usuario) return { sucesso: false, motivo: "nao_encontrado" };
 
@@ -792,13 +877,14 @@ export async function adicionarAtribuicao(
     return { sucesso: false, motivo: "incompativel_com_perfil" };
   }
 
-  // Fase 4: o externo só recebe tarefas da própria empresa; sem empresa, nenhuma nova (decisão 3a). O gatilho do banco confere de novo.
+  // Fase 4: o externo de cliente só recebe tarefas da própria empresa; sem empresa, nenhuma nova (decisão 3a). O de prestador recebe de
+  // qualquer cliente, enquanto o prestador estiver ativo. O gatilho do banco confere de novo o externo de cliente.
   if (entrada.entidadeTipo === "TAREFA") {
     const tarefa = await comContextoDeUsuario(ctx, (tx) =>
       tx.tarefa.findUnique({ where: { id: entrada.entidadeId }, select: { projeto: { select: { clienteId: true } } } }),
     );
     if (!tarefa) return { sucesso: false, motivo: "nao_encontrado" };
-    const situacao = situacaoDoExterno(usuario.pessoaEnvolvida?.clienteId, tarefa.projeto.clienteId);
+    const situacao = situacaoDoExterno(usuario.pessoaEnvolvida?.clienteId, tarefa.projeto.clienteId, usuario.prestador);
     if (situacao !== "ok") return { sucesso: false, motivo: situacao };
   }
 

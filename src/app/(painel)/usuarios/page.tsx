@@ -180,7 +180,12 @@ export default async function UsuariosPage({
               <CelulaLista rotulo="Perfil"><span>{NOME_PERFIL[usuario.perfil]}</span></CelulaLista>
               <CelulaLista rotulo="Empresa">
                 {usuario.empresa
-                  ? <TextoPrincipal>{usuario.empresa}</TextoPrincipal>
+                  ? (
+                    <>
+                      <TextoPrincipal>{usuario.empresa}</TextoPrincipal>
+                      {usuario.prestador && <span className="mt-1 block"><Etiqueta tom="neutro">Prestador</Etiqueta></span>}
+                    </>
+                  )
                   // Externo anterior à Fase 4: a administração escolhe a empresa na edição (decisão 3a).
                   : usuario.perfil === "ADMIN_EXTERNO" ? <Etiqueta tom="atencao">Sem empresa</Etiqueta> : <NaoInformado />}
               </CelulaLista>

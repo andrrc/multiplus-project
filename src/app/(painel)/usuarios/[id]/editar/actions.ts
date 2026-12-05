@@ -32,6 +32,10 @@ export async function atualizarUsuarioAction(
     email: String(formData.get("email") ?? ""),
     perfil,
     empresa,
+    // "+ Novo prestador" (decisão 3a): o servidor valida nome e CNPJ e grava o prestador junto com a conta.
+    ...(empresa.tipo === "NOVO_PRESTADOR"
+      ? { novoPrestador: { nome: String(formData.get("prestadorNome") ?? ""), cnpj: String(formData.get("prestadorCnpj") ?? "") } }
+      : {}),
     cargo: String(formData.get("cargo") ?? ""),
     telefone: String(formData.get("telefone") ?? ""),
     // O formulário só envia o documento do tipo escolhido; o outro vem vazio e é

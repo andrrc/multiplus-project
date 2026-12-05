@@ -9,7 +9,16 @@ import type { Perfil } from "@prisma/client";
 import { Campo, SecaoNumerada, inputClass } from "@/ui/campo";
 import { CampoTelefone } from "@/ui/campo-telefone";
 import type { EmpresaDoCadastro, OpcaoAtribuicao } from "@/lib/usuarios";
-import { EMPRESA_EQUIPE, SEM_EMPRESA, lerEscolhaEmpresa, perfisDaEmpresa, resumoDoCadastro } from "@/lib/empresa-usuario";
+import type { OpcaoPrestador } from "@/lib/prestadores";
+import {
+  EMPRESA_EQUIPE,
+  NOVO_PRESTADOR,
+  SEM_EMPRESA,
+  lerEscolhaEmpresa,
+  perfisDaEmpresa,
+  resumoDoCadastro,
+  valorEmpresaPrestador,
+} from "@/lib/empresa-usuario";
 import { mascararCnpj, mascararCpf } from "@/lib/formatacao";
 import { botaoDiscreto, botaoPrimario } from "@/ui/botoes";
 import { Trilha } from "@/ui/cartao";
@@ -17,7 +26,7 @@ import { Trilha } from "@/ui/cartao";
 export type EstadoFormularioUsuario = {
   erro?: string;
   /** Campo a destacar no formulário, para o erro aparecer junto do que precisa mudar. */
-  campo?: "email" | "nome" | "cpf" | "cnpj" | "telefone" | "empresa";
+  campo?: "email" | "nome" | "cpf" | "cnpj" | "telefone" | "empresa" | "prestadorNome" | "prestadorCnpj";
 };
 
 export type AcaoFormularioUsuario = (
@@ -109,6 +118,7 @@ export function UsuarioForm({
   rotuloEnvio,
   inicial,
   empresas,
+  prestadores = [],
   pessoa,
   opcoesProjeto,
   opcoesTarefa,
@@ -126,11 +136,13 @@ export function UsuarioForm({
     cpf: string | null;
     cnpj: string | null;
     observacoes: string | null;
-    /** "EQUIPE", o id do cliente ou, para o externo antigo, "SEM_EMPRESA". */
+    /** "EQUIPE", o id do cliente, "PRESTADOR:<id>" ou, para o externo antigo, "SEM_EMPRESA". */
     empresa: string;
   };
   /** Clientes ativos que podem ser a empresa da pessoa. */
   empresas: EmpresaDoCadastro[];
+  /** Prestadores de serviço ativos (e, na edição, o atual da pessoa, mesmo desativado). */
+  prestadores?: OpcaoPrestador[];
   /** "Dar acesso" da ficha do cliente: a pessoa envolvida que vira externo; a empresa fica travada. */
   pessoa?: { id: string; clienteId: string; nome: string; email: string | null; telefone: string | null; cpf: string | null; cnpj: string | null };
   opcoesProjeto: OpcaoAtribuicao[];
@@ -149,8 +161,11 @@ export function UsuarioForm({
   // A empresa limita os perfis (Fase 4). O perfil Cliente só aparece no cadastro novo: ele é criado na ficha do cliente.
   const tipoEmpresa = lerEscolhaEmpresa(empresa)?.tipo ?? "EQUIPE";
   const perfisPermitidos = perfisDaEmpresa(tipoEmpresa).filter((p) => p !== "CLIENTE" || !inicial);
+  const ehPrestador = tipoEmpresa === "PRESTADOR" || tipoEmpresa === "NOVO_PRESTADOR";
   const nomeEmpresa = empresas.find((e) => e.id === empresa)?.nome ?? null;
-  const tarefasDaEmpresa = opcoesTarefa.filter((opcao) => opcao.clienteId === empresa);
+  // O prestador atende qualquer cliente (decisão 2a): o passo 3 lista as tarefas de todos.
+  const tarefasDaEmpresa = ehPrestador ? opcoesTarefa : opcoesTarefa.filter((opcao) => opcao.clienteId === empresa);
+  const [prestadorCnpj, setPrestadorCnpj] = useState("");
 
   function trocarEmpresa(valor: string) {
     setEmpresa(valor);
@@ -182,7 +197,12 @@ export function UsuarioForm({
   const [cpf, setCpf] = useState(() => (base?.cpf ? mascararCpf(base.cpf) : ""));
   const [cnpj, setCnpj] = useState(() => (base?.cnpj ? mascararCnpj(base.cnpj) : ""));
 
-  const descricaoPerfil = PERFIS.find((p) => p.valor === perfil)?.explicacao;
+  const EXPLICACAO_PRESTADOR =
+    "Pessoa de um prestador de serviço. Vê só as tarefas atribuídas a ela, de qualquer cliente, e envia os comprovantes, sem visão do projeto nem de valores.";
+  const explicacaoDe = (opcao: (typeof PERFIS)[number]) =>
+    opcao.valor === "ADMIN_EXTERNO" && ehPrestador ? EXPLICACAO_PRESTADOR : opcao.explicacao;
+  const opcaoPerfil = PERFIS.find((p) => p.valor === perfil);
+  const descricaoPerfil = opcaoPerfil ? explicacaoDe(opcaoPerfil) : undefined;
 
   return (
     <div className="w-full max-w-[860px]">
@@ -237,11 +257,55 @@ export function UsuarioForm({
               >
                 {inicial?.empresa === SEM_EMPRESA && <option value={SEM_EMPRESA}>Sem empresa (escolha uma)</option>}
                 <option value={EMPRESA_EQUIPE}>Múltiplus Ambiental (equipe)</option>
-                {empresas.map((opcao) => (
-                  <option key={opcao.id} value={opcao.id}>{opcao.nome}</option>
-                ))}
+                {empresas.length > 0 && (
+                  <optgroup label="Clientes">
+                    {empresas.map((opcao) => (
+                      <option key={opcao.id} value={opcao.id}>{opcao.nome}</option>
+                    ))}
+                  </optgroup>
+                )}
+                <optgroup label="Prestadores de serviço">
+                  {prestadores.map((opcao) => (
+                    <option key={opcao.id} value={valorEmpresaPrestador(opcao.id)}>
+                      {opcao.ativo ? opcao.nome : `${opcao.nome} (desativado)`}
+                    </option>
+                  ))}
+                  <option value={NOVO_PRESTADOR}>+ Novo prestador</option>
+                </optgroup>
               </select>
             </Campo>
+            {tipoEmpresa === "NOVO_PRESTADOR" && (
+              <div className="grid gap-x-[18px] gap-y-3.5 rounded-cartao border border-linha bg-papel px-4 py-3.5 sm:col-span-2 sm:grid-cols-2">
+                <p className="text-[13px] text-cinza sm:col-span-2">
+                  Empresa que presta serviço à Múltiplus e atende vários clientes, como um laboratório. Fica salva para as próximas pessoas.
+                </p>
+                <Campo label="Nome do prestador" obrigatorio>
+                  <input
+                    name="prestadorNome"
+                    required
+                    maxLength={200}
+                    autoComplete="off"
+                    className={inputClass}
+                    aria-invalid={estado.campo === "prestadorNome" || undefined}
+                  />
+                </Campo>
+                <Campo label="CNPJ do prestador">
+                  <input
+                    name="prestadorCnpj"
+                    value={prestadorCnpj}
+                    onChange={(evento) => setPrestadorCnpj(mascararCnpj(evento.target.value))}
+                    autoComplete="off"
+                    autoCapitalize="characters"
+                    placeholder="00.000.000/0000-00"
+                    className={inputClass}
+                    aria-invalid={estado.campo === "prestadorCnpj" || undefined}
+                  />
+                </Campo>
+                {(estado.campo === "prestadorNome" || estado.campo === "prestadorCnpj") && estado.erro && (
+                  <p className="text-[14px] text-critico sm:col-span-2">{estado.erro}</p>
+                )}
+              </div>
+            )}
             {pessoa && (
               <>
                 <input type="hidden" name="empresa" value={pessoa.clienteId} />
@@ -365,13 +429,13 @@ export function UsuarioForm({
                 />
                 <span>
                   <span className="block font-semibold text-ink">{opcao.rotulo}</span>
-                  <span className="mt-0.5 block text-[13px] text-cinza">{opcao.explicacao}</span>
+                  <span className="mt-0.5 block text-[13px] text-cinza">{explicacaoDe(opcao)}</span>
                 </span>
               </label>
             ))}
             <p className="text-[12.5px] text-cinza sm:col-span-2">
               {tipoEmpresa === "EQUIPE"
-                ? "Para pessoas de clientes, escolha a empresa no passo 1."
+                ? "Para pessoas de clientes ou de prestadores de serviço, escolha a empresa no passo 1."
                 : "Perfis da equipe aparecem quando a empresa é a Múltiplus Ambiental."}
             </p>
           </div>
@@ -384,9 +448,11 @@ export function UsuarioForm({
             descricao={
               perfil === "ADMIN_INTERNO"
                 ? "Marque os projetos. Pode ficar em branco e ser definido depois."
-                : perfil === "ADMIN_EXTERNO" && nomeEmpresa
-                  ? `Só aparecem tarefas de ${nomeEmpresa}.`
-                  : undefined
+                : perfil === "ADMIN_EXTERNO" && ehPrestador
+                  ? "O prestador atende qualquer cliente: aparecem as tarefas de todos."
+                  : perfil === "ADMIN_EXTERNO" && nomeEmpresa
+                    ? `Só aparecem tarefas de ${nomeEmpresa}.`
+                    : undefined
             }
           >
             {perfil === "ADMIN" ? (
@@ -412,7 +478,11 @@ export function UsuarioForm({
                 opcoes={tarefasDaEmpresa}
                 selecionadas={selecionadas}
                 aoMarcar={marcar}
-                vazioTexto={`Nenhuma tarefa de ${nomeEmpresa ?? "esta empresa"} ainda. Elas podem ser atribuídas depois, na ficha do usuário.`}
+                vazioTexto={
+                  ehPrestador
+                    ? "Nenhuma tarefa cadastrada ainda. Elas podem ser atribuídas depois, na ficha do usuário."
+                    : `Nenhuma tarefa de ${nomeEmpresa ?? "esta empresa"} ainda. Elas podem ser atribuídas depois, na ficha do usuário.`
+                }
               />
             )}
           </SecaoNumerada>

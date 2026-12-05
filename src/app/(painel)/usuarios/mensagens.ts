@@ -3,7 +3,8 @@
  * nele, para a tela não perder o resto do formulário preenchido (estado A2 do PDD).
  */
 import type { MotivoRecusaUsuario } from "@/lib/usuarios";
-import { MENSAGEM_OUTRA_EMPRESA, MENSAGEM_SEM_EMPRESA } from "@/lib/empresa-usuario";
+import { MENSAGEM_OUTRA_EMPRESA, MENSAGEM_PRESTADOR_INATIVO, MENSAGEM_SEM_EMPRESA } from "@/lib/empresa-usuario";
+import { MENSAGENS_PRESTADOR } from "@/lib/prestadores-regras";
 import type { EstadoFormularioUsuario } from "./usuario-form";
 
 export const MENSAGENS_RECUSA_USUARIO: Record<MotivoRecusaUsuario, EstadoFormularioUsuario> = {
@@ -26,10 +27,16 @@ export const MENSAGENS_RECUSA_USUARIO: Record<MotivoRecusaUsuario, EstadoFormula
     erro: "Esta pessoa é responsável por tarefas ou subtarefas de outra empresa. Troque o responsável desses itens antes de mudar a empresa.",
     campo: "empresa",
   },
+  prestador_invalido: { erro: "Escolha um prestador de serviço ativo.", campo: "empresa" },
+  prestador_nome_obrigatorio: { erro: MENSAGENS_PRESTADOR.nome_obrigatorio, campo: "prestadorNome" },
+  prestador_cnpj_invalido: { erro: MENSAGENS_PRESTADOR.cnpj_invalido, campo: "prestadorCnpj" },
+  prestador_nome_duplicado: { erro: `${MENSAGENS_PRESTADOR.nome_duplicado} Escolha-o na lista.`, campo: "prestadorNome" },
+  prestador_cnpj_duplicado: { erro: `${MENSAGENS_PRESTADOR.cnpj_duplicado} Escolha-o na lista.`, campo: "prestadorCnpj" },
 };
 
 /** Recusas da atribuição avulsa da empresa do externo (Tela A3 e lista). */
 export const MENSAGENS_EMPRESA_DO_EXTERNO = {
   sem_empresa: MENSAGEM_SEM_EMPRESA,
   outra_empresa: MENSAGEM_OUTRA_EMPRESA,
+  prestador_inativo: MENSAGEM_PRESTADOR_INATIVO,
 } as const;

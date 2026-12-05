@@ -181,6 +181,11 @@ model Usuario {
   pessoaEnvolvidaId String?          @unique
   pessoaEnvolvida   PessoaEnvolvida? @relation(fields: [pessoaEnvolvidaId], references: [id])
 
+  /// Externo prestador de serviço (docs/analises/externo-prestador-de-servico.md): a empresa dele é o prestador, não um
+  /// cliente. O banco recusa prestador em quem não é externo ou já tem pessoa envolvida.
+  prestadorId String?
+  prestador   Prestador? @relation(fields: [prestadorId], references: [id], onDelete: Restrict)
+
   atribuicoes           Atribuicao[]
   tarefasResponsavel    Tarefa[]      @relation("TarefaResponsavelUsuario")
   subtarefasResponsavel Subtarefa[]   @relation("SubtarefaResponsavelUsuario")
@@ -210,7 +215,21 @@ model Usuario {
   atualizadoEm DateTime @updatedAt
 
   @@index([ativo])
+  @@index([prestadorId])
   @@map("usuarios")
+}
+
+/// Empresa de um colaborador externo que não é funcionário do cliente, como um laboratório que atende vários clientes.
+/// Só a administração grava; sem DELETE (RF-039).
+model Prestador {
+  id       String    @id @default(cuid())
+  nome     String
+  cnpj     String?   @unique
+  ativo    Boolean   @default(true)
+  criadoEm DateTime  @default(now())
+  usuarios Usuario[]
+
+  @@map("prestadores")
 }
 
 /// ADR-006 — tabela única para PF e PJ, discriminada por `tipo`. Colunas específicas de um

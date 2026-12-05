@@ -1,16 +1,19 @@
 /**
  * Fase 4 — empresa antes do perfil (docs/analises/fase4-empresa-antes-do-perfil.md): regras puras do campo Empresa, dos perfis que
- * cada empresa permite, da situação do externo diante de um projeto e do resumo do rodapé.
+ * cada empresa permite, da situação do externo diante de um projeto e do resumo do rodapé. Inclui o prestador de serviço
+ * (docs/analises/externo-prestador-de-servico.md).
  */
 import { describe, expect, it } from "vitest";
 import {
   EMPRESA_EQUIPE,
+  NOVO_PRESTADOR,
   SEM_EMPRESA,
   lerEscolhaEmpresa,
   perfilPermitidoNaEmpresa,
   perfisDaEmpresa,
   resumoDoCadastro,
   situacaoDoExterno,
+  valorEmpresaPrestador,
 } from "@/lib/empresa-usuario";
 
 describe("lerEscolhaEmpresa", () => {
@@ -18,6 +21,14 @@ describe("lerEscolhaEmpresa", () => {
     expect(lerEscolhaEmpresa(EMPRESA_EQUIPE)).toEqual({ tipo: "EQUIPE" });
     expect(lerEscolhaEmpresa(SEM_EMPRESA)).toEqual({ tipo: "SEM_EMPRESA" });
     expect(lerEscolhaEmpresa(" cliente-1 ")).toEqual({ tipo: "CLIENTE", clienteId: "cliente-1" });
+  });
+
+  it("lê o prestador existente e o novo prestador", () => {
+    expect(valorEmpresaPrestador("p1")).toBe("PRESTADOR:p1");
+    expect(lerEscolhaEmpresa(valorEmpresaPrestador("p1"))).toEqual({ tipo: "PRESTADOR", prestadorId: "p1" });
+    expect(lerEscolhaEmpresa(NOVO_PRESTADOR)).toEqual({ tipo: "NOVO_PRESTADOR" });
+    // O prefixo sem id não é escolha, e não vira um cliente chamado "PRESTADOR:".
+    expect(lerEscolhaEmpresa("PRESTADOR:")).toBeNull();
   });
 
   it("vazio ou ausente não é escolha", () => {
@@ -41,12 +52,20 @@ describe("perfis por empresa", () => {
     expect(perfilPermitidoNaEmpresa("ADMIN_INTERNO", { tipo: "CLIENTE", clienteId: "c" })).toBe(false);
     expect(perfilPermitidoNaEmpresa("ADMIN", { tipo: "CLIENTE", clienteId: "c" })).toBe(false);
     expect(perfilPermitidoNaEmpresa("ADMIN_INTERNO", { tipo: "SEM_EMPRESA" })).toBe(false);
+    // O prestador só tem colaborador externo: nem equipe, nem acesso de cliente.
+    for (const perfil of ["ADMIN", "ADMIN_INTERNO", "CLIENTE"] as const) {
+      expect(perfilPermitidoNaEmpresa(perfil, { tipo: "PRESTADOR", prestadorId: "p" }), perfil).toBe(false);
+      expect(perfilPermitidoNaEmpresa(perfil, { tipo: "NOVO_PRESTADOR" }), perfil).toBe(false);
+    }
   });
 
   it("aceita as combinações certas", () => {
     expect(perfilPermitidoNaEmpresa("ADMIN", { tipo: "EQUIPE" })).toBe(true);
     expect(perfilPermitidoNaEmpresa("ADMIN_EXTERNO", { tipo: "CLIENTE", clienteId: "c" })).toBe(true);
     expect(perfilPermitidoNaEmpresa("ADMIN_EXTERNO", { tipo: "SEM_EMPRESA" })).toBe(true);
+    expect(perfisDaEmpresa("PRESTADOR")).toEqual(["ADMIN_EXTERNO"]);
+    expect(perfilPermitidoNaEmpresa("ADMIN_EXTERNO", { tipo: "PRESTADOR", prestadorId: "p" })).toBe(true);
+    expect(perfilPermitidoNaEmpresa("ADMIN_EXTERNO", { tipo: "NOVO_PRESTADOR" })).toBe(true);
   });
 });
 
@@ -56,6 +75,14 @@ describe("situacaoDoExterno", () => {
     expect(situacaoDoExterno("c1", "c2")).toBe("outra_empresa");
     expect(situacaoDoExterno(null, "c1")).toBe("sem_empresa");
     expect(situacaoDoExterno(undefined, "c1")).toBe("sem_empresa");
+  });
+
+  it("o prestador ativo atua em qualquer cliente; o desativado não recebe item novo", () => {
+    expect(situacaoDoExterno(null, "c1", { ativo: true })).toBe("ok");
+    expect(situacaoDoExterno(null, "c2", { ativo: true })).toBe("ok");
+    expect(situacaoDoExterno(null, "c1", { ativo: false })).toBe("prestador_inativo");
+    // Sem prestador, vale a regra do externo de cliente.
+    expect(situacaoDoExterno("c1", "c2", null)).toBe("outra_empresa");
   });
 });
 

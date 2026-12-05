@@ -23,7 +23,7 @@ import { situacaoDaTarefaDoColaborador, situacaoDoEnvio } from "@/lib/comprovant
 import { dispararNotificacaoAtribuicaoRecebida } from "@/lib/notificacoes";
 import { validarUrlHttp } from "@/lib/validacao-url";
 import { contaDaPessoaComAcesso, exigirResponsavelDoProjeto } from "@/lib/escrita-do-interno";
-import { MENSAGEM_OUTRA_EMPRESA, MENSAGEM_SEM_EMPRESA, situacaoDoExterno } from "@/lib/empresa-usuario";
+import { MENSAGEM_OUTRA_EMPRESA, MENSAGEM_PRESTADOR_INATIVO, MENSAGEM_SEM_EMPRESA, situacaoDoExterno } from "@/lib/empresa-usuario";
 import { subtarefaAberta } from "@/lib/situacao-subtarefa";
 import { ErroUnidadeCliente, OPCOES_UNIDADE, unidadeParaProjeto } from "@/lib/unidades-cliente";
 
@@ -948,7 +948,8 @@ async function sincronizarAtribuicaoAutomatica(
 
 /**
  * Fase 4: o colaborador externo só atua em projetos da própria empresa (o cliente da pessoa envolvida dele). O externo antigo,
- * sem empresa, mantém o que já tinha, mas não recebe item novo (decisão 3a). Os gatilhos do banco conferem de novo a empresa.
+ * sem empresa, mantém o que já tinha, mas não recebe item novo (decisão 3a). O externo de prestador de serviço atua em qualquer
+ * cliente; com o prestador desativado, também só mantém o que já tinha. Os gatilhos do banco conferem de novo a empresa.
  */
 async function conferirEmpresaDoExterno(
   tx: Prisma.TransactionClient,
@@ -957,13 +958,17 @@ async function conferirEmpresaDoExterno(
   novo: boolean,
 ): Promise<void> {
   const [usuario, projeto] = await Promise.all([
-    tx.usuario.findUnique({ where: { id: usuarioId }, select: { perfil: true, pessoaEnvolvida: { select: { clienteId: true } } } }),
+    tx.usuario.findUnique({
+      where: { id: usuarioId },
+      select: { perfil: true, pessoaEnvolvida: { select: { clienteId: true } }, prestador: { select: { ativo: true } } },
+    }),
     tx.projeto.findUnique({ where: { id: projetoId }, select: { clienteId: true } }),
   ]);
   if (usuario?.perfil !== "ADMIN_EXTERNO" || !projeto) return;
-  const situacao = situacaoDoExterno(usuario.pessoaEnvolvida?.clienteId, projeto.clienteId);
+  const situacao = situacaoDoExterno(usuario.pessoaEnvolvida?.clienteId, projeto.clienteId, usuario.prestador);
   if (situacao === "outra_empresa") throw new Error(MENSAGEM_OUTRA_EMPRESA);
   if (situacao === "sem_empresa" && novo) throw new Error(MENSAGEM_SEM_EMPRESA);
+  if (situacao === "prestador_inativo" && novo) throw new Error(MENSAGEM_PRESTADOR_INATIVO);
 }
 
 async function validarResponsavel(

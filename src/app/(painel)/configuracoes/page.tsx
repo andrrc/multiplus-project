@@ -2,7 +2,8 @@
  * Configurações (protótipo 08-configuracoes): reúne o que vale para todo o sistema e hoje existia
  * ao lado da caixa de avisos. Abas: Prazos e avisos (semáforo e último envio), Notificações por
  * perfil (tabela única aviso × perfil, com um Salvar, Fase 6.3) e Etiquetas (a página que já existe). A régua de avisos (primeiro
- * aviso, véspera, atraso, escalada e horário do envio) veio na Fase 6.1.
+ * aviso, véspera, atraso, escalada e horário do envio) veio na Fase 6.1. A aba Prestadores de serviço veio com o colaborador externo
+ * que não é funcionário do cliente (docs/analises/externo-prestador-de-servico.md).
  */
 import Link from "next/link";
 import { exigirAcessoARota } from "@/server/auth/contexto";
@@ -14,6 +15,7 @@ import { botaoPrimario } from "@/ui/botoes";
 import { Cartao } from "@/ui/cartao";
 import { atualizarSemaforoAction } from "../notificacoes/actions";
 import { AbaInstrucoes } from "./instrucoes-aba";
+import { AbaPrestadores } from "./prestadores-aba";
 import { FormRegua } from "./form-regua";
 import { FormPreferencias } from "./form-preferencias";
 
@@ -27,12 +29,13 @@ const ABAS = [
   { valor: "notificacoes", rotulo: "Notificações por perfil", href: "/configuracoes?aba=notificacoes" },
   { valor: "etiquetas", rotulo: "Etiquetas", href: "/etiquetas" },
   { valor: "instrucoes", rotulo: "Instruções do externo", href: "/configuracoes?aba=instrucoes" },
+  { valor: "prestadores", rotulo: "Prestadores de serviço", href: "/configuracoes?aba=prestadores" },
 ] as const;
 
 export default async function ConfiguracoesPage({ searchParams }: { searchParams: Promise<{ aba?: string }> }) {
   const ctx = await exigirAcessoARota("/configuracoes");
   const { aba } = await searchParams;
-  const abaAtual = aba === "notificacoes" || aba === "instrucoes" ? aba : "prazos";
+  const abaAtual = aba === "notificacoes" || aba === "instrucoes" || aba === "prestadores" ? aba : "prazos";
   const prazos = abaAtual === "prazos" ? await Promise.all([buscarLimitesSemaforo(ctx), buscarStatusJobPrazo(), buscarConfiguracaoDaRegua(ctx)]) : null;
   const preferencias = abaAtual === "notificacoes" ? await listarPreferenciasNotificacao(ctx) : [];
   const dias = prazos?.[0].diasAmareloAte;
@@ -112,6 +115,7 @@ export default async function ConfiguracoesPage({ searchParams }: { searchParams
         </Cartao>
       )}
       {abaAtual === "instrucoes" && <AbaInstrucoes ctx={ctx} />}
+      {abaAtual === "prestadores" && <AbaPrestadores ctx={ctx} />}
     </div>
   );
 }

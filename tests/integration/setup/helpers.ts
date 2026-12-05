@@ -48,6 +48,7 @@ export async function limparFixtures(): Promise<void> {
   await ownerDb.tarefa.deleteMany();
   await ownerDb.projeto.deleteMany();
   await ownerDb.usuario.deleteMany();
+  await ownerDb.prestador.deleteMany();
   await ownerDb.documento.deleteMany();
   await ownerDb.pessoaEnvolvida.deleteMany();
   await ownerDb.pontoContato.deleteMany();

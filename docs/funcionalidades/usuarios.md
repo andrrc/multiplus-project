@@ -2,7 +2,7 @@
 
 - **Última revisão:** 2026-09-29, no commit `fe1b5b4` do `staging`.
 - **Requisitos:** RF-015, RF-018, RF-019, RF-030, RF-040, RF-041, RF-042; RN-007;
-  ADR-007.
+  ADR-007. Prestador de serviço: [análise](../analises/externo-prestador-de-servico.md).
 - **Módulos relacionados:** Autenticação e acesso, Clientes, Projetos, Tarefas.
 
 ## Visão geral
@@ -11,6 +11,9 @@
 o que lhe foi **atribuído**:
 - o **Colaborador Interno** (`ADMIN_INTERNO`) é atribuído a **projetos**;
 - o **Colaborador Externo** (`ADMIN_EXTERNO`) é atribuído a **tarefas**.
+
+O colaborador externo é **de um cliente** (pessoa envolvida, ADR-007) ou **de um prestador de serviço**, como um laboratório
+que atende vários clientes (05/12/2026). O de cliente só recebe tarefas desse cliente; o de prestador, de qualquer cliente.
 
 A Administradora vê tudo e não recebe atribuições. Usuários com perfil `CLIENTE` são
 criados pela ficha do cliente (ver `clientes.md`) e não aparecem aqui.
@@ -21,6 +24,8 @@ criados pela ficha do cliente (ver `clientes.md`) e não aparecem aqui.
 |---|---|---|---|---|
 | Listar, criar, editar, desativar e reativar usuários | Sim | Não | Não | Não |
 | Adicionar e remover atribuições | Sim | Não | Não | Não |
+| Cadastrar, editar, desativar e reativar prestador de serviço | Sim | Não | Não | Não |
+| Ler prestadores (RLS) | Todos | Todos | Só o próprio | Não |
 | Reenviar convite ou gerar link manual | Sim | Não | Não | Não |
 | Editar nome e telefone próprios e trocar a própria senha (Meu perfil) | Sim | Sim | Sim | Sim |
 | Desativar o próprio acesso | **Não** (bloqueado) | — | — | — |
@@ -40,6 +45,8 @@ A listagem administrativa apresenta uma tabela no desktop e cartões no celular,
 - **Filtros:** busca enquanto se digita (nome, e-mail, cargo ou empresa), filtro por empresa, botões de perfil com contagem (inclui **Cliente**), situação do acesso e "Mostrar desativados".
 - **Empresa e clientes (16/11/2026):** a lista inclui os acessos do perfil Cliente, só para leitura: o nome abre a ficha do cliente e a ação é "Ver cliente" (o acesso do cliente continua sendo gerido na ficha, RF-029/RF-031). A empresa é a Múltiplus Ambiental para a equipe, o cliente para o portal e para colaboradores externos que vieram de uma pessoa envolvida.
   A contagem dos botões considera a busca e a situação escolhidas.
+- **Prestador (05/12/2026):** o externo de prestador mostra o nome do prestador na coluna Empresa, com a etiqueta
+  "Prestador". A busca e o filtro por empresa também encontram o prestador.
 - **Situação do acesso:** Ativo, Pendente de ativação ou Desativado.
 - **Último acesso (18/11/2026):** data e hora do último login bem-sucedido, no horário de Brasília (a ficha do usuário mostra o mesmo dado). Quem ainda não definiu a senha aparece como "Ainda não acessou"; quem já tem senha e entrou antes de o registro existir aparece como "Sem registro" até o próximo login. Só a administração vê esse dado, que não é guardado como histórico: fica só o último momento, sem IP nem aparelho.
 - **Alcance:** "Acesso total" para a Administradora, ou as atribuições do colaborador.
@@ -59,6 +66,11 @@ A listagem administrativa apresenta uma tabela no desktop e cartões no celular,
 - **Cadastro:** a Administradora informa nome, e-mail, **empresa**, perfil e dados complementares.
 - **Empresa antes do perfil (03/12/2026, [análise](../analises/fase4-empresa-antes-do-perfil.md)):** a empresa vem no passo 1 e limita os perfis. Múltiplus Ambiental (equipe): Administração e Colaborador interno. Empresa cliente: Colaborador externo e Cliente. O perfil Cliente não é criado aqui: a tela leva à ficha do cliente. O rodapé resume o acesso ("Carlos Souza verá 1 tarefa de Indústria Alfa Ltda.").
 - **Externo:** a empresa dele é o cliente da pessoa envolvida ligada ao usuário (ADR-007). O cadastro cria essa pessoa envolvida na mesma transação, ou reaproveita uma sem acesso do mesmo cliente com o mesmo e-mail. O "Criar acesso" da ficha do cliente abre este formulário com a pessoa preenchida e a empresa travada.
+- **Prestador de serviço (05/12/2026, [análise](../analises/externo-prestador-de-servico.md)):** o campo Empresa tem o grupo
+  "Prestadores de serviço", com os prestadores ativos e "+ Novo prestador" (nome e CNPJ opcional, gravado junto com a conta;
+  nome e CNPJ não se repetem). Com prestador, o passo 2 só oferece Colaborador externo e o passo 3 lista as tarefas de todos os
+  clientes. Não cria pessoa envolvida. Prestador desativado não aparece no cadastro novo; na edição, o atual da pessoa aparece
+  marcado "(desativado)".
 - O telefone opcional é tratado como celular brasileiro: máscara `(DD) XXXXX-XXXX`, com
   suporte a colagem com `+55` e validação de 11 dígitos no servidor.
 - **Convite:** o usuário recebe um e-mail para definir a senha, com link válido por
@@ -76,6 +88,12 @@ A listagem administrativa apresenta uma tabela no desktop e cartões no celular,
   situação do externo diante de um projeto e o texto do resumo); as mensagens de recusa, em `usuarios/mensagens.ts`.
 - **Edição:** `atualizarUsuario` também troca a empresa. A troca remove as atribuições de tarefa de outro cliente,
   deixa a pessoa envolvida antiga sem acesso e é recusada enquanto o usuário for responsável por item de outro cliente.
+  Passar de cliente para prestador deixa a pessoa envolvida sem acesso e mantém as atribuições; de prestador para cliente,
+  vale a regra da troca de cliente. O externo antigo "Sem empresa" pode passar a prestador.
+- **Prestadores:** tabela `prestadores` e coluna `usuarios.prestadorId` (migration `20261205010000_prestadores`). Um `CHECK`
+  garante que só o externo tem prestador e nunca junto de pessoa envolvida. Funções em `src/lib/prestadores.ts` e
+  `src/lib/prestadores-regras.ts`; a lista fica em Configurações → Prestadores de serviço (`configuracoes/prestadores-aba.tsx`),
+  com cadastrar, editar, desativar e reativar e a contagem de pessoas ativas. Desativar o prestador não desativa as contas.
 - **Token:** o banco guarda só o hash. O link novo invalida o anterior.
 - **Testes:** `administracao-acesso.smoke.test.ts`, que cobre o fluxo completo, a falha
   de envio, o reenvio e o link manual.
@@ -100,6 +118,10 @@ A listagem administrativa apresenta uma tabela no desktop e cartões no celular,
     cliente; o servidor recusa a de outro cliente e a do externo sem empresa; os gatilhos da migration
     `20261203140000_empresa_do_colaborador_externo` recusam a de outro cliente também na escrita direta, inclusive como
     responsável de tarefa ou subtarefa. Teste: `empresa-do-externo.integration.test.ts`.
+  - **o externo de prestador recebe tarefas de qualquer cliente (05/12/2026)**, inclusive como responsável. O banco já o
+    aceita, porque ele não tem pessoa envolvida. Com o prestador desativado, o servidor recusa item novo ("O prestador de
+    serviço deste colaborador externo está desativado.") e as atribuições atuais continuam. Testes:
+    `prestadores.integration.test.ts`, `prestadores-regras.unit.test.ts` e `tests/browser/prestador-de-servico.spec.ts`.
 - **Testes:**
   - `usuarios-rn007.integration.test.ts`, com 29 casos que cobrem serviço e RLS,
     granularidade e escrita direta recusada;
@@ -147,11 +169,13 @@ A listagem administrativa apresenta uma tabela no desktop e cartões no celular,
 | — | Não há limitação conhecida para desativação ou atualização de perfil durante uma sessão aberta. | — |
 | L1 | Externos cadastrados antes de 03/12/2026 não têm empresa. | Aparecem como "Sem empresa" na lista e na ficha, mantêm as atribuições que já tinham e não recebem item novo até a administração escolher a empresa na edição. O banco não os recusa: só o servidor. |
 | L2 | "Último acesso" é a data do **login**, não do último uso. | A sessão dura vários dias: quem continua logado aparece com a data de quando entrou. Registrar também a atividade é uma alternativa descrita na [análise](../analises/ultimo-acesso-e-cadastro-incompleto.md). |
+| L3 | O prestador de serviço recebe tarefa de qualquer cliente. | Não há lista de clientes autorizados por prestador (decisão 2a). Quem controla é a atribuição, feita pela administração. No portal, o item com prestador responsável fica "Com a Múltiplus", e o nome dele aparece na trilha como o de alguém da equipe. |
 
 ## Histórico de alterações
 
 | Data | Commit | Alteração |
 |---|---|---|
+| 2026-12-05 | este commit | Colaborador externo de prestador de serviço: cadastro de prestadores em Configurações, "+ Novo prestador" no cadastro do usuário, tarefas de qualquer cliente e etiqueta "Prestador" ([análise](../analises/externo-prestador-de-servico.md)) |
 | 2026-12-03 | este commit | Fase 6.4. Telefone editável e opcional em Meu perfil para os quatro perfis. |
 | 2026-12-03 | este commit | Empresa antes do perfil no cadastro e na edição; externo só recebe tarefas da própria empresa, conferido no servidor e por gatilhos no banco ([análise](../analises/fase4-empresa-antes-do-perfil.md)) |
 | 2026-11-18 | este commit | Coluna "Último acesso" na lista e na ficha ([análise](../analises/ultimo-acesso-e-cadastro-incompleto.md)) |

@@ -4,7 +4,8 @@
 import { notFound } from "next/navigation";
 import { exigirAcessoARota } from "@/server/auth/contexto";
 import { buscarEmpresaDoUsuario, buscarUsuario, listarEmpresasDoCadastro, listarOpcoesDeAtribuicao } from "@/lib/usuarios";
-import { EMPRESA_EQUIPE, SEM_EMPRESA } from "@/lib/empresa-usuario";
+import { EMPRESA_EQUIPE, SEM_EMPRESA, valorEmpresaPrestador } from "@/lib/empresa-usuario";
+import { listarPrestadoresDoCadastro } from "@/lib/prestadores";
 import { UsuarioForm } from "../../usuario-form";
 import { atualizarUsuarioAction } from "./actions";
 
@@ -19,14 +20,23 @@ export default async function EditarUsuarioPage({
   const usuario = await buscarUsuario(ctx, id);
   if (!usuario) notFound();
 
-  const [opcoesProjeto, opcoesTarefa, empresas, empresaDoExterno] = await Promise.all([
+  const [opcoesProjeto, opcoesTarefa, empresas, empresaDoExterno, prestadores] = await Promise.all([
     listarOpcoesDeAtribuicao(ctx, "ADMIN_INTERNO"),
     listarOpcoesDeAtribuicao(ctx, "ADMIN_EXTERNO"),
     listarEmpresasDoCadastro(ctx),
     buscarEmpresaDoUsuario(ctx, id),
+    // O prestador atual aparece mesmo desativado, para a edição não trocar a empresa sem querer.
+    listarPrestadoresDoCadastro(ctx, usuario.prestadorId),
   ]);
-  // A equipe é da Múltiplus; o externo, do cliente da pessoa envolvida dele, ou "Sem empresa" se for anterior à Fase 4.
-  const empresa = usuario.perfil === "ADMIN_EXTERNO" ? empresaDoExterno?.clienteId ?? SEM_EMPRESA : EMPRESA_EQUIPE;
+  // A equipe é da Múltiplus; o externo, do cliente da pessoa envolvida dele, do prestador de serviço ou "Sem empresa" se for
+  // anterior à Fase 4.
+  const empresa = usuario.perfil !== "ADMIN_EXTERNO"
+    ? EMPRESA_EQUIPE
+    : empresaDoExterno?.tipo === "CLIENTE"
+      ? empresaDoExterno.clienteId
+      : empresaDoExterno?.tipo === "PRESTADOR"
+        ? valorEmpresaPrestador(empresaDoExterno.prestadorId)
+        : SEM_EMPRESA;
 
   return (
     <UsuarioForm
@@ -45,6 +55,7 @@ export default async function EditarUsuarioPage({
         empresa,
       }}
       empresas={empresas}
+      prestadores={prestadores}
       opcoesProjeto={opcoesProjeto}
       opcoesTarefa={opcoesTarefa}
       // As atribuições deste usuário têm tela própria (A3), com a origem de cada uma —
