@@ -7,6 +7,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { createHash, randomBytes } from "node:crypto";
+import { dataDeHojeEmSaoPaulo } from "../../src/lib/datas";
 import { validarDestinosDeTeste } from "../integration/setup/banco-teste-seguro";
 import { aguardarHidratacao } from "./hidratacao";
 
@@ -17,10 +18,9 @@ const tokens = [0, 1, 2].map(() => randomBytes(32).toString("hex"));
 const usuarios: string[] = [];
 let clienteId: string;
 
-const daqui = (dias: number) => {
-  const hoje = new Date();
-  return new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth(), hoje.getUTCDate() + dias));
-};
+// Os prazos partem do dia de hoje em Brasília, como o Painel conta os dias: entre 21h e meia-noite o UTC já está no
+// dia seguinte.
+const daqui = (dias: number) => new Date(dataDeHojeEmSaoPaulo() + dias * 86_400_000);
 
 test.beforeAll(async () => {
   clienteId = (await db.cliente.create({ data: { razaoSocial: `Empresa Painel ${sufixo}`, segmento: "Teste", origemContato: "Teste" } })).id;

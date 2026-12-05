@@ -11,14 +11,14 @@ import { carregarPainelPortal, carregarProjetosPortal } from "@/lib/portal-clien
 import { montarRelatorioCliente } from "@/lib/relatorio-cliente";
 import { gerarRelatorioClientePdf } from "@/lib/relatorio-cliente-pdf";
 import { criarComentario, destinatariosDoAvisoDeComentario, listarUsuariosMencionaveis } from "@/lib/comentarios";
+import { dataDeHojeEmSaoPaulo } from "@/lib/datas";
 import { rotuloDaPendencia, textosDaSituacao } from "@/lib/painel-cliente-regras";
 import { comoUsuario, fecharConexoes, limparFixtures, ownerDb, type ContextoUsuario } from "./setup/helpers";
 
 const dadosCliente = { segmento: "Teste", origemContato: "Teste" };
-const daqui = (dias: number) => {
-  const data = new Date();
-  return new Date(Date.UTC(data.getUTCFullYear(), data.getUTCMonth(), data.getUTCDate() + dias));
-};
+// Os prazos partem do dia de hoje em Brasília, como o Painel conta os dias: entre 21h e meia-noite o UTC já está no
+// dia seguinte.
+const daqui = (dias: number) => new Date(dataDeHojeEmSaoPaulo() + dias * 86_400_000);
 
 let admin: ContextoUsuario;
 let interno: ContextoUsuario;
