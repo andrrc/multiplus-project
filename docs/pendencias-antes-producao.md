@@ -43,7 +43,7 @@ Este checklist reúne o que precisa ser resolvido antes de disponibilizar o sist
 - [ ] Criar o usuário Administrador inicial de forma segura.
 - [ ] Validar as políticas RLS em staging com os quatro perfis.
 - [ ] Confirmar timezone do Postgres e do job diário de prazos.
-- [ ] Definir a retenção do histórico de alterações (`historico_itens`, Fase 4): hoje cresce sem limpeza, um evento por campo alterado, e não pode ser apagado pela aplicação. Decidir prazo de guarda e como arquivar, junto com a política de privacidade.
+- [ ] Definir a retenção do histórico de alterações (`historico_itens`, Fase 4): hoje cresce sem limpeza, um evento por campo alterado, e não pode ser apagado pela aplicação. A Talita decidiu em 04/12/2026 guardar por 5 anos (a confirmar na política de privacidade). Falta definir como arquivar ou apagar o que passar desse prazo e implementar a rotina.
 
 ### 3. Resend e e-mails
 
