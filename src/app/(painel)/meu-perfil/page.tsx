@@ -11,7 +11,8 @@ import type { Perfil } from "@prisma/client";
 import { obterContexto } from "@/server/auth/contexto";
 import { buscarUsuario, listarAtribuicoesDetalhadas } from "@/lib/usuarios";
 import { listarAvisosQueVoceRecebe } from "@/lib/notificacoes";
-import { buscarPastaDriveDoCliente } from "@/lib/pasta-drive";
+import { buscarPastasDriveDoCliente } from "@/lib/pasta-drive";
+import { pastasVisiveis } from "@/lib/pasta-drive-regras";
 import { listarUnidadesDoClienteLogado } from "@/lib/portal-cliente";
 import { formatarCnpj, formatarCpf } from "@/lib/formatacao";
 import { Cartao, Avatar } from "@/ui/cartao";
@@ -29,13 +30,15 @@ export default async function MeuPerfilPage() {
   const ctx = await obterContexto();
 
   const ehCliente = ctx.perfil === "CLIENTE";
-  const [usuario, atribuicoes, avisosRecebidos, unidades, pastaDrive] = await Promise.all([
+  const [usuario, atribuicoes, avisosRecebidos, unidades, todasAsPastas] = await Promise.all([
     buscarUsuario(ctx, ctx.usuarioId),
     listarAtribuicoesDetalhadas(ctx, ctx.usuarioId),
     listarAvisosQueVoceRecebe(ctx),
     ehCliente ? listarUnidadesDoClienteLogado(ctx) : [],
-    buscarPastaDriveDoCliente(ctx),
+    buscarPastasDriveDoCliente(ctx),
   ]);
+  // Fase 5.2b: a pasta da empresa e a de cada unidade com pasta própria.
+  const pastas = pastasVisiveis(todasAsPastas);
 
   if (!usuario) return null;
 
@@ -120,18 +123,19 @@ export default async function MeuPerfilPage() {
                   Projetos, progresso e prazos{unidades.length > 0 ? ` · unidades: ${unidades.map(({ nome }) => nome).join(", ")}` : ""}.
                 </span>
               </li>
-              <li className="px-5 py-3 text-sm">
-                {pastaDrive ? (
-                  <a href={pastaDrive} target="_blank" rel="noopener noreferrer" className="font-[family-name:var(--font-interface)] font-medium text-azul-esc hover:underline">
-                    Pasta de documentos no Google Drive <span aria-hidden="true">↗</span><span className="sr-only">(abre em nova aba)</span>
+              {pastas.length > 0 ? pastas.map((pasta, indice) => (
+                <li key={pasta.unidadeId ?? "empresa"} className={`px-5 py-3 text-sm${indice < pastas.length - 1 ? " border-b border-linha" : ""}`}>
+                  <a href={pasta.url} target="_blank" rel="noopener noreferrer" className="font-[family-name:var(--font-interface)] font-medium text-azul-esc hover:underline">
+                    {pastas.length === 1 ? "Pasta de documentos no Google Drive" : `${pasta.rotulo} no Google Drive`} <span aria-hidden="true">↗</span><span className="sr-only">(abre em nova aba)</span>
                   </a>
-                ) : (
+                  <span className="mt-0.5 block text-cinza">O acesso à pasta é liberado no próprio Drive, para os e-mails da diretoria.</span>
+                </li>
+              )) : (
+                <li className="px-5 py-3 text-sm">
                   <span className="font-[family-name:var(--font-interface)] font-medium">Pasta de documentos no Google Drive</span>
-                )}
-                <span className="mt-0.5 block text-cinza">
-                  {pastaDrive ? "O acesso à pasta é liberado no próprio Drive, para os e-mails da diretoria." : "Ainda não cadastrada pela Múltiplus."}
-                </span>
-              </li>
+                  <span className="mt-0.5 block text-cinza">Ainda não cadastrada pela Múltiplus.</span>
+                </li>
+              )}
             </ul>
           </Cartao>
         )}

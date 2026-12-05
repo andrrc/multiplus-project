@@ -79,6 +79,8 @@ Tabela própria, uma linha por cliente:
 | **4. Unidades** | **4a.** Uma pasta por empresa, a mesma para todas as unidades, como na especificação. | **4b.** Pasta opcional por unidade, com a da empresa como padrão. Pode vir depois sem refazer a 4a. |
 | **5. Bloqueio de acesso** | **5a.** Aviso fixo na ficha e lembrete na confirmação de bloqueio do usuário cliente, quando há pasta. | **5b.** Só o aviso fixo na ficha. |
 
+**Atualização de 04/12/2026:** a Talita respondeu "uma por unidade", e a 4b foi feita na [5.2b](fase5-2b-pasta-drive-por-unidade.md).
+
 **Pergunta à Talita (não bloqueia):** os clientes com várias unidades usam uma pasta só ou uma por unidade? A resposta define se a 4b vale a pena depois.
 
 ## 8. Implementação de 04/12/2026

@@ -1,7 +1,9 @@
 "use client";
 
 import type { Perfil } from "@prisma/client";
+import Link from "next/link";
 import { menuDoPerfil, type ItemMenu } from "@/lib/navegacao";
+import type { LinkDocumentos } from "@/lib/pasta-drive-regras";
 import { IconePasta, IconeRota } from "./icones-shell";
 import { NavLink } from "./nav-link";
 
@@ -42,13 +44,25 @@ function Item({ item, naoLidas, excluir }: { item: ItemMenu; naoLidas: number; e
 }
 
 /**
- * Fase 5.2 — "Documentos ↗" do cliente abre a pasta da empresa no Google Drive, em nova aba. Não é rota do
- * sistema, por isso fica fora de `MENU` (que também guarda as rotas) e só aparece com link cadastrado.
+ * Fase 5.2 — "Documentos ↗" do cliente abre a pasta no Google Drive, em nova aba. Não é rota do sistema, por isso
+ * fica fora de `MENU` (que também guarda as rotas) e só aparece com link cadastrado. Fase 5.2b: com mais de uma
+ * pasta (empresa e unidades), leva ao cartão "Documentos" do Painel, que lista todas.
  */
-function ItemDocumentos({ url }: { url: string }) {
+function ItemDocumentos({ link }: { link: NonNullable<LinkDocumentos> }) {
+  if (link.tipo === "painel") {
+    return (
+      <Link
+        href={link.href}
+        className="relative flex items-center gap-3 rounded-controle px-3 py-2 font-[family-name:var(--font-interface)] text-sm text-menu-texto hover:bg-branco/5 hover:text-branco max-lg:min-h-11"
+      >
+        <IconePasta />
+        <span>Documentos</span>
+      </Link>
+    );
+  }
   return (
     <a
-      href={url}
+      href={link.url}
       target="_blank"
       rel="noopener noreferrer"
       className="relative flex items-center gap-3 rounded-controle px-3 py-2 font-[family-name:var(--font-interface)] text-sm text-menu-texto hover:bg-branco/5 hover:text-branco max-lg:min-h-11"
@@ -61,7 +75,7 @@ function ItemDocumentos({ url }: { url: string }) {
   );
 }
 
-export function NavegacaoPainel({ perfil, naoLidas = 0, linkDocumentos }: { perfil: Perfil; naoLidas?: number; linkDocumentos?: string | null }) {
+export function NavegacaoPainel({ perfil, naoLidas = 0, linkDocumentos }: { perfil: Perfil; naoLidas?: number; linkDocumentos?: LinkDocumentos }) {
   const itens = menuDoPerfil(perfil).filter((item) => !ROTAS_FORA_DA_LISTA.has(item.href));
   const grupos = perfil === "ADMIN" ? gruposAdmin : perfil === "CLIENTE" ? [{ titulo: "Acompanhamento", rotas: ["/portal", "/portal/relatorios"] }] : gruposEquipe;
   const porHref = new Map(itens.map((item) => [item.href, item]));
@@ -84,7 +98,7 @@ export function NavegacaoPainel({ perfil, naoLidas = 0, linkDocumentos }: { perf
             </p>
             <div className="flex flex-col gap-0.5">
               {encontrados.map((item) => <Item key={item.href} item={item} naoLidas={naoLidas} excluir={subrotas(item.href)} />)}
-              {perfil === "CLIENTE" && linkDocumentos && <ItemDocumentos url={linkDocumentos} />}
+              {perfil === "CLIENTE" && linkDocumentos && <ItemDocumentos link={linkDocumentos} />}
             </div>
           </div>
         );

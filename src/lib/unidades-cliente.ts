@@ -28,6 +28,8 @@ export async function listarUnidadesAdministracao(ctx: ContextoUsuario, clienteI
     select: {
       id: true, nome: true, cnpj: true, principal: true, ativo: true,
       _count: { select: { projetos: { where: { ativo: true } } } },
+      // Fase 5.2b — pasta do Drive própria da unidade, com quem trocou por último.
+      pastaDrive: { select: { url: true, atualizadoEm: true, atualizadoPor: { select: { nome: true } } } },
     },
   }));
 }

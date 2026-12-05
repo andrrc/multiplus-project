@@ -2,7 +2,8 @@ import type { Perfil } from "@prisma/client";
 import { auth, signOut } from "@/server/auth";
 import { obterContexto } from "@/server/auth/contexto";
 import { contarNotificacoesNaoLidas } from "@/lib/notificacoes";
-import { buscarPastaDriveDoCliente } from "@/lib/pasta-drive";
+import { buscarPastasDriveDoCliente } from "@/lib/pasta-drive";
+import { linkDoMenuDocumentos, type LinkDocumentos } from "@/lib/pasta-drive-regras";
 import { podeGerarToastsDemonstracao } from "@/lib/notificacoes-toasts";
 import Link from "next/link";
 import { BotaoNovo } from "./botao-novo";
@@ -25,7 +26,7 @@ const NOME_PERFIL: Record<string, string> = {
 };
 
 /** RF-043 — o menu mostra só o que o perfil acessa; item inacessível não aparece. */
-function Navegacao({ perfil, naoLidas, linkDocumentos }: { perfil: Perfil; naoLidas: number; linkDocumentos: string | null }) {
+function Navegacao({ perfil, naoLidas, linkDocumentos }: { perfil: Perfil; naoLidas: number; linkDocumentos: LinkDocumentos }) {
   return <NavegacaoPainel perfil={perfil} naoLidas={naoLidas} linkDocumentos={linkDocumentos} />;
 }
 
@@ -74,10 +75,11 @@ export default async function PainelLayout({ children }: { children: React.React
   const session = await auth();
   const ctx = await obterContexto();
   const usuario = session!.user;
-  const [naoLidas, linkDocumentos] = await Promise.all([
+  const [naoLidas, pastas] = await Promise.all([
     ctx.perfil === "CLIENTE" ? 0 : contarNotificacoesNaoLidas(ctx),
-    buscarPastaDriveDoCliente(ctx),
+    buscarPastasDriveDoCliente(ctx),
   ]);
+  const linkDocumentos = linkDoMenuDocumentos(pastas);
 
   return (
     <>

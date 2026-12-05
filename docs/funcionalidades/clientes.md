@@ -29,7 +29,8 @@ Além dos dados cadastrais, um cliente PJ pode ter:
 | Criar e bloquear o acesso do cliente ao portal | Sim | Não | Não | Não |
 | Consultar/gerir laudo, anotações, links e filtro de laudo | Sim | Não | Não | Não |
 | Cadastrar, trocar ou remover a **pasta do Drive** (Fase 5.2) | Sim | Não | Não | Não |
-| Ver a pasta do Drive | Sim | Clientes que já enxerga | **Não** | A da própria empresa, no portal |
+| Ver a pasta do Drive | Sim | Clientes que já enxerga (só a da empresa) | **Não** | A da própria empresa e as das próprias unidades, no portal |
+| Cadastrar, trocar ou remover a **pasta de uma unidade** (Fase 5.2b) | Sim | Não | Não | Não |
 | **Ver como o cliente** (Fase 5.5): abrir o portal da empresa, somente leitura | Sim | Não | Não | Não |
 
 ---
@@ -135,7 +136,7 @@ A listagem administrativa e os cabeçalhos das fichas de clientes para administr
 
 ### C10. Unidades da pessoa jurídica (Fase 5.1)
 
-A ficha administrativa lista os CNPJs, nomes, situação e quantidade de projetos ativos de cada unidade. A principal usa o CNPJ do cadastro. A administração pode cadastrar filiais, editar o nome das unidades e desativar ou reativar uma filial. A desativação exige resolver os vínculos dos projetos ativos. O CNPJ fica reservado, inclusive quando a filial está desativada. CNPJs numéricos e alfanuméricos usam os mesmos fluxos de cadastro, validação e máscara. [Análise da 5.1](../analises/fase5-1-unidades-do-cliente.md)
+A ficha administrativa lista os CNPJs, nomes, situação e quantidade de projetos ativos de cada unidade. A principal usa o CNPJ do cadastro. A administração pode cadastrar filiais, editar o nome das unidades e desativar ou reativar uma filial. A desativação exige resolver os vínculos dos projetos ativos. O CNPJ fica reservado, inclusive quando a filial está desativada. Desde a Fase 5.2b, cada unidade ativa tem a linha da pasta do Drive: "Abrir pasta da unidade ↗" com quem trocou por último, ou "Usa a pasta da empresa." ("Sem pasta do Drive." quando a empresa também não tem), com "Cadastrar pasta própria", "Trocar pasta" e "Remover link". A pasta fica na tabela `pastas_drive_unidade`, no molde da pasta da empresa: só a administração grava em unidade ativa, o cliente lê só as unidades ativas da própria empresa, o interno e o externo não leem ([análise da 5.2b](../analises/fase5-2b-pasta-drive-por-unidade.md)). CNPJs numéricos e alfanuméricos usam os mesmos fluxos de cadastro, validação e máscara. [Análise da 5.1](../analises/fase5-1-unidades-do-cliente.md)
 
 ### C4. Pessoas envolvidas (RF-028, RF-033, ADR-007)
 
@@ -309,7 +310,8 @@ de cadastro. A situação do cliente continua controlada pelo filtro de clientes
 
 | Data | Commit | Alteração |
 |---|---|---|
-| 2026-12-04 | este commit | Fase 5.5: "Ver como o cliente" na ficha, com a prévia somente leitura do portal e o registro de cada visualização. |
+| 2026-12-05 | este commit | Fase 5.2b: pasta do Drive própria por unidade, na seção de unidades da ficha. |
+| 2026-12-04 | 4accd09 | Fase 5.5: "Ver como o cliente" na ficha, com a prévia somente leitura do portal e o registro de cada visualização. |
 | 2026-12-04 | 63a62d2 | Fase 5.2: pasta do Drive do cliente na ficha da administração e do interno. |
 | 2026-12-03 | c505c3f | Fase 5.1: gerenciar unidades de PJ e aceitar CNPJs alfanuméricos. |
 | 2026-12-03 | este commit | "Criar acesso" da pessoa envolvida abre o cadastro de usuário preenchido, com a empresa travada ([análise](../analises/fase4-empresa-antes-do-perfil.md)) |

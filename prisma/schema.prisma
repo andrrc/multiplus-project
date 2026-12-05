@@ -202,6 +202,7 @@ model Usuario {
   modelosInstrucao      ModeloInstrucao[]
   tokensAcesso          TokenAcesso[]
   pastasDriveAtualizadas PastaDriveCliente[]
+  pastasDriveUnidadeAtualizadas PastaDriveUnidade[]
   visualizacoesComoClienteFeitas VisualizacaoComoCliente[] @relation("VisualizacaoAdministrador")
   visualizacoesComoClienteUsadas VisualizacaoComoCliente[] @relation("VisualizacaoUsuarioCliente")
 
@@ -301,6 +302,20 @@ model VisualizacaoComoCliente {
 }
 
 /// Estabelecimento de uma PJ. A unidade principal usa o CNPJ do cadastro.
+/// Fase 5.2b — pasta do Drive própria de uma unidade. Sem ela, a unidade usa a pasta da empresa.
+model PastaDriveUnidade {
+  unidadeId       String         @id
+  clienteId       String
+  unidade         UnidadeCliente @relation(fields: [clienteId, unidadeId], references: [clienteId, id], onDelete: Cascade)
+  url             String?
+  atualizadoEm    DateTime       @default(now())
+  atualizadoPorId String?
+  atualizadoPor   Usuario?       @relation(fields: [atualizadoPorId], references: [id], onDelete: SetNull)
+
+  @@unique([clienteId, unidadeId])
+  @@map("pastas_drive_unidade")
+}
+
 model UnidadeCliente {
   id        String    @id @default(cuid())
   clienteId String
@@ -310,6 +325,7 @@ model UnidadeCliente {
   principal Boolean   @default(false)
   ativo     Boolean   @default(true)
   projetos  Projeto[]
+  pastaDrive PastaDriveUnidade?
   criadoEm  DateTime  @default(now())
 
   @@unique([clienteId, id])

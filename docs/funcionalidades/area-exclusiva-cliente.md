@@ -19,7 +19,7 @@ O portal mostra status, datas, última movimentação, progresso dos projetos, t
 | Acessar `/portal` | Não | Não | Não | Projetos próprios ativos |
 | Ver tarefas e responsáveis | Não | Não | Não | Tarefas ativas dos próprios projetos |
 | Abrir documentos | Não | Não | Não | Links ativos próprios |
-| Abrir a pasta do Drive da empresa (Fase 5.2) | Não pelo portal | Não pelo portal | Não | Link da própria empresa, se cadastrado |
+| Abrir a pasta do Drive da empresa (Fase 5.2) e das unidades (Fase 5.2b) | Não pelo portal | Não pelo portal | Não | Links da própria empresa e das próprias unidades ativas, se cadastrados |
 | Ver etapas e atualizações do projeto (Fase 5.3) | Não pelo portal | Não pelo portal | Não | Dos próprios projetos ativos, pelas funções do portal |
 | Gerar relatório e baixar resumos mensais (Fase 5.4) | Não | Não | Não | Da própria empresa, por unidade; resumos já enviados |
 | Ver obrigações, pendências da empresa e consultores (Fase 5.3b-1) | Não pelo portal | Não pelo portal | Não | Da própria empresa e unidade, pelas funções do portal: nome, prazo e com quem está; nome e cargo só de quem é da empresa |
@@ -33,14 +33,14 @@ O portal mostra status, datas, última movimentação, progresso dos projetos, t
 Os cartões de acompanhamento do cliente estão em adaptação visual, mantendo os dados já autorizados e os links atuais.
 
 
-### C0. Pasta do Drive da empresa (Fase 5.2)
+### C0. Pasta do Drive da empresa e das unidades (Fases 5.2 e 5.2b)
 
 **Como funciona.**
-- Com a pasta cadastrada na ficha, o cliente a abre em nova aba por três caminhos: o item **Documentos ↗** do menu, o cartão **Documentos** no fim do Painel (botão "Abrir pasta no Google Drive") e **Meu perfil → O que você acessa**. O seletor de unidade não muda o link: é uma pasta por empresa.
+- Com a pasta cadastrada na ficha, o cliente a abre em nova aba por três caminhos: o item **Documentos ↗** do menu, o cartão **Documentos** no fim do Painel (botão "Abrir pasta no Google Drive") e **Meu perfil → O que você acessa**. Cada unidade pode ter pasta própria (Fase 5.2b): com uma unidade escolhida, o cartão abre a pasta dela ou, sem ela, a da empresa; com todas as unidades, o cartão e Meu perfil listam a pasta da empresa e a de cada unidade ("Pasta da unidade Tatuí"). Com mais de uma pasta, o menu vira "Documentos" sem a seta e leva ao cartão do Painel (`/portal#documentos`). Pasta de unidade desativada some do portal.
 - Sem pasta, o menu não mostra "Documentos", o cartão diz que a pasta ainda não foi cadastrada e Meu perfil mostra "Ainda não cadastrada pela Múltiplus".
 - O sistema só guarda o link. Quem abre a pasta é definido no compartilhamento do Google Drive.
 
-**Detalhes técnicos.** `buscarPastaDriveDoCliente` (`src/lib/pasta-drive.ts`) lê `pastas_drive_cliente` sob o RLS do cliente. O layout do painel passa o link a `NavegacaoPainel`, que monta o item externo fora de `MENU`, porque ele não é rota do sistema. Meu perfil usa também `listarUnidadesDoClienteLogado`. Cobertura em `pasta-drive.integration.test.ts`, `pasta-drive.smoke.test.ts` e `tests/browser/pasta-drive.spec.ts` (375 px).
+**Detalhes técnicos.** `buscarPastasDriveDoCliente` (`src/lib/pasta-drive.ts`) lê `pastas_drive_cliente` e `pastas_drive_unidade` sob o RLS do cliente, e `pastasDaUnidade`, `pastasVisiveis` e `linkDoMenuDocumentos` (`src/lib/pasta-drive-regras.ts`) decidem o que mostrar. O layout do painel passa o link a `NavegacaoPainel`, que monta o item externo fora de `MENU`, porque ele não é rota do sistema. Meu perfil usa também `listarUnidadesDoClienteLogado`. Cobertura em `pasta-drive.integration.test.ts`, `pasta-drive-unidade.integration.test.ts`, `pasta-drive.smoke.test.ts`, `tests/browser/pasta-drive.spec.ts` e `tests/browser/pasta-drive-unidade.spec.ts` (375 px).
 
 ### C0b. Trilha de etapas e atualizações (Fase 5.3)
 
@@ -175,7 +175,8 @@ A leitura usa o cadastro autorizado da sessão. As unidades retornam id e nome, 
 
 | Data | Commit | Alteração |
 |---|---|---|
-| 2026-12-04 | este commit | Fase 5.3c: "Protocolado" aparece ao cliente como "No órgão" na trilha, no Painel e no relatório, e o prazo vencido dele não conta como atraso para o cliente ([análise](../analises/fase5-3c-protocolado-no-orgao.md)). A equipe continua vendo o atraso. |
+| 2026-12-05 | este commit | Fase 5.2b: pasta do Drive por unidade no Painel, em Meu perfil e no menu "Documentos" ([análise](../analises/fase5-2b-pasta-drive-por-unidade.md)). |
+| 2026-12-04 | 34c4c44 | Fase 5.3c: "Protocolado" aparece ao cliente como "No órgão" na trilha, no Painel e no relatório, e o prazo vencido dele não conta como atraso para o cliente ([análise](../analises/fase5-3c-protocolado-no-orgao.md)). A equipe continua vendo o atraso. |
 | 2026-12-04 | 4accd09 | Fase 5.5: o conteúdo das páginas do portal passou para `conteudo-*.tsx`, comum ao portal e ao "Ver como o cliente" da ficha (ver `clientes.md`, C11). Nada muda para o cliente. |
 | 2026-12-04 | 7439422 | Fase 5.3b-2: página Projetos com os filtros; o Painel mostra só os projetos em andamento, com "Ver todos"; `/portal?situacao=` redireciona para a página nova. |
 | 2026-12-04 | 8d006f9 | Fase 5.3b-1: situação geral, "Precisa de vocês", linha do tempo, consultores e responsável no Painel; seções 1 e 3 do relatório; aviso de comentário só do marcado. |

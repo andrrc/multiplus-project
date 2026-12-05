@@ -12,7 +12,8 @@
 import Link from "next/link";
 import type { ContextoUsuario } from "@/lib/prisma-app";
 import { carregarPainelPortal } from "@/lib/portal-cliente";
-import { buscarPastaDriveDoCliente } from "@/lib/pasta-drive";
+import { buscarPastasDriveDoCliente } from "@/lib/pasta-drive";
+import { pastasDaUnidade } from "@/lib/pasta-drive-regras";
 import { hrefPainelPortal, hrefPortalProjetos, projetoNoFiltroPortal, type RotasPortal } from "@/lib/portal-filtro-projetos";
 import { botaoSecundario } from "@/ui/botoes";
 import { Vazio } from "@/ui/lista";
@@ -25,10 +26,12 @@ export async function ConteudoPainel({ leitura, unidade, rotas, titulo }: {
   rotas: RotasPortal;
   titulo: string;
 }) {
-  const [{ projetos, unidades, unidadeId, unidadeIndisponivel, blocos }, pastaDrive] = await Promise.all([
+  const [{ projetos, unidades, unidadeId, unidadeIndisponivel, blocos }, todasAsPastas] = await Promise.all([
     carregarPainelPortal(leitura, unidade),
-    buscarPastaDriveDoCliente(leitura),
+    buscarPastasDriveDoCliente(leitura),
   ]);
+  // Fase 5.2b: com uma unidade escolhida, a pasta dela (ou a da empresa); com todas, a lista inteira.
+  const pastas = pastasDaUnidade(todasAsPastas, unidadeId);
 
   // O Painel lista só os projetos em andamento (inclui os que vão começar); os demais ficam na página Projetos.
   const emAndamento = projetos.filter((p) => projetoNoFiltroPortal(p.status, "andamento"));
@@ -107,15 +110,29 @@ export async function ConteudoPainel({ leitura, unidade, rotas, titulo }: {
         </div>
       )}
 
-      <section aria-labelledby="documentos-titulo" className="mt-6 rounded-cartao border border-linha bg-branco px-5 py-4">
+      <section id="documentos" aria-labelledby="documentos-titulo" className="mt-6 scroll-mt-6 rounded-cartao border border-linha bg-branco px-5 py-4">
         <h2 id="documentos-titulo" className="text-base font-semibold">Documentos</h2>
-        {pastaDrive ? (
+        {pastas.length === 1 ? (
           <>
             <p className="mt-1.5 text-[13px] text-cinza">Licenças, protocolos, relatórios e laudos entregues ficam na pasta da sua empresa no Google Drive.</p>
-            <a href={pastaDrive} target="_blank" rel="noopener noreferrer" className={`${botaoSecundario} mt-3 max-sm:w-full`}>
+            <a href={pastas[0].url} target="_blank" rel="noopener noreferrer" className={`${botaoSecundario} mt-3 max-sm:w-full`}>
               Abrir pasta no Google Drive <span aria-hidden="true">↗</span>
-              <span className="sr-only">(abre em nova aba)</span>
+              <span className="sr-only">({pastas[0].rotulo}, abre em nova aba)</span>
             </a>
+          </>
+        ) : pastas.length > 1 ? (
+          <>
+            <p className="mt-1.5 text-[13px] text-cinza">Licenças, protocolos, relatórios e laudos entregues ficam nas pastas do Google Drive da empresa e das unidades.</p>
+            <ul className="mt-3 flex flex-wrap gap-2">
+              {pastas.map((pasta) => (
+                <li key={pasta.unidadeId ?? "empresa"} className="max-sm:w-full">
+                  <a href={pasta.url} target="_blank" rel="noopener noreferrer" className={`${botaoSecundario} max-sm:w-full`}>
+                    <span className="min-w-0 break-words">{pasta.rotulo}</span> <span aria-hidden="true">↗</span>
+                    <span className="sr-only">(abre em nova aba)</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
           </>
         ) : (
           <p className="mt-1.5 text-[13px] text-cinza">A pasta de documentos da sua empresa ainda não foi cadastrada. Fale com a Múltiplus.</p>

@@ -4,7 +4,7 @@
  * o próprio cliente e o interno que enxerga o cliente; nunca o externo). Só a administração grava.
  */
 import { comContextoDeUsuario, type ContextoUsuario } from "@/lib/prisma-app";
-import { normalizarLinkPastaDrive } from "@/lib/pasta-drive-regras";
+import { normalizarLinkPastaDrive, type PastasDoCliente } from "@/lib/pasta-drive-regras";
 
 export class ErroPastaDrive extends Error {}
 
@@ -52,5 +52,52 @@ export async function definirPastaDrive(ctx: ContextoUsuario, clienteId: string,
       return null;
     }
     return tx.pastaDriveCliente.upsert({ where: { clienteId }, create: { clienteId, url }, update: { url }, select: { url: true } });
+  });
+}
+
+/**
+ * Fase 5.2b — a pasta da empresa e a de cada unidade ativa com pasta própria, para o menu, o Painel e Meu perfil.
+ * O RLS de `pastas_drive_unidade` só entrega ao cliente as unidades ativas da própria empresa ativa.
+ */
+export async function buscarPastasDriveDoCliente(ctx: ContextoUsuario): Promise<PastasDoCliente> {
+  if (ctx.perfil !== "CLIENTE") return { empresa: null, unidades: [] };
+  const [empresa, unidades] = await Promise.all([
+    buscarPastaDriveDoCliente(ctx),
+    comContextoDeUsuario(ctx, (tx) => tx.pastaDriveUnidade.findMany({
+      where: { url: { not: null }, unidade: { ativo: true, cliente: { ativo: true, usuarios: { some: { id: ctx.usuarioId } } } } },
+      select: { url: true, unidade: { select: { id: true, nome: true } } },
+      orderBy: [{ unidade: { principal: "desc" } }, { unidade: { nome: "asc" } }, { unidadeId: "asc" }],
+    })),
+  ]);
+  return { empresa, unidades: unidades.map((pasta) => ({ id: pasta.unidade.id, nome: pasta.unidade.nome, url: pasta.url })) };
+}
+
+/** Fase 5.2b — cadastra, troca ou remove (texto vazio) o link de uma unidade ativa. Quem e quando vêm do banco. */
+export async function definirPastaDriveUnidade(ctx: ContextoUsuario, clienteId: string, unidadeId: string, entrada: string) {
+  if (ctx.perfil !== "ADMIN") throw new ErroPastaDrive("Ação restrita ao Administrador.");
+  let url: string | null = null;
+  if (entrada.trim()) {
+    const resultado = normalizarLinkPastaDrive(entrada);
+    if (!resultado.ok) throw new ErroPastaDrive(resultado.erro);
+    url = resultado.url;
+  }
+
+  return comContextoDeUsuario(ctx, async (tx) => {
+    const unidade = await tx.unidadeCliente.findFirst({
+      where: { id: unidadeId, clienteId, ativo: true, cliente: { ativo: true } },
+      select: { id: true },
+    });
+    if (!unidade) throw new ErroPastaDrive("Unidade ativa não encontrada.");
+    // Remover só esvazia o link: não há DELETE (RF-039).
+    if (url === null) {
+      await tx.pastaDriveUnidade.updateMany({ where: { unidadeId }, data: { url: null } });
+      return null;
+    }
+    return tx.pastaDriveUnidade.upsert({
+      where: { unidadeId },
+      create: { unidadeId, clienteId, url },
+      update: { url },
+      select: { url: true },
+    });
   });
 }

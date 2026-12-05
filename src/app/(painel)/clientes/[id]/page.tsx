@@ -214,7 +214,7 @@ export default async function DetalheClientePage({
             )}
           </Cartao>
 
-          {unidades && <UnidadesCliente clienteId={id} ativo={cliente.ativo} unidades={unidades} />}
+          {unidades && <UnidadesCliente clienteId={id} ativo={cliente.ativo} unidades={unidades} temPastaEmpresa={Boolean(pastaDrive)} />}
 
           <Cartao
             titulo="Pessoas envolvidas"
