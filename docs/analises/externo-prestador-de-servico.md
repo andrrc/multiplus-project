@@ -119,7 +119,7 @@ O item com prestador responsável segue com o selo "Com a Múltiplus" e sem nome
 - `src/lib/projetos-tarefas.ts`: o responsável de tarefa e subtarefa segue a mesma regra.
 - Telas: grupo "Prestadores de serviço" e "+ Novo prestador" no campo Empresa, passo 3 com as tarefas de todos os clientes, etiqueta "Prestador" na lista e na ficha, aviso de prestador desativado na ficha e a aba Configurações → Prestadores de serviço.
 
-**Portal (decisão 5a):** o item com prestador responsável fica "Com a Múltiplus". Como acontece com qualquer responsável da equipe, a trilha mostra o nome dele ("com Lia"). A proposta dizia "sem nome"; esconder o nome pediria mudar a função `etapas_portal` e fica para decisão do André.
+**Portal (decisão 5a):** o item com prestador responsável fica "Com a Múltiplus". Como acontece com qualquer responsável da equipe, a trilha mostra o nome dele ("com Lia"). A proposta dizia "sem nome"; em 05/12/2026 o André decidiu manter o nome aparecendo, sem mudar a função `etapas_portal`.
 
 **Testes:**
 - `prestadores-regras.unit.test.ts` e `empresa-usuario.unit.test.ts`: validação, chave do nome, leitura da escolha, perfis do prestador e situação do externo.
