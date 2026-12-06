@@ -53,6 +53,10 @@ básico:
 | `ADMIN_EXTERNO` | Colaborador externo | Tarefas atribuídas a ele e o que estiver sob sua responsabilidade |
 | `CLIENTE` | Cliente final | Somente leitura do próprio cadastro e dos projetos em `/portal` |
 
+Para conferir de ponta a ponta o que cada perfil faz, há a jornada automática
+`tests/browser/jornada-perfis.spec.ts` e o roteiro manual
+[`roteiro-jornadas-por-perfil.md`](../roteiro-jornadas-por-perfil.md).
+
 ## Formato de cada arquivo de módulo
 
 1. **Visão geral:** o que é o módulo, em linguagem de negócio.

@@ -5,12 +5,14 @@
 - **Origem:** lista de diferenças que sobraram depois da migração visual de `telas-novas/` e da etapa 1 dos comprovantes ([interface](../funcionalidades/interface.md), [mapeamento](../mapeamento-telas-talita.md)).
 - **Aviso:** a classificação de cada item é leitura da documentação e do schema, não de cada tela. Antes de começar um item, a análise dele confirma o que existe no código.
 
-## Estado e próximos passos (atualizado em 2026-12-05)
+## Estado e próximos passos (atualizado em 2026-12-06)
 
 **Resumo em 05/12/2026.** As Fases 1 a 7 estão concluídas e publicadas, com as respostas da Talita de 04/12 aplicadas (5.2b, 5.3c
 e o prestador de serviço, na Fase 4). O que falta depende de dados ou respostas dela: o levantamento das unidades e o vínculo dos
 projetos existentes (5.1 e 5.2b), as pastas do Drive de cada cliente (5.2) e as três perguntas sobre prestadores
 ([análise](externo-prestador-de-servico.md), seção 7). O histórico de cada fase segue abaixo.
+
+**Jornada de ponta a ponta (06/12/2026).** Com o planejamento concluído, a conferência de que tudo funciona para os quatro perfis virou um teste de navegador encadeado, `tests/browser/jornada-perfis.spec.ts` (administração monta cliente, prestador, projeto, equipe e tarefa com comprovante; interno comenta e confere; externo envia pelo celular; cliente vê no portal; rotas negadas e desativação), e um roteiro manual para o staging, [`roteiro-jornadas-por-perfil.md`](../roteiro-jornadas-por-perfil.md). Só teste e documentação: nenhuma regra mudou.
 
 **Concluído.** Fase 1 inteira; da Fase 2, as etapas 2 e 3 (a etapa 3 saiu com a correção da conta da recorrência e com os três achados da revisão tratados). As respostas da Talita de 23/11 estão na seção 4.
 

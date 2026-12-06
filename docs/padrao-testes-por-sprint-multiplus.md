@@ -113,6 +113,12 @@ As URLs de teste precisam apontar ambas ao mesmo host e porta locais, bancos exp
 permitidos e roles distintas; a preparação valida a identidade efetiva das conexões antes
 dos testes. O banco de navegador é separado do banco da suíte de integração.
 
+A **jornada encadeada dos quatro perfis** (`tests/browser/jornada-perfis.spec.ts`) percorre o uso real de ponta a ponta:
+só o primeiro administrador é semeado, e o resto nasce pela interface, com os convites lidos da tela. Cada etapa é um
+`test` em modo serial, então a falha aponta a etapa exata. O comprovante sobe de verdade para o MinIO de teste. Para rodar
+só ela: `npx playwright test tests/browser/jornada-perfis.spec.ts`. O roteiro manual equivalente, para o staging, é o
+`docs/roteiro-jornadas-por-perfil.md`. Mudou tela, rótulo ou permissão de algum perfil? Atualize os dois.
+
 ---
 
 ## 7. Template por Sprint
