@@ -166,6 +166,10 @@ export async function criarSubtarefaAction(formData: FormData) {
   void subtarefa;
 }
 
+export async function criarSubtarefaFormAction(formData: FormData): Promise<void> {
+  await criarSubtarefaAction(formData);
+}
+
 export async function criarComentarioAction(formData: FormData): Promise<void> {
   const ctx = await obterContexto();
   const nivel = texto(formData, "nivel");
@@ -215,6 +219,10 @@ export async function criarDocumentoProjetoAction(formData: FormData) {
   void documento;
 }
 
+export async function criarDocumentoProjetoFormAction(formData: FormData): Promise<void> {
+  await criarDocumentoProjetoAction(formData);
+}
+
 export async function concluirTarefaAction(tarefaId: string) {
   const ctx = await obterContexto();
   const resultado = await concluirTarefa(ctx, tarefaId);
@@ -254,6 +262,10 @@ export async function definirAtivoProjetoAction(id: string, ativo: boolean) {
   void resultado;
 }
 
+export async function definirAtivoProjetoFormAction(id: string, ativo: boolean): Promise<void> {
+  await definirAtivoProjetoAction(id, ativo);
+}
+
 export async function definirAtivoTarefaAction(id: string, ativo: boolean) {
   const ctx = await obterContexto();
   const resultado = await desativarOuReativar(ctx, "tarefa", id, ativo);
@@ -272,4 +284,10 @@ export async function definirAtivoTarefaFormAction(id: string, ativo: boolean): 
 export async function excluirTarefaAction(id: string): Promise<void> {
   await definirAtivoTarefaAction(id, false);
   redirect("/tarefas");
+}
+
+export async function definirAtivoSubtarefaAction(id: string, ativo: boolean) {
+  const ctx = await obterContexto();
+  const resultado = await desativarOuReativar(ctx, "subtarefa", id, ativo);
+  return resultado;
 }
