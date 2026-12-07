@@ -7,6 +7,8 @@
 
 ## Estado e próximos passos (atualizado em 2026-12-06)
 
+**Limpeza técnica (07/12/2026).** Removidas quatro ações de servidor sem chamadas em projetos e subtarefas, sem alteração nos formulários nem na [limitação de desativação de subtarefas](../funcionalidades/subtarefas.md#limitações-e-pendências-conhecidas).
+
 **Resumo em 05/12/2026.** As Fases 1 a 7 estão concluídas e publicadas, com as respostas da Talita de 04/12 aplicadas (5.2b, 5.3c
 e o prestador de serviço, na Fase 4). O que falta depende de dados ou respostas dela: o levantamento das unidades e o vínculo dos
 projetos existentes (5.1 e 5.2b), as pastas do Drive de cada cliente (5.2) e as três perguntas sobre prestadores
