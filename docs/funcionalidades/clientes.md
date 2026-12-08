@@ -305,11 +305,13 @@ de cadastro. A situação do cliente continua controlada pelo filtro de clientes
 | L5 | A policy RLS de `pessoas_envolvidas` ainda permite consulta contextual por colaboradores vinculados, embora as telas atuais não leiam essa tabela. | Uma consulta direta por função do servidor pode expor os campos permitidos pela policy; rever a policy em análise própria. |
 | L4 | Pasta vazia ``src/app/(painel)/meus-clientes/`[id`]``, resíduo de um comando do PowerShell. | Fora do git e sem efeito. Pode ser apagada. |
 | L6 | A lista e a ficha seguem o protótipo `06-clientes` só no visual (13/11/2026). | Não existem as colunas "Projetos ativos", "Pendências" e "Portal", o filtro de segmento, a situação "Cadastro incompleto", os cartões "Pendências" e "Último acesso" do resumo, "Exportar resumo" nem a opção de bloquear o portal junto com a desativação: dependem de consultas ou regras novas. |
+| L7 | No cadastro e na edição, o seletor de Estado busca a lista no IBGE por server action ao abrir (até 5 s, `src/lib/localidades.ts`), e o Next roda as actions da página uma de cada vez (07/12/2026). | Com o IBGE lento, um "Salvar" clicado antes de a lista chegar fica em "Salvando…" até ela voltar. Nada se perde. Melhoria anotada: carregar os estados no servidor, junto com a página. Foi a causa da falha intermitente da jornada `jornada-perfis` no CI, que agora espera a lista. |
 
 ## Histórico de alterações
 
 | Data | Commit | Alteração |
 |---|---|---|
+| 2026-12-08 | este commit | Registrada a limitação L7 (o "Salvar" espera a lista de estados do IBGE); a jornada `jornada-perfis` passa a esperar a lista antes de salvar. |
 | 2026-12-05 | este commit | Fase 5.2b: pasta do Drive própria por unidade, na seção de unidades da ficha. |
 | 2026-12-04 | 4accd09 | Fase 5.5: "Ver como o cliente" na ficha, com a prévia somente leitura do portal e o registro de cada visualização. |
 | 2026-12-04 | 63a62d2 | Fase 5.2: pasta do Drive do cliente na ficha da administração e do interno. |
