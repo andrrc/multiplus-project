@@ -9,7 +9,7 @@ import { criarCliente, type NovoClienteInput } from "@/lib/clientes";
 import { consultarCnpj, validarCnpj } from "@/lib/cnpj";
 import { validarNovoCliente } from "@/lib/validacao-cliente";
 import { resolverSegmento } from "@/lib/opcoes-cliente";
-import { listarEstados, listarMunicipiosPorEstado, type Estado, type Municipio } from "@/lib/localidades";
+import { listarMunicipiosPorEstado, type Municipio } from "@/lib/localidades";
 
 export type EstadoNovoCliente = { erro?: string };
 
@@ -60,14 +60,6 @@ export async function consultarCnpjAction(cnpjEntrada: string): Promise<Resultad
   if (!resultado.encontrado) return { status: "nao_encontrado" };
 
   return { status: "encontrado", razaoSocial: resultado.razaoSocial, endereco: resultado.endereco };
-}
-
-export type ResultadoListarEstados = { disponivel: true; estados: Estado[] } | { disponivel: false };
-
-/** RF-002c — lista de UFs; `disponivel: false` sinaliza fallback de texto livre manual. */
-export async function listarEstadosAction(): Promise<ResultadoListarEstados> {
-  const estados = await listarEstados();
-  return estados ? { disponivel: true, estados } : { disponivel: false };
 }
 
 export type ResultadoListarMunicipios =

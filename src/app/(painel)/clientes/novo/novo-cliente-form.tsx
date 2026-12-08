@@ -12,6 +12,7 @@ import { ORIGENS_CONTATO, PORTES_EMPRESA, ehOpcaoOutro, segmentosPorTipo } from 
 import { mascararCnpj, mascararCpf } from "@/lib/formatacao";
 import { CampoTelefone } from "@/ui/campo-telefone";
 import type { PessoaEnvolvidaInput } from "@/lib/clientes";
+import type { Estado } from "@/lib/localidades";
 import { Campo, SecaoNumerada, inputClass } from "@/ui/campo";
 import { criarClienteAction, consultarCnpjAction } from "./actions";
 import { SeletorLocalidade } from "../seletor-localidade";
@@ -163,7 +164,13 @@ function SeletorOrigem({ value, onChange }: { value: string; onChange: (valor: s
   );
 }
 
-export function NovoClienteForm({ responsaveisLaudo = [] }: { responsaveisLaudo?: OpcaoResponsavelLaudo[] }) {
+export function NovoClienteForm({
+  estados,
+  responsaveisLaudo = [],
+}: {
+  estados: Promise<Estado[] | null>;
+  responsaveisLaudo?: OpcaoResponsavelLaudo[];
+}) {
   const [laudoTecnico, setLaudoTecnico] = useState<DadosLaudoInput>({ possui: false });
   // RF-034 — o cadastro começa pela escolha do tipo.
   const [tipo, setTipo] = useState<TipoCliente | null>(null);
@@ -386,6 +393,7 @@ export function NovoClienteForm({ responsaveisLaudo = [] }: { responsaveisLaudo?
                 </select>
               </Campo>
               <SeletorLocalidade
+                estados={estados}
                 estado={estado}
                 municipio={municipio}
                 onChangeEstado={setEstado}
@@ -433,6 +441,7 @@ export function NovoClienteForm({ responsaveisLaudo = [] }: { responsaveisLaudo?
               />
             </Campo>
             <SeletorLocalidade
+              estados={estados}
               estado={estado}
               municipio={municipio}
               onChangeEstado={setEstado}

@@ -13,6 +13,7 @@ import { formatarCnpj, formatarCpf, mascararCpf } from "@/lib/formatacao";
 import { Campo, SecaoNumerada, inputClass } from "@/ui/campo";
 import { CampoTelefone } from "@/ui/campo-telefone";
 import { SeletorLocalidade } from "../../seletor-localidade";
+import type { Estado } from "@/lib/localidades";
 import { atualizarClienteAction } from "./actions";
 
 const PESSOA_VAZIA: DadosPessoa = { nome: "", endereco: "", rg: "", cpf: "", telefone: "", email: "" };
@@ -138,8 +139,10 @@ export function EditarClienteForm({
   valoresIniciais,
   laudoInicial,
   responsaveisLaudo,
+  estados,
 }: {
   clienteId: string;
+  estados: Promise<Estado[] | null>;
   laudoInicial: DadosLaudoInput;
   responsaveisLaudo: OpcaoResponsavelLaudo[];
   valoresIniciais: ValoresIniciaisPJ | ValoresIniciaisPF;
@@ -268,7 +271,7 @@ export function EditarClienteForm({
                   ))}
                 </select>
               </Campo>
-              <SeletorLocalidade estado={estado} municipio={municipio} onChangeEstado={trocarEstado} onChangeMunicipio={setMunicipio} />
+              <SeletorLocalidade estados={estados} estado={estado} municipio={municipio} onChangeEstado={trocarEstado} onChangeMunicipio={setMunicipio} />
               <SeletorSegmento
                 tipo={tipo}
                 value={segmento}
@@ -304,7 +307,7 @@ export function EditarClienteForm({
             <Campo label="Atividade principal">
               <input value={atividadePrincipal} onChange={(e) => setAtividadePrincipal(e.target.value)} className={inputClass} />
             </Campo>
-            <SeletorLocalidade estado={estado} municipio={municipio} onChangeEstado={trocarEstado} onChangeMunicipio={setMunicipio} />
+            <SeletorLocalidade estados={estados} estado={estado} municipio={municipio} onChangeEstado={trocarEstado} onChangeMunicipio={setMunicipio} />
             <SeletorSegmento
               tipo={tipo}
               value={segmento}

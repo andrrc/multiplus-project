@@ -132,10 +132,6 @@ test("1. administração: entra pelo convite e monta cliente, prestador e projet
   const pessoaFisica = page.getByRole("button", { name: "Pessoa Física" });
   await aguardarHidratacao(pessoaFisica);
   await pessoaFisica.click();
-  // O seletor de Estado consulta o IBGE por server action (até 5 s) e o Next roda as actions da página uma de cada vez: um
-  // "Salvar" clicado antes de a lista chegar fica na fila atrás dela. Quem usa a tela espera o "Carregando…" sumir, seja
-  // pela lista, seja pelo campo de texto que aparece quando o serviço falha.
-  await expect(page.locator("option", { hasText: "Carregando…" })).toHaveCount(0);
   await page.getByRole("textbox", { name: "Nome" }).first().fill(pessoas.cliente.nome);
   await page.getByRole("textbox", { name: "CPF" }).first().fill(gerarCpf());
   await page.getByRole("textbox", { name: "E-mail" }).first().fill(pessoas.cliente.email);

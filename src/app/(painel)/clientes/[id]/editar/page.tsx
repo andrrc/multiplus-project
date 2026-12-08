@@ -4,6 +4,7 @@
 import { buscarLaudoTecnico, listarResponsaveisLaudo } from "@/lib/laudos-tecnicos";
 import { notFound, redirect } from "next/navigation";
 import { exigirAcessoARota } from "@/server/auth/contexto";
+import { listarEstados } from "@/lib/localidades";
 import { buscarClienteParaEdicao } from "@/lib/clientes";
 import { formatarCnpj, formatarCpf } from "@/lib/formatacao";
 import { EditarClienteForm } from "./editar-cliente-form";
@@ -20,6 +21,8 @@ export default async function EditarClientePage({ params }: { params: Promise<{ 
   const responsaveisLaudo = laudo && !responsaveis.some((p) => p.id === laudo.responsavelId) ? [...responsaveis, laudo.responsavel] : responsaveis;
   const laudoInicial = laudo ? { possui: laudo.ativo, nome: laudo.nome, tipo: laudo.tipo, responsavelId: laudo.responsavelId, versao: laudo.versao } : { possui: false };
   const { cliente } = dados;
+  // Sem await: a lista de estados chega por streaming e não segura a página nem o "Salvar".
+  const estados = listarEstados();
 
   if (cliente.tipo === "PESSOA_JURIDICA") {
     if (!dados.responsavelLegal || !dados.pontoContato) notFound();
@@ -32,6 +35,7 @@ export default async function EditarClientePage({ params }: { params: Promise<{ 
             laudoInicial={laudoInicial}
             responsaveisLaudo={responsaveisLaudo}
             clienteId={id}
+            estados={estados}
             valoresIniciais={{
               tipo: "PESSOA_JURIDICA",
               cnpj: formatarCnpj(cliente.cnpj ?? ""),
@@ -75,6 +79,7 @@ export default async function EditarClientePage({ params }: { params: Promise<{ 
           laudoInicial={laudoInicial}
           responsaveisLaudo={responsaveisLaudo}
           clienteId={id}
+          estados={estados}
           valoresIniciais={{
             tipo: "PESSOA_FISICA",
             cpf: formatarCpf(cliente.cpf ?? ""),

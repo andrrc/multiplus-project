@@ -1,40 +1,59 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { Suspense, use, useEffect, useState, useTransition } from "react";
 import { Campo, inputClass } from "@/ui/campo";
-import { listarEstadosAction, listarMunicipiosAction } from "./novo/actions";
+import { listarMunicipiosAction } from "./novo/actions";
 import type { Estado, Municipio } from "@/lib/localidades";
+
+type Props = {
+  /** Consulta iniciada pela página no servidor; `null` quando o serviço está indisponível. */
+  estados: Promise<Estado[] | null>;
+  estado: string;
+  municipio: string;
+  onChangeEstado: (uf: string) => void;
+  onChangeMunicipio: (nome: string) => void;
+};
 
 /**
  * RF-002c — Estado/Município via API de localidades (IBGE). Se a consulta falhar, cai pra
  * texto livre manual (mesmo espírito do fallback de CNPJ, RF-001) — os campos são opcionais,
  * então indisponibilidade nunca bloqueia o cadastro.
+ *
+ * A lista de estados vem da página no servidor, como promessa lida aqui com `use`. Antes ela era
+ * pedida por server action ao abrir o formulário; como o Next roda as actions da página uma de cada
+ * vez, um "Salvar" clicado com o IBGE lento ficava na fila atrás da consulta (até 5 s).
  */
-export function SeletorLocalidade({
-  estado,
-  municipio,
-  onChangeEstado,
-  onChangeMunicipio,
-}: {
-  estado: string;
-  municipio: string;
-  onChangeEstado: (uf: string) => void;
-  onChangeMunicipio: (nome: string) => void;
-}) {
-  const [estados, setEstados] = useState<Estado[] | null>(null);
-  const [estadosIndisponiveis, setEstadosIndisponiveis] = useState(false);
+export function SeletorLocalidade(props: Props) {
+  return (
+    <Suspense fallback={<CamposCarregando />}>
+      <CamposLocalidade {...props} />
+    </Suspense>
+  );
+}
+
+function CamposCarregando() {
+  return (
+    <>
+      <Campo label="Estado">
+        <select disabled className={inputClass}>
+          <option value="">Carregando…</option>
+        </select>
+      </Campo>
+      <Campo label="Município">
+        <select disabled className={inputClass}>
+          <option value="">Selecione o estado primeiro</option>
+        </select>
+      </Campo>
+    </>
+  );
+}
+
+function CamposLocalidade({ estados: consultaEstados, estado, municipio, onChangeEstado, onChangeMunicipio }: Props) {
+  const estados = use(consultaEstados);
+  const estadosIndisponiveis = estados === null;
   const [municipios, setMunicipios] = useState<Municipio[] | null>(null);
   const [municipiosIndisponiveis, setMunicipiosIndisponiveis] = useState(false);
-  const [, startCarregarEstados] = useTransition();
   const [, startCarregarMunicipios] = useTransition();
-
-  useEffect(() => {
-    startCarregarEstados(async () => {
-      const resultado = await listarEstadosAction();
-      if (resultado.disponivel) setEstados(resultado.estados);
-      else setEstadosIndisponiveis(true);
-    });
-  }, [startCarregarEstados]);
 
   useEffect(() => {
     if (!estado || estadosIndisponiveis) return;
@@ -63,8 +82,8 @@ export function SeletorLocalidade({
           />
         ) : (
           <select value={estado} onChange={(e) => trocarEstado(e.target.value)} className={inputClass}>
-            <option value="">{estados ? "Selecione" : "Carregando…"}</option>
-            {estados?.map((e) => (
+            <option value="">Selecione</option>
+            {estados.map((e) => (
               <option key={e.sigla} value={e.sigla}>
                 {e.nome}
               </option>
