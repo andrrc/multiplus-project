@@ -136,7 +136,7 @@ Comandos, todos na raiz do worktree. O estado de referência de `origin/staging`
 | Suíte completa | `npm test` (integração, smoke e unitários) | sim |
 | Tudo isso, com trava e checagem de arquivos sensíveis | `bash scripts/agentes/verificar.sh --completo` | sim |
 
-O servidor de desenvolvimento do Next imprime um aviso de vulnerabilidade e, na primeira execução do Playwright, pode recusar subir: repita o comando. Não rode `next upgrade` por conta própria (está registrado em `docs/pendencias-antes-producao.md`). Não há Prettier configurado: **não rode formatação global**. O formato de cada arquivo (CRLF ou LF) deve ser preservado.
+Na primeira execução do Playwright, o servidor de desenvolvimento do Next pode recusar subir: repita o comando. Não rode `next upgrade` por conta própria: atualização do Next é pedida pelo André (a última, para a 16.5.1, em 2026-12-07). Não há Prettier configurado: **não rode formatação global**. O formato de cada arquivo (CRLF ou LF) deve ser preservado.
 
 ## 11. Conflitos e escalonamento
 
