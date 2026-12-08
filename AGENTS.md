@@ -160,3 +160,11 @@ e configure `TEST_DATABASE_URL` e `TEST_APP_DATABASE_URL` no `.env`.
   arquivo. Use a ferramenta de escrita de arquivo ou um script Python com
   `io.open(..., encoding="utf-8", newline="")` que falhe quando a âncora não existir.
 - Não edite código gerado (`node_modules`, `.next`, cliente Prisma).
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
