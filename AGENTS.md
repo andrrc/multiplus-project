@@ -23,6 +23,7 @@ Antes de trabalhar, leia o estado atual do projeto. Ele fica nos arquivos, não 
 - `docs/decisoes-desenvolvimento.md`: decisões já tomadas, em ordem de data. Não as refaça.
 - `docs/funcionalidades/<modulo>.md`: como cada módulo funciona, com limitações e histórico.
 - `docs/pendencias-antes-producao.md`: o que precisa ser resolvido antes de ir para produção.
+- `docs/pendencias-em-aberto.md`: perguntas sem resposta e pendências de trabalho em aberto.
 - `docs/colaboracao-multiagente.md` e `docs/tarefas/`: como Claude Code e Codex trabalham em paralelo.
 - `git log --oneline -20`: o que foi feito por último.
 

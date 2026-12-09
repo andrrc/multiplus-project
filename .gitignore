@@ -50,3 +50,6 @@ next-env.d.ts
 docs/*.patch
 /tmp/
 /output/
+
+# arquivos pessoais do André
+/kit-sessoes-claude-code/
