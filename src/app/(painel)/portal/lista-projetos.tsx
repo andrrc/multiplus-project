@@ -14,7 +14,7 @@ import { Cartao } from "@/ui/cartao";
 import { Campo, inputClass } from "@/ui/campo";
 import { botaoSecundario } from "@/ui/botoes";
 import { StatusPonto } from "@/ui/lista";
-import { ItemDeAtualizacao, TrilhaDoProjeto } from "./trilha-etapas";
+import { ItemDeAtualizacao, TabelaDeEtapas, TrilhaDoProjeto } from "./trilha-etapas";
 
 export type ProjetoDoPortal = Awaited<ReturnType<typeof carregarProjetosPortal>>["projetos"][number];
 
@@ -47,10 +47,12 @@ export function SeletorDeUnidade({ acao, unidades, unidadeId, situacao }: {
 }
 
 /**
- * Cartão com a lista de projetos. Cada linha leva ao detalhe (`/portal/[id]`), guardando a situação e a unidade para o
- * "voltar". O cartão inteiro é o link; a trilha e o texto "Ver etapas e atualizações" não recebem eventos de ponteiro.
+ * Cartão com a lista de projetos. No Painel (protótipo cliente/01-painel) o cartão inteiro leva ao detalhe
+ * (`/portal/[id]`), guardando a situação e a unidade para o "voltar", e mostra a última atualização. Na página Projetos
+ * (`expansivel`, protótipo cliente/02-projetos) o cartão abre no lugar, com a tabela de etapas e as atualizações; o nome
+ * do projeto continua levando ao detalhe. Sem JavaScript: o abrir e fechar é um `<details>`.
  */
-export function ListaDeProjetos({ titulo, acao, projetos, responsaveis, filtro, unidadeId, base }: {
+export function ListaDeProjetos({ titulo, acao, projetos, responsaveis, filtro, unidadeId, base, expansivel = false }: {
   titulo: string;
   acao?: ReactNode;
   projetos: ProjetoDoPortal[];
@@ -59,19 +61,21 @@ export function ListaDeProjetos({ titulo, acao, projetos, responsaveis, filtro, 
   unidadeId?: string;
   /** Raiz das páginas do portal: `/portal` ou, no "Ver como o cliente" (Fase 5.5), a da visão. */
   base?: string;
+  expansivel?: boolean;
 }) {
   // A região leva o nome do título, para quem navega por regiões com leitor de tela.
   return (
     <div role="region" aria-label={titulo}>
       <Cartao titulo={titulo} acao={acao} semMargem>
         <ul>
-          {projetos.map((projeto) => {
+          {projetos.map((projeto, indice) => {
             const nomes = responsaveis.get(projeto.id) ?? [];
+            const detalhe = hrefPortalProjetos(filtro, unidadeId, projeto.id, base);
             return (
-              <li key={projeto.id} className="relative grid gap-3 border-t border-linha px-5 py-4 first:border-t-0 hover:bg-cabecalho md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] md:items-center md:gap-6">
+              <li key={projeto.id} className={`relative grid gap-3 border-t border-linha px-5 py-4 first:border-t-0 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] md:items-center md:gap-6 ${expansivel ? "" : "hover:bg-cabecalho"}`}>
                 <div className="min-w-0">
                   <h3 className="text-[15px] font-semibold">
-                    <Link href={hrefPortalProjetos(filtro, unidadeId, projeto.id, base)} className="break-words before:absolute before:inset-0 before:content-[''] hover:text-azul-esc">{projeto.nome}</Link>
+                    <Link href={detalhe} className={`break-words hover:text-azul-esc ${expansivel ? "" : "before:absolute before:inset-0 before:content-['']"}`}>{projeto.nome}</Link>
                   </h3>
                   <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-cinza">
                     <span className="tabular-nums text-faint">{codigoProjeto(projeto.cliente.numeroIdentificacao, projeto.numeroLocal)}</span>
@@ -91,23 +95,68 @@ export function ListaDeProjetos({ titulo, acao, projetos, responsaveis, filtro, 
                   <span className="text-[13px] tabular-nums text-ink">{data(projeto.dataPrevistaConclusao) ?? "Sem previsão"}</span>
                   <IndicadorSemaforoProjeto prazo={projeto.dataPrevistaConclusao} status={projeto.status} />
                 </div>
-                {/* Sem eventos de ponteiro: o cartão inteiro é o link para o detalhe, e a trilha (posicionada) não pode bloqueá-lo. */}
-                <div className="pointer-events-none min-w-0 md:col-span-3">
-                  <TrilhaDoProjeto trilha={projeto.trilha} />
-                  {projeto.ultimaNoticia && (
-                    <div className="mt-3">
-                      <p className="mb-1.5 text-xs font-semibold text-cinza">Última atualização da Múltiplus</p>
-                      <ItemDeAtualizacao atualizacao={projeto.ultimaNoticia} compacto />
-                    </div>
-                  )}
-                  {/* O link acessível é o nome do projeto; este texto só indica o destino a quem vê a tela. */}
-                  <p aria-hidden="true" className="mt-3 text-[13px] font-medium text-azul-esc">Ver etapas e atualizações →</p>
-                </div>
+                {expansivel ? (
+                  <div className="min-w-0 md:col-span-3">
+                    <TrilhaDoProjeto trilha={projeto.trilha} />
+                    {/* Como no protótipo, o primeiro projeto da lista já vem aberto. */}
+                    <DetalhesDoProjeto projeto={projeto} detalhe={detalhe} abertoAoCarregar={indice === 0} />
+                  </div>
+                ) : (
+                  // Sem eventos de ponteiro: o cartão inteiro é o link para o detalhe, e a trilha (posicionada) não pode bloqueá-lo.
+                  <div className="pointer-events-none min-w-0 md:col-span-3">
+                    <TrilhaDoProjeto trilha={projeto.trilha} />
+                    {projeto.ultimaNoticia && (
+                      <div className="mt-3">
+                        <p className="mb-1.5 text-xs font-semibold text-cinza">Última atualização da Múltiplus</p>
+                        <ItemDeAtualizacao atualizacao={projeto.ultimaNoticia} compacto />
+                      </div>
+                    )}
+                    {/* O link acessível é o nome do projeto; este texto só indica o destino a quem vê a tela. */}
+                    <p aria-hidden="true" className="mt-3 text-[13px] font-medium text-azul-esc">Ver etapas e atualizações →</p>
+                  </div>
+                )}
               </li>
             );
           })}
         </ul>
       </Cartao>
     </div>
+  );
+}
+
+/** Parte que abre e fecha no cartão da página Projetos: etapas (ou entregas) à esquerda e atualizações à direita. */
+function DetalhesDoProjeto({ projeto, detalhe, abertoAoCarregar }: { projeto: ProjetoDoPortal; detalhe: string; abertoAoCarregar: boolean }) {
+  const entregas = projeto.trilha.modo === "resumo";
+  return (
+    <details className="group mt-3.5" open={abertoAoCarregar}>
+      <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-[13px] font-semibold text-azul-esc md:min-h-0 [&::-webkit-details-marker]:hidden">
+        <span className="group-open:hidden">Ver etapas e atualizações</span>
+        <span className="hidden group-open:inline">Ocultar detalhes</span>
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="h-3.5 w-3.5 fill-none stroke-current stroke-[2.4] transition-transform group-open:rotate-180"><path d="m6 9 6 6 6-6" strokeLinecap="round" /></svg>
+      </summary>
+      <div className="mt-3.5 grid gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+        <section aria-label={entregas ? "Entregas" : "Etapas"} className="min-w-0">
+          <h4 className="mb-2 text-[13px] font-semibold">{entregas ? "Entregas" : "Etapas"}</h4>
+          <div className="overflow-hidden rounded-controle border border-linha">
+            <TabelaDeEtapas trilha={projeto.trilha} />
+          </div>
+        </section>
+        <section aria-label="Atualizações da Múltiplus" className="min-w-0">
+          <h4 className="mb-2 text-[13px] font-semibold">Atualizações da Múltiplus</h4>
+          {projeto.atualizacoes.length === 0 ? (
+            <p className="text-[13px] text-cinza">Nenhuma atualização ainda.</p>
+          ) : (
+            <ol className="grid gap-3">
+              {projeto.atualizacoes.map((atualizacao, indice) => (
+                <li key={`${atualizacao.tipo}-${atualizacao.em.getTime()}-${indice}`}><ItemDeAtualizacao atualizacao={atualizacao} /></li>
+              ))}
+            </ol>
+          )}
+          {projeto.maisAtualizacoes && (
+            <Link href={detalhe} className="mt-3 inline-block text-[13px] font-medium text-azul-esc hover:underline">Ver todas as atualizações</Link>
+          )}
+        </section>
+      </div>
+    </details>
   );
 }

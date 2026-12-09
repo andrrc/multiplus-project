@@ -2,7 +2,8 @@
  * Fase 5.3b-1 — o cliente vê no Painel a situação geral, o "Precisa de vocês" com nome e setor do responsável, a linha
  * do tempo e os consultores com e-mail e WhatsApp, em 375 px e no desktop, sem rolagem lateral.
  * Fase 5.3b-2 — o Painel lista só os projetos em andamento; a página Projetos tem os filtros, e o endereço antigo do
- * Painel com filtro redireciona para ela.
+ * Painel com filtro redireciona para ela. O cartão da página Projetos abre no lugar, com as etapas e as atualizações
+ * (protótipo cliente/02-projetos).
  */
 import { expect, test, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
@@ -32,6 +33,11 @@ test.beforeAll(async () => {
   await db.tarefa.create({ data: { projetoId: projeto.id, nome: "Análise do órgão", status: "SOB_ANALISE_ORGAO_AMBIENTAL", prazo: daqui(20) } });
   const consultor = await db.usuario.create({ data: { perfil: "ADMIN_INTERNO", nome: "André Vieira", cargo: "Engenheiro ambiental", telefone: "(15) 99999-0000", email: `painel-consultor-${sufixo}@teste.local` } });
   await db.atribuicao.create({ data: { usuarioId: consultor.id, entidadeTipo: "PROJETO", entidadeId: projeto.id } });
+  // A trigger do banco só deixa a equipe interna marcar o comentário como visível: a transação se apresenta como ela.
+  await db.$transaction([
+    db.$executeRaw`SELECT set_config('app.perfil', 'ADMIN_INTERNO', true)`,
+    db.comentario.create({ data: { projetoId: projeto.id, autorId: consultor.id, texto: "Aguardamos os laudos de efluentes.", visivelCliente: true } }),
+  ]);
   const cliente = await db.usuario.create({ data: { perfil: "CLIENTE", clienteId, nome: "Marcos Lima", email: `painel-cliente-${sufixo}@teste.local` } });
   usuarios.push(consultor.id, cliente.id);
   await db.tokenAcesso.createMany({
@@ -111,7 +117,17 @@ test("o Painel mostra só os em andamento e a página Projetos filtra, inclusive
   await expect(page).toHaveURL(/\/portal\/projetos$/);
   const lista = page.getByRole("region", { name: "Projetos em andamento" });
   await expect(lista.getByText("Responsável: André Vieira")).toBeVisible();
-  await expect(lista.getByText("Ver etapas e atualizações →")).toBeVisible();
+  // O primeiro projeto já vem aberto, com as etapas e o comentário marcado "Visível ao cliente"; o resumo fecha o cartão.
+  const resumo = lista.locator("summary").first();
+  await expect(resumo).toHaveText(/Ocultar detalhes/);
+  await expect(lista.getByRole("region", { name: "Etapas" }).getByText("Inventário trimestral").first()).toBeVisible();
+  const atualizacoes = lista.getByRole("region", { name: "Atualizações da Múltiplus" });
+  await expect(atualizacoes.getByText("Aguardamos os laudos de efluentes.")).toBeVisible();
+  await resumo.click();
+  await expect(resumo).toHaveText(/Ver etapas e atualizações/);
+  await expect(atualizacoes.getByText("Aguardamos os laudos de efluentes.")).toBeHidden();
+  await resumo.click();
+  await expect(atualizacoes.getByText("Aguardamos os laudos de efluentes.")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 
   await page.setViewportSize({ width: 1280, height: 900 });

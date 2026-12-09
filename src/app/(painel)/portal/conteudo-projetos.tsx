@@ -66,7 +66,7 @@ export async function ConteudoProjetos({ leitura, parametros, rotas }: {
               descricao={filtro === "todos" ? "Quando houver projetos, o andamento aparece aqui." : "Use “Todos” para ver os demais projetos."}
             />
           ) : (
-            <ListaDeProjetos titulo={TITULO_DA_LISTA[filtro]} projetos={daLista} responsaveis={responsaveis} filtro={filtro} unidadeId={unidadeId} base={rotas.base} />
+            <ListaDeProjetos titulo={TITULO_DA_LISTA[filtro]} projetos={daLista} responsaveis={responsaveis} filtro={filtro} unidadeId={unidadeId} base={rotas.base} expansivel />
           )}
         </>
       )}

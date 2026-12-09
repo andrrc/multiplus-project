@@ -99,7 +99,7 @@ async function blocosDoPainel(
  * Projetos da empresa do cliente logado, na unidade escolhida, com a última atividade, a trilha e a última atualização.
  * Base comum do Painel e da página Projetos. Unidade de outra empresa ou inventada devolve `unidadeIndisponivel`.
  */
-async function projetosDaSessao(tx: Prisma.TransactionClient, ctx: ContextoUsuario, unidade?: string | string[]) {
+async function projetosDaSessao(tx: Prisma.TransactionClient, ctx: ContextoUsuario, unidade?: string | string[], limiteAtualizacoes = 1) {
   // O vínculo clienteId da própria sessão limita a busca ao cadastro associado.
   const usuario = await tx.usuario.findUnique({ where: { id: ctx.usuarioId }, select: { clienteId: true } });
   const unidades = usuario?.clienteId ? await tx.unidadeCliente.findMany({
@@ -124,8 +124,14 @@ async function projetosDaSessao(tx: Prisma.TransactionClient, ctx: ContextoUsuar
   const comAtividade = await Promise.all(projetos.map(async (projeto) => {
     const atualizacoes = await tx.$queryRaw<Array<{ em: Date | null }>>`SELECT ultima_atualizacao_portal(${projeto.id}) AS em`;
     const conclusao = calcularPercentualConclusao(projeto.tarefas);
-    const [trilha, [ultimaNoticia]] = await Promise.all([trilhaDoProjeto(tx, projeto.id), atualizacoesDoProjeto(tx, projeto.id, 1)]);
-    return { ...projeto, ultimaAtualizacao: atualizacoes[0]?.em ?? null, conclusao, trilha, ultimaNoticia: ultimaNoticia ?? null };
+    // Lê uma atualização a mais que o limite só para saber se há outras além das mostradas.
+    const [trilha, noticias] = await Promise.all([trilhaDoProjeto(tx, projeto.id), atualizacoesDoProjeto(tx, projeto.id, limiteAtualizacoes + 1)]);
+    return {
+      ...projeto, ultimaAtualizacao: atualizacoes[0]?.em ?? null, conclusao, trilha,
+      ultimaNoticia: noticias[0] ?? null,
+      atualizacoes: noticias.slice(0, limiteAtualizacoes),
+      maisAtualizacoes: noticias.length > limiteAtualizacoes,
+    };
   }));
   // Ordena por atividade mais recente; projetos sem data ficam ao final.
   comAtividade.sort((a, b) => (b.ultimaAtualizacao?.getTime() ?? 0) - (a.ultimaAtualizacao?.getTime() ?? 0));
@@ -142,6 +148,9 @@ export async function carregarPainelPortal(ctx: ContextoUsuario, unidade?: strin
   });
 }
 
+/** Atualizações mostradas no cartão aberto da página Projetos; as demais ficam no detalhe do projeto. */
+export const ATUALIZACOES_NO_CARTAO = 10;
+
 /**
  * Fase 5.3b-2 — página Projetos: os projetos com a trilha e os responsáveis da Múltiplus de cada um, lidos pela mesma
  * função dos consultores do Painel.
@@ -149,7 +158,7 @@ export async function carregarPainelPortal(ctx: ContextoUsuario, unidade?: strin
 export async function carregarProjetosPortal(ctx: ContextoUsuario, unidade?: string | string[]) {
   exigirCliente(ctx);
   return comContextoDeUsuario(ctx, async (tx) => {
-    const { temEmpresa, ...base } = await projetosDaSessao(tx, ctx, unidade);
+    const { temEmpresa, ...base } = await projetosDaSessao(tx, ctx, unidade, ATUALIZACOES_NO_CARTAO);
     const responsaveis = temEmpresa
       ? responsaveisPorProjeto(await lerConsultoresDoCliente(tx, base.unidadeId ?? null))
       : new Map<string, string[]>();

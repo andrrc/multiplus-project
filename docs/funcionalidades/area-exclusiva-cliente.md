@@ -124,7 +124,7 @@ Os cartões de acompanhamento do cliente estão em adaptação visual, mantendo 
 
 **Desde a Fase 5.3b-2 (04/12/2026)** a lista com os filtros fica na página **Projetos** (`/portal/projetos`), com item próprio no menu do cliente entre Painel e Relatórios:
 - O Painel mostra só os projetos em andamento (inclui os que vão começar), no cartão "Projetos em andamento", com "Ver todos" para a página Projetos.
-- A página Projetos tem os filtros com contagem e o seletor de unidade. Cada projeto mostra a trilha, a etapa atual com quem está, o responsável da Múltiplus, o prazo com o semáforo e "Ver etapas e atualizações", que abre o detalhe.
+- A página Projetos tem os filtros com contagem e o seletor de unidade. Cada projeto mostra a trilha, a etapa atual com quem está, o responsável da Múltiplus, o prazo com o semáforo e "Ver etapas e atualizações". **Desde 09/12/2026** esse botão abre o próprio cartão, como no protótipo `cliente/02-projetos`: a tabela de etapas (ou de entregas, com mais de 6) à esquerda e as "Atualizações da Múltiplus" à direita (uma coluna abaixo de 1024 px), e passa a "Ocultar detalhes". O primeiro projeto já vem aberto. Mostra as 10 atualizações mais recentes, inclusive os comentários marcados "Visível ao cliente", com "Ver todas as atualizações" quando há mais. O nome do projeto continua levando ao detalhe. O abrir e fechar é um `<details>`, sem JavaScript. O cartão do Painel não mudou: segue o protótipo `cliente/01-painel`, com a última atualização e o cartão inteiro como link.
 - O endereço antigo do Painel com filtro (`/portal?situacao=…`) redireciona para `/portal/projetos` com a mesma situação e unidade. O caminho do detalhe passou a voltar para "Projetos".
 - Lista comum ao Painel e a Projetos em `src/app/(painel)/portal/lista-projetos.tsx`; dados de `carregarProjetosPortal` (`src/lib/portal-cliente.ts`), que lê os responsáveis pela mesma função dos consultores. Cobertura em `portal-filtro-projetos.unit.test.ts`, `painel-cliente.integration.test.ts` e `tests/browser/painel-cliente.spec.ts`.
 
@@ -175,6 +175,7 @@ A leitura usa o cadastro autorizado da sessão. As unidades retornam id e nome, 
 
 | Data | Commit | Alteração |
 |---|---|---|
+| 2026-12-09 | este commit | Página Projetos: "Ver etapas e atualizações" abre o cartão no lugar, com a tabela de etapas e as atualizações, como no protótipo; antes levava ao detalhe e o cartão mostrava só a última atualização. |
 | 2026-12-05 | este commit | Fase 5.2b: pasta do Drive por unidade no Painel, em Meu perfil e no menu "Documentos" ([análise](../analises/fase5-2b-pasta-drive-por-unidade.md)). |
 | 2026-12-04 | 34c4c44 | Fase 5.3c: "Protocolado" aparece ao cliente como "No órgão" na trilha, no Painel e no relatório, e o prazo vencido dele não conta como atraso para o cliente ([análise](../analises/fase5-3c-protocolado-no-orgao.md)). A equipe continua vendo o atraso. |
 | 2026-12-04 | 4accd09 | Fase 5.5: o conteúdo das páginas do portal passou para `conteudo-*.tsx`, comum ao portal e ao "Ver como o cliente" da ficha (ver `clientes.md`, C11). Nada muda para o cliente. |
