@@ -95,7 +95,7 @@ const ICONES_ROTA: Record<string, ReactNode> = {
 function chaveDoIcone(href: string) {
   if (href === "/notificacoes" || href === "/minhas-notificacoes") return "avisos";
   if (href === "/agenda" || href === "/minha-agenda") return "/agenda";
-  if (href === "/projetos" || href === "/meus-projetos") return "projetos";
+  if (href === "/projetos" || href === "/meus-projetos" || href === "/portal/projetos") return "projetos";
   if (href === "/tarefas" || href === "/minhas-tarefas") return "tarefas";
   if (href === "/clientes" || href === "/meus-clientes") return "clientes";
   return href;

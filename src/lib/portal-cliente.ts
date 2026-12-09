@@ -162,7 +162,9 @@ export async function carregarProjetosPortal(ctx: ContextoUsuario, unidade?: str
     const responsaveis = temEmpresa
       ? responsaveisPorProjeto(await lerConsultoresDoCliente(tx, base.unidadeId ?? null))
       : new Map<string, string[]>();
-    return { ...base, responsaveis };
+    // Nome da empresa para o subtítulo da página, como no protótipo; a sessão só lê o próprio cadastro.
+    const usuario = await tx.usuario.findUnique({ where: { id: ctx.usuarioId }, select: { cliente: { select: { razaoSocial: true } } } });
+    return { ...base, responsaveis, empresa: usuario?.cliente?.razaoSocial ?? null };
   });
 }
 

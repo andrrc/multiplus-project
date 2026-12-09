@@ -116,7 +116,13 @@ test("o Painel mostra só os em andamento e a página Projetos filtra, inclusive
   await filtros.getByRole("link", { name: /^Em andamento/ }).click();
   await expect(page).toHaveURL(/\/portal\/projetos$/);
   const lista = page.getByRole("region", { name: "Projetos em andamento" });
-  await expect(lista.getByText("Responsável: André Vieira")).toBeVisible();
+  // Como no protótipo: subtítulo com o nome da empresa, contagem, cartão sem título e "Unidade · Responsável".
+  await expect(page.getByText(`Todos os projetos da Empresa Painel ${sufixo} com a Múltiplus.`)).toBeVisible();
+  await expect(page.getByText("1 projeto", { exact: true })).toBeVisible();
+  await expect(lista.getByRole("heading", { name: "Projetos em andamento" })).toHaveCount(0);
+  // O projeto do teste não tem unidade: a linha fica só com o responsável, sem o código e o status.
+  await expect(lista.getByText("Responsável: André Vieira", { exact: true })).toBeVisible();
+  await expect(lista.getByText(/PROJ-/)).toHaveCount(0);
   // O primeiro projeto já vem aberto, com as etapas e o comentário marcado "Visível ao cliente"; o resumo fecha o cartão.
   const resumo = lista.locator("summary").first();
   await expect(resumo).toHaveText(/Ocultar detalhes/);
@@ -132,6 +138,9 @@ test("o Painel mostra só os em andamento e a página Projetos filtra, inclusive
 
   await page.setViewportSize({ width: 1280, height: 900 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  // O menu do cliente segue o protótipo: Painel, Projetos e Relatórios, no mesmo grupo e nessa ordem.
+  const menu = page.getByRole("complementary", { name: "Menu principal" });
+  await expect(menu.getByRole("link").filter({ hasText: /^(Painel|Projetos|Relatórios)$/ })).toHaveText(["Painel", "Projetos", "Relatórios"]);
   await expect(page.getByRole("link", { name: "Projetos", exact: true }).first()).toHaveAttribute("href", "/portal/projetos");
   await lista.getByRole("link", { name: `Licença ${sufixo}`, exact: true }).click();
   await expect(page.getByRole("heading", { name: `Licença ${sufixo}`, level: 1 })).toBeVisible();

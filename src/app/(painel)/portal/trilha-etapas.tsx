@@ -63,9 +63,9 @@ function Passo({ etapa, primeiro }: { etapa: Etapa; primeiro: boolean }) {
   );
 }
 
-function EtapaAtual({ trilha, rotulo }: { trilha: TrilhaDeEtapas; rotulo: string }) {
+function EtapaAtual({ trilha, rotulo, avisarConcluidas }: { trilha: TrilhaDeEtapas; rotulo: string; avisarConcluidas: boolean }) {
   const atual = trilha.atual;
-  if (!atual) return <p className="mt-3 text-[13px] text-cinza">Todas as etapas foram concluídas.</p>;
+  if (!atual) return avisarConcluidas ? <p className="mt-3 text-[13px] text-cinza">Todas as etapas foram concluídas.</p> : null;
   return (
     <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-controle border border-linha bg-papel px-3 py-2.5 text-[13px]">
       <span className="text-cinza">{rotulo}</span>
@@ -77,8 +77,11 @@ function EtapaAtual({ trilha, rotulo }: { trilha: TrilhaDeEtapas; rotulo: string
   );
 }
 
-/** Trilha do cartão do Painel e do detalhe. Mais de 6 etapas viram contagem com barra. */
-export function TrilhaDoProjeto({ trilha }: { trilha: TrilhaDeEtapas }) {
+/**
+ * Trilha do cartão do Painel e do detalhe. Mais de 6 etapas viram contagem com barra. Sem `avisarConcluidas` (cartão da
+ * página Projetos, como no protótipo), o projeto com tudo concluído fica só com a trilha.
+ */
+export function TrilhaDoProjeto({ trilha, avisarConcluidas = true }: { trilha: TrilhaDeEtapas; avisarConcluidas?: boolean }) {
   if (trilha.modo === "vazia") return <p className="text-[13px] text-cinza">Etapas ainda não definidas.</p>;
   if (trilha.modo === "resumo") {
     const percentual = Math.round((trilha.concluidas / trilha.total) * 100);
@@ -94,7 +97,7 @@ export function TrilhaDoProjeto({ trilha }: { trilha: TrilhaDeEtapas }) {
           </div>
           <span className="tabular-nums text-cinza">{percentual}%</span>
         </div>
-        <EtapaAtual trilha={trilha} rotulo="Em andamento:" />
+        <EtapaAtual trilha={trilha} rotulo="Em andamento:" avisarConcluidas={avisarConcluidas} />
       </div>
     );
   }
@@ -103,14 +106,15 @@ export function TrilhaDoProjeto({ trilha }: { trilha: TrilhaDeEtapas }) {
       <ol aria-label="Etapas" className="flex flex-col md:flex-row">
         {trilha.etapas.map((etapa, indice) => <Passo key={etapa.id} etapa={etapa} primeiro={indice === 0} />)}
       </ol>
-      <EtapaAtual trilha={trilha} rotulo="Etapa atual:" />
+      <EtapaAtual trilha={trilha} rotulo="Etapa atual:" avisarConcluidas={avisarConcluidas} />
     </div>
   );
 }
 
-/** Tabela de etapas do detalhe. Vira lista no celular. */
-export function TabelaDeEtapas({ trilha }: { trilha: TrilhaDeEtapas }) {
-  if (trilha.total === 0) return <p className="px-5 py-6 text-sm text-cinza">Etapas ainda não definidas.</p>;
+/** Tabela de etapas do detalhe. Vira lista no celular. `compacta`: a do cartão da página Projetos (protótipo cliente/02-projetos). */
+export function TabelaDeEtapas({ trilha, compacta = false }: { trilha: TrilhaDeEtapas; compacta?: boolean }) {
+  if (trilha.total === 0) return <p className={`${compacta ? "px-3 py-3 text-[13px]" : "px-5 py-6 text-sm"} text-cinza`}>Etapas ainda não definidas.</p>;
+  if (compacta) return <TabelaCompacta trilha={trilha} />;
   const quando = (etapa: Etapa) => etapa.status === "CONCLUIDO"
     ? (etapa.concluidaEm ? `Concluída em ${dia(etapa.concluidaEm)}` : "")
     : (etapa.prazo ? `Prevista para ${dia(etapa.prazo)}` : "Sem data prevista");
@@ -137,6 +141,57 @@ export function TabelaDeEtapas({ trilha }: { trilha: TrilhaDeEtapas }) {
               <td className={`break-words px-5 py-3 ${etapa.atual ? "font-semibold" : ""}`}><span className="tabular-nums text-faint">{indice + 1}.</span> {etapa.nome}</td>
               <td className="px-5 py-3"><span className={`whitespace-nowrap rounded-selo px-2 py-px text-xs font-semibold ${ESTILO_SITUACAO[etapa.situacao]}`}>{etapa.situacao}</span></td>
               <td className="px-5 py-3 tabular-nums text-cinza">{quando(etapa)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  );
+}
+
+/**
+ * Tabela do cartão aberto da página Projetos, como no protótipo: linhas baixas, sem numeração, "Concluída" em texto verde
+ * e as etapas que ainda não começaram em cinza claro. Com mais de 6 etapas, a coluna vira "Entrega".
+ */
+function TabelaCompacta({ trilha }: { trilha: TrilhaDeEtapas }) {
+  const rotulo = trilha.modo === "resumo" ? "Entrega" : "Etapa";
+  const quando = (etapa: Etapa) => etapa.status === "CONCLUIDO"
+    ? (etapa.concluidaEm ? `Concluída em ${dia(etapa.concluidaEm)}` : "")
+    : (etapa.prazo ? `Prevista para ${dia(etapa.prazo)}` : "Sem data prevista");
+  const aSeguir = (etapa: Etapa) => etapa.situacao === "A seguir";
+  const situacao = (etapa: Etapa) => etapa.situacao === "Concluída"
+    ? <span className="font-medium text-verde-esc">Concluída</span>
+    : aSeguir(etapa)
+      ? <span className="text-faint">A seguir</span>
+      : <span className={`inline-block rounded-selo px-2 py-px text-xs font-semibold ${ESTILO_SITUACAO[etapa.situacao]}`}>{etapa.situacao}</span>;
+  const nome = (etapa: Etapa) => `break-words ${etapa.atual ? "font-semibold text-ink" : aSeguir(etapa) ? "text-faint" : "text-ink"}`;
+  return (
+    <>
+      <ul className="text-[13px] md:hidden">
+        {trilha.etapas.map((etapa) => (
+          <li key={etapa.id} className="border-t border-linha px-3 py-2.5 first:border-t-0">
+            <div className="flex items-start justify-between gap-3">
+              <p className={`min-w-0 ${nome(etapa)}`}>{etapa.nome}</p>
+              <span className="shrink-0">{situacao(etapa)}</span>
+            </div>
+            {quando(etapa) && <p className="mt-0.5 text-xs tabular-nums text-cinza">{quando(etapa)}</p>}
+          </li>
+        ))}
+      </ul>
+      <table className="hidden w-full text-left text-[13px] md:table">
+        <thead className="bg-cabecalho text-[11.5px] text-cinza">
+          <tr>
+            <th scope="col" className="px-2.5 py-2 font-semibold">{rotulo}</th>
+            <th scope="col" className="px-2.5 py-2 font-semibold">Situação</th>
+            <th scope="col" className="px-2.5 py-2 font-semibold">Data</th>
+          </tr>
+        </thead>
+        <tbody>
+          {trilha.etapas.map((etapa) => (
+            <tr key={etapa.id} className="border-t border-linha align-top">
+              <td className={`px-2.5 py-2 ${nome(etapa)}`}>{etapa.nome}</td>
+              <td className="px-2.5 py-2">{situacao(etapa)}</td>
+              <td className="px-2.5 py-2 tabular-nums text-cinza">{quando(etapa)}</td>
             </tr>
           ))}
         </tbody>

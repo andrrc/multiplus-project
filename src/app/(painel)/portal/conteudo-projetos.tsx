@@ -22,7 +22,7 @@ export async function ConteudoProjetos({ leitura, parametros, rotas }: {
   parametros: { situacao?: string | string[]; unidade?: string | string[] };
   rotas: RotasPortal;
 }) {
-  const { projetos, unidades, unidadeId, unidadeIndisponivel, responsaveis } = await carregarProjetosPortal(leitura, parametros.unidade);
+  const { projetos, unidades, unidadeId, unidadeIndisponivel, responsaveis, empresa } = await carregarProjetosPortal(leitura, parametros.unidade);
   const filtro = interpretarFiltroProjetosPortal(parametros.situacao);
   const projetosDaVisao = `${rotas.base}/projetos`;
   const contagem = contarProjetosPorFiltro(projetos);
@@ -32,7 +32,7 @@ export async function ConteudoProjetos({ leitura, parametros, rotas }: {
     <div className="w-full max-w-[1280px]">
       <div className="mb-6 min-w-0">
         <h1 className="text-2xl">Projetos</h1>
-        <p className="mt-1 text-sm text-cinza">Todos os projetos da sua empresa com a Múltiplus, com as etapas e quem está com cada uma.</p>
+        <p className="mt-1 break-words text-sm text-cinza">Todos os projetos da {empresa ?? "sua empresa"} com a Múltiplus.</p>
       </div>
 
       <SeletorDeUnidade acao={projetosDaVisao} unidades={unidades} unidadeId={unidadeId} situacao={filtro} />
@@ -46,7 +46,7 @@ export async function ConteudoProjetos({ leitura, parametros, rotas }: {
         <Vazio titulo={unidadeId ? "Nenhum projeto nesta unidade." : "Nenhum projeto cadastrado ainda."} descricao="Quando houver projetos, o andamento aparece aqui." />
       ) : (
         <>
-          <div role="group" aria-label="Situação dos projetos" className="mb-3 inline-flex overflow-hidden rounded-controle border border-linha-forte bg-branco max-md:flex max-md:w-full">
+          <div role="group" aria-label="Situação dos projetos" className="inline-flex overflow-hidden rounded-controle border border-linha-forte bg-branco max-md:flex max-md:w-full">
             {ROTULOS_FILTRO_PROJETOS_PORTAL.map(([valor, rotulo]) => (
               <Link
                 key={valor}
@@ -59,6 +59,8 @@ export async function ConteudoProjetos({ leitura, parametros, rotas }: {
               </Link>
             ))}
           </div>
+
+          <p className="mb-2.5 mt-3 text-[13px] tabular-nums text-cinza">{daLista.length} {daLista.length === 1 ? "projeto" : "projetos"}</p>
 
           {daLista.length === 0 ? (
             <Vazio

@@ -77,7 +77,7 @@ function ItemDocumentos({ link }: { link: NonNullable<LinkDocumentos> }) {
 
 export function NavegacaoPainel({ perfil, naoLidas = 0, linkDocumentos }: { perfil: Perfil; naoLidas?: number; linkDocumentos?: LinkDocumentos }) {
   const itens = menuDoPerfil(perfil).filter((item) => !ROTAS_FORA_DA_LISTA.has(item.href));
-  const grupos = perfil === "ADMIN" ? gruposAdmin : perfil === "CLIENTE" ? [{ titulo: "Acompanhamento", rotas: ["/portal", "/portal/relatorios"] }] : gruposEquipe;
+  const grupos = perfil === "ADMIN" ? gruposAdmin : perfil === "CLIENTE" ? [{ titulo: "Acompanhamento", rotas: ["/portal", "/portal/projetos", "/portal/relatorios"] }] : gruposEquipe;
   const porHref = new Map(itens.map((item) => [item.href, item]));
   const soltos = itens.filter((item) => !grupos.some((grupo) => grupo.rotas.includes(item.href)));
   // Sub-rota com item próprio (ex.: /portal/relatorios) não acende o item pai (/portal).

@@ -66,7 +66,8 @@ export function ListaDeProjetos({ titulo, acao, projetos, responsaveis, filtro, 
   // A região leva o nome do título, para quem navega por regiões com leitor de tela.
   return (
     <div role="region" aria-label={titulo}>
-      <Cartao titulo={titulo} acao={acao} semMargem>
+      {/* Na página Projetos a lista não tem título, como no protótipo; a região continua com o nome para o leitor de tela. */}
+      <Cartao titulo={expansivel ? undefined : titulo} acao={acao} semMargem>
         <ul>
           {projetos.map((projeto, indice) => {
             const nomes = responsaveis.get(projeto.id) ?? [];
@@ -77,13 +78,20 @@ export function ListaDeProjetos({ titulo, acao, projetos, responsaveis, filtro, 
                   <h3 className="text-[15px] font-semibold">
                     <Link href={detalhe} className={`break-words hover:text-azul-esc ${expansivel ? "" : "before:absolute before:inset-0 before:content-['']"}`}>{projeto.nome}</Link>
                   </h3>
-                  <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-cinza">
-                    <span className="tabular-nums text-faint">{codigoProjeto(projeto.cliente.numeroIdentificacao, projeto.numeroLocal)}</span>
-                    <StatusPonto status={projeto.status}>{status[projeto.status] ?? projeto.status}</StatusPonto>
-                    {projeto.unidade && <span className="break-words">{projeto.unidade.nome}</span>}
-                  </p>
-                  {nomes.length > 0 && <p className="mt-1 break-words text-xs text-cinza">Responsável: {nomes.join(", ")}</p>}
-                  <p className="mt-1 text-xs text-cinza">Última atualização: <span className="tabular-nums">{descreverAtualizacao(projeto.ultimaAtualizacao)}</span></p>
+                  {expansivel ? (
+                    // Página Projetos, como no protótipo: só "Unidade · Responsável", sem código, status e última atualização.
+                    <LinhaUnidadeResponsavel unidade={projeto.unidade?.nome} nomes={nomes} />
+                  ) : (
+                    <>
+                      <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-cinza">
+                        <span className="tabular-nums text-faint">{codigoProjeto(projeto.cliente.numeroIdentificacao, projeto.numeroLocal)}</span>
+                        <StatusPonto status={projeto.status}>{status[projeto.status] ?? projeto.status}</StatusPonto>
+                        {projeto.unidade && <span className="break-words">{projeto.unidade.nome}</span>}
+                      </p>
+                      {nomes.length > 0 && <p className="mt-1 break-words text-xs text-cinza">Responsável: {nomes.join(", ")}</p>}
+                      <p className="mt-1 text-xs text-cinza">Última atualização: <span className="tabular-nums">{descreverAtualizacao(projeto.ultimaAtualizacao)}</span></p>
+                    </>
+                  )}
                 </div>
                 <div className="min-w-0">
                   <div className="h-1.5 overflow-hidden rounded-full bg-linha" role="img" aria-label={projeto.conclusao.total ? `${projeto.conclusao.concluidas} de ${projeto.conclusao.total} tarefas concluídas` : "Sem tarefas ativas"}>
@@ -92,12 +100,16 @@ export function ListaDeProjetos({ titulo, acao, projetos, responsaveis, filtro, 
                   <p className="mt-1.5 text-xs tabular-nums text-cinza">{projeto.conclusao.percentual === null ? "Sem tarefas ativas" : `${projeto.conclusao.percentual}% · ${projeto.conclusao.concluidas} de ${projeto.conclusao.total} tarefas`}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 md:flex-col md:items-end md:gap-1">
-                  <span className="text-[13px] tabular-nums text-ink">{data(projeto.dataPrevistaConclusao) ?? "Sem previsão"}</span>
+                  {expansivel ? (
+                    <span className="text-[13px] tabular-nums text-cinza">{projeto.dataPrevistaConclusao ? `Prazo ${data(projeto.dataPrevistaConclusao)}` : "Sem previsão"}</span>
+                  ) : (
+                    <span className="text-[13px] tabular-nums text-ink">{data(projeto.dataPrevistaConclusao) ?? "Sem previsão"}</span>
+                  )}
                   <IndicadorSemaforoProjeto prazo={projeto.dataPrevistaConclusao} status={projeto.status} />
                 </div>
                 {expansivel ? (
                   <div className="min-w-0 md:col-span-3">
-                    <TrilhaDoProjeto trilha={projeto.trilha} />
+                    <TrilhaDoProjeto trilha={projeto.trilha} avisarConcluidas={false} />
                     {/* Como no protótipo, o primeiro projeto da lista já vem aberto. */}
                     <DetalhesDoProjeto projeto={projeto} detalhe={detalhe} abertoAoCarregar={indice === 0} />
                   </div>
@@ -124,6 +136,16 @@ export function ListaDeProjetos({ titulo, acao, projetos, responsaveis, filtro, 
   );
 }
 
+/** "Unidade Itapetininga · Responsável: André Vieira", como no protótipo. A unidade padrão já se chama "Unidade principal". */
+function LinhaUnidadeResponsavel({ unidade, nomes }: { unidade?: string; nomes: string[] }) {
+  const partes = [
+    unidade ? (/^unidade\b/i.test(unidade) ? unidade : `Unidade ${unidade}`) : null,
+    nomes.length > 0 ? `Responsável: ${nomes.join(", ")}` : null,
+  ].filter(Boolean);
+  if (partes.length === 0) return null;
+  return <p className="mt-0.5 break-words text-[12.5px] text-cinza">{partes.join(" · ")}</p>;
+}
+
 /** Parte que abre e fecha no cartão da página Projetos: etapas (ou entregas) à esquerda e atualizações à direita. */
 function DetalhesDoProjeto({ projeto, detalhe, abertoAoCarregar }: { projeto: ProjetoDoPortal; detalhe: string; abertoAoCarregar: boolean }) {
   const entregas = projeto.trilha.modo === "resumo";
@@ -138,7 +160,7 @@ function DetalhesDoProjeto({ projeto, detalhe, abertoAoCarregar }: { projeto: Pr
         <section aria-label={entregas ? "Entregas" : "Etapas"} className="min-w-0">
           <h4 className="mb-2 text-[13px] font-semibold">{entregas ? "Entregas" : "Etapas"}</h4>
           <div className="overflow-hidden rounded-controle border border-linha">
-            <TabelaDeEtapas trilha={projeto.trilha} />
+            <TabelaDeEtapas trilha={projeto.trilha} compacta />
           </div>
         </section>
         <section aria-label="Atualizações da Múltiplus" className="min-w-0">
