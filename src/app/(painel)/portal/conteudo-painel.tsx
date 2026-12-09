@@ -14,7 +14,7 @@ import type { ContextoUsuario } from "@/lib/prisma-app";
 import { carregarPainelPortal } from "@/lib/portal-cliente";
 import { buscarPastasDriveDoCliente } from "@/lib/pasta-drive";
 import { pastasDaUnidade } from "@/lib/pasta-drive-regras";
-import { hrefPainelPortal, hrefPortalProjetos, projetoNoFiltroPortal, type RotasPortal } from "@/lib/portal-filtro-projetos";
+import { hrefPainelPortal, hrefPortalProjetos, projetoNoFiltroPortal, ROTAS_DO_PORTAL, type RotasPortal } from "@/lib/portal-filtro-projetos";
 import { botaoSecundario } from "@/ui/botoes";
 import { Vazio } from "@/ui/lista";
 import { LinhaDoTempo, PrecisaDeVoces, SeusConsultores, SituacaoGeralDoPainel } from "./blocos-painel";
@@ -39,6 +39,9 @@ export async function ConteudoPainel({ leitura, unidade, rotas, titulo }: {
   // Com todas as unidades e mais de uma cadastrada, cada linha diz de qual unidade é.
   const mostrarUnidade = !unidadeId && unidades.length > 1;
   const relatorios = `${rotas.base}/relatorios`;
+  // No portal do cliente, o seletor de unidade e "Gerar relatório" ficam na barra superior (protótipo cliente/01-painel).
+  // No "Ver como o cliente" a barra é a da administração, então eles continuam no conteúdo.
+  const barraNoTopo = rotas.base === ROTAS_DO_PORTAL.base;
   const hrefRelatorio = (secao: string) => {
     const busca = new URLSearchParams({ montado: "1", secao });
     if (unidadeId) busca.set("unidade", unidadeId);
@@ -57,12 +60,14 @@ export async function ConteudoPainel({ leitura, unidade, rotas, titulo }: {
           <h1 className="text-2xl">{titulo}</h1>
           <p className="mt-1 text-sm text-cinza">Acompanhamento dos seus projetos{ultima ? ` · atualizado em ${descreverAtualizacao(ultima)}` : ""}.</p>
         </div>
-        <Link href={unidadeId ? `${relatorios}?unidade=${encodeURIComponent(unidadeId)}` : relatorios} className={`${botaoSecundario} max-sm:w-full`}>
-          Gerar relatório
-        </Link>
+        {!barraNoTopo && (
+          <Link href={unidadeId ? `${relatorios}?unidade=${encodeURIComponent(unidadeId)}` : relatorios} className={`${botaoSecundario} max-sm:w-full`}>
+            Gerar relatório
+          </Link>
+        )}
       </div>
 
-      <SeletorDeUnidade acao={rotas.base} unidades={unidades} unidadeId={unidadeId} />
+      {!barraNoTopo && <SeletorDeUnidade acao={rotas.base} unidades={unidades} unidadeId={unidadeId} />}
 
       {unidadeIndisponivel ? (
         <div>

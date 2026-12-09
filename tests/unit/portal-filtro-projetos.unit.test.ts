@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import {
   contarProjetosPorFiltro, hrefPainelPortal, hrefPortalProjetos, interpretarFiltroProjetosPortal, projetoNoFiltroPortal,
-  redirecionamentoDoFiltroAntigo, ROTAS_DO_PORTAL, rotasDaVisao,
+  redirecionamentoDoFiltroAntigo, ROTAS_DO_PORTAL, rotasDaVisao, rotuloDaUnidade,
 } from "@/lib/portal-filtro-projetos";
 
 describe("interpretarFiltroProjetosPortal", () => {
@@ -79,5 +79,14 @@ describe("rotas do Ver como o cliente (Fase 5.5)", () => {
     expect(hrefPortalProjetos("todos", "filial", undefined, rotas.base)).toBe("/clientes/cli%261/como-cliente/projetos?situacao=todos&unidade=filial");
     expect(hrefPortalProjetos("andamento", undefined, "p1", rotas.base)).toBe("/clientes/cli%261/como-cliente/p1");
     expect(hrefPainelPortal("filial", rotas.base)).toBe("/clientes/cli%261/como-cliente?unidade=filial");
+  });
+});
+
+describe("rotuloDaUnidade", () => {
+  it("põe \"Unidade\" na frente do nome, como no protótipo, sem repetir na unidade padrão", () => {
+    expect(rotuloDaUnidade("Itapetininga")).toBe("Unidade Itapetininga");
+    expect(rotuloDaUnidade("Unidade principal")).toBe("Unidade principal");
+    expect(rotuloDaUnidade("unidade Tatuí")).toBe("unidade Tatuí");
+    expect(rotuloDaUnidade("Unidades Reunidas")).toBe("Unidade Unidades Reunidas");
   });
 });

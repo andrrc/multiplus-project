@@ -89,8 +89,10 @@ test("admin cadastra uma unidade e cliente filtra o resumo e os projetos em 375 
     await entrar(portal, tokenCliente);
     await expect(portal).toHaveURL(/\/portal$/);
     await expect(portal.getByText("1 de 2 obrigações em dia")).toBeVisible();
-    await portal.getByRole("combobox", { name: "Unidade", exact: true }).selectOption({ label: "Filial Leste" });
-    await portal.getByRole("button", { name: "Aplicar" }).click();
+    // O seletor fica na barra superior, como no protótipo, e filtra assim que a unidade é escolhida.
+    const seletor = portal.getByRole("banner").getByRole("combobox", { name: "Unidade", exact: true });
+    await aguardarHidratacao(seletor);
+    await seletor.selectOption({ label: "Unidade Filial Leste" });
     await expect(portal).toHaveURL(new RegExp(`unidade=${unidadeId}`));
     await expect(portal.getByText("1 de 1 obrigações em dia")).toBeVisible();
     await expect(portal.getByRole("link", { name: "Projeto da principal" })).toHaveCount(0);

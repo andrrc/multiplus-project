@@ -15,6 +15,7 @@ export function CascaPainel({
   rodape,
   acoes,
   busca,
+  barra,
   children,
 }: {
   navegacao: ReactNode;
@@ -23,6 +24,11 @@ export function CascaPainel({
   acoes?: ReactNode;
   /** Campo de busca geral: na barra no desktop; no celular a barra leva um atalho para `/busca`. */
   busca?: ReactNode;
+  /**
+   * Barra própria do cliente (seletor de unidade e "Gerar relatório", protótipos cliente/01 a 03), no lugar da logo, da
+   * busca e das ações, no celular e no desktop.
+   */
+  barra?: ReactNode;
   children: ReactNode;
 }) {
   const [aberto, setAberto] = useState(false);
@@ -67,7 +73,7 @@ export function CascaPainel({
       </aside>
 
       <div className="flex min-w-0 flex-col">
-        <header className={`sticky top-0 z-10 flex h-16 items-center gap-4 border-b border-linha bg-branco px-4 sm:px-8 ${acoes || busca ? "" : "lg:hidden"}`}>
+        <header className={`sticky top-0 z-10 flex h-16 items-center gap-4 border-b border-linha bg-branco px-4 sm:px-8 ${acoes || busca || barra ? "" : "lg:hidden"}`}>
           <button
             type="button"
             onClick={() => setAberto((atual) => !atual)}
@@ -78,16 +84,22 @@ export function CascaPainel({
             <span className="sr-only">Abrir menu</span>
             <IconeMenu />
           </button>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo-multiplus.png" alt="Múltiplus" width={125} height={34} className="lg:hidden" />
-          {busca && <div className="hidden w-full max-w-[420px] lg:block">{busca}</div>}
-          <span className="flex-1" />
-          {busca && (
-            <Link href="/busca" aria-label="Buscar no sistema" className="flex h-11 w-11 items-center justify-center rounded-controle text-ink hover:bg-papel lg:hidden">
-              <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-            </Link>
+          {barra ? (
+            <div className="flex min-w-0 flex-1 items-center gap-3">{barra}</div>
+          ) : (
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/logo-multiplus.png" alt="Múltiplus" width={125} height={34} className="lg:hidden" />
+              {busca && <div className="hidden w-full max-w-[420px] lg:block">{busca}</div>}
+              <span className="flex-1" />
+              {busca && (
+                <Link href="/busca" aria-label="Buscar no sistema" className="flex h-11 w-11 items-center justify-center rounded-controle text-ink hover:bg-papel lg:hidden">
+                  <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+                </Link>
+              )}
+              {acoes}
+            </>
           )}
-          {acoes}
         </header>
 
         <main className="min-w-0 flex-1 overflow-x-hidden bg-papel px-4 pt-5 pb-12 sm:px-8 lg:pt-8 lg:pb-16">

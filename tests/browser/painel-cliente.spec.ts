@@ -141,6 +141,9 @@ test("o Painel mostra só os em andamento e a página Projetos filtra, inclusive
   // O menu do cliente segue o protótipo: Painel, Projetos e Relatórios, no mesmo grupo e nessa ordem.
   const menu = page.getByRole("complementary", { name: "Menu principal" });
   await expect(menu.getByRole("link").filter({ hasText: /^(Painel|Projetos|Relatórios)$/ })).toHaveText(["Painel", "Projetos", "Relatórios"]);
+  // O grupo do menu leva o nome da empresa, e "Gerar relatório" fica na barra superior.
+  await expect(menu.getByText(`Empresa Painel ${sufixo}`, { exact: true })).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("link", { name: "Gerar relatório" })).toHaveAttribute("href", "/portal/relatorios");
   await expect(page.getByRole("link", { name: "Projetos", exact: true }).first()).toHaveAttribute("href", "/portal/projetos");
   await lista.getByRole("link", { name: `Licença ${sufixo}`, exact: true }).click();
   await expect(page.getByRole("heading", { name: `Licença ${sufixo}`, level: 1 })).toBeVisible();

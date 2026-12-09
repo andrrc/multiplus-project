@@ -60,6 +60,26 @@ export async function listarProjetosPortal(ctx: ContextoUsuario) {
   return (await carregarPainelPortal(ctx)).projetos;
 }
 
+/**
+ * Menu e barra superior do cliente (protótipos cliente/01 a 04): o nome da empresa no grupo do menu, o cargo no rodapé
+ * e as unidades do seletor da barra. Lido com a sessão do próprio cliente, como as demais páginas do portal.
+ */
+export async function carregarShellDoCliente(ctx: ContextoUsuario) {
+  exigirCliente(ctx);
+  return comContextoDeUsuario(ctx, async (tx) => {
+    const usuario = await tx.usuario.findUnique({
+      where: { id: ctx.usuarioId },
+      select: { cargo: true, clienteId: true, cliente: { select: { razaoSocial: true } } },
+    });
+    const unidades = usuario?.clienteId ? await tx.unidadeCliente.findMany({
+      where: { clienteId: usuario.clienteId, ativo: true },
+      select: { id: true, nome: true },
+      orderBy: [{ principal: "desc" }, { nome: "asc" }, { id: "asc" }],
+    }) : [];
+    return { empresa: usuario?.cliente?.razaoSocial ?? null, cargo: usuario?.cargo?.trim() || null, unidades };
+  });
+}
+
 /** Nomes das unidades ativas da empresa do cliente logado, para "O que você acessa" em Meu perfil. */
 export async function listarUnidadesDoClienteLogado(ctx: ContextoUsuario) {
   exigirCliente(ctx);

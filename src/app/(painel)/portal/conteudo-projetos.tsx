@@ -11,6 +11,7 @@ import type { ContextoUsuario } from "@/lib/prisma-app";
 import { carregarProjetosPortal } from "@/lib/portal-cliente";
 import {
   contarProjetosPorFiltro, hrefPortalProjetos, interpretarFiltroProjetosPortal, projetoNoFiltroPortal, ROTULOS_FILTRO_PROJETOS_PORTAL, type RotasPortal,
+  ROTAS_DO_PORTAL,
 } from "@/lib/portal-filtro-projetos";
 import { Vazio } from "@/ui/lista";
 import { ListaDeProjetos, SeletorDeUnidade } from "./lista-projetos";
@@ -35,7 +36,8 @@ export async function ConteudoProjetos({ leitura, parametros, rotas }: {
         <p className="mt-1 break-words text-sm text-cinza">Todos os projetos da {empresa ?? "sua empresa"} com a Múltiplus.</p>
       </div>
 
-      <SeletorDeUnidade acao={projetosDaVisao} unidades={unidades} unidadeId={unidadeId} situacao={filtro} />
+      {/* No portal do cliente o seletor fica na barra superior, como no protótipo; no "Ver como o cliente", aqui. */}
+      {rotas.base !== ROTAS_DO_PORTAL.base && <SeletorDeUnidade acao={projetosDaVisao} unidades={unidades} unidadeId={unidadeId} situacao={filtro} />}
 
       {unidadeIndisponivel ? (
         <div>

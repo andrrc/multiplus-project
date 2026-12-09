@@ -237,7 +237,8 @@ export async function ConteudoRelatorios({ leitura, parametros, rotas, geradoPor
               </Campo>
               {unidades.length > 0 && (
                 <Campo label="Unidade">
-                  <select name="unidade" defaultValue={unidade ?? ""} className={inputClass}>
+                  {/* A chave acompanha a unidade escolhida na barra superior, que muda o endereço sem recarregar a página. */}
+                  <select key={unidade ?? ""} name="unidade" defaultValue={unidade ?? ""} className={inputClass}>
                     <option value="">Todas as unidades</option>
                     {unidades.map((item) => <option key={item.id} value={item.id}>{item.nome}</option>)}
                   </select>

@@ -68,3 +68,11 @@ export function contarProjetosPorFiltro(projetos: ReadonlyArray<{ status: string
     todos: projetos.length,
   };
 }
+
+/**
+ * Nome da unidade como nos protótipos do cliente ("Unidade Itapetininga"). A unidade padrão já se chama
+ * "Unidade principal" e não ganha o prefixo de novo.
+ */
+export function rotuloDaUnidade(nome: string) {
+  return /^unidade\b/i.test(nome.trim()) ? nome : `Unidade ${nome}`;
+}

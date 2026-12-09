@@ -75,9 +75,15 @@ function ItemDocumentos({ link }: { link: NonNullable<LinkDocumentos> }) {
   );
 }
 
-export function NavegacaoPainel({ perfil, naoLidas = 0, linkDocumentos }: { perfil: Perfil; naoLidas?: number; linkDocumentos?: LinkDocumentos }) {
+/** `tituloDoCliente`: o nome da empresa no grupo do menu do cliente, como no protótipo; sem ele, "Acompanhamento". */
+export function NavegacaoPainel({ perfil, naoLidas = 0, linkDocumentos, tituloDoCliente }: {
+  perfil: Perfil;
+  naoLidas?: number;
+  linkDocumentos?: LinkDocumentos;
+  tituloDoCliente?: string | null;
+}) {
   const itens = menuDoPerfil(perfil).filter((item) => !ROTAS_FORA_DA_LISTA.has(item.href));
-  const grupos = perfil === "ADMIN" ? gruposAdmin : perfil === "CLIENTE" ? [{ titulo: "Acompanhamento", rotas: ["/portal", "/portal/projetos", "/portal/relatorios"] }] : gruposEquipe;
+  const grupos = perfil === "ADMIN" ? gruposAdmin : perfil === "CLIENTE" ? [{ titulo: tituloDoCliente || "Acompanhamento", rotas: ["/portal", "/portal/projetos", "/portal/relatorios"] }] : gruposEquipe;
   const porHref = new Map(itens.map((item) => [item.href, item]));
   const soltos = itens.filter((item) => !grupos.some((grupo) => grupo.rotas.includes(item.href)));
   // Sub-rota com item próprio (ex.: /portal/relatorios) não acende o item pai (/portal).
@@ -93,7 +99,7 @@ export function NavegacaoPainel({ perfil, naoLidas = 0, linkDocumentos }: { perf
         if (!encontrados.length) return null;
         return (
           <div key={grupo.titulo} className="mt-[18px] first:mt-1">
-            <p className="px-3 pb-1.5 font-[family-name:var(--font-interface)] text-[11px] font-semibold uppercase tracking-[0.08em] text-menu-grupo">
+            <p className="break-words px-3 pb-1.5 font-[family-name:var(--font-interface)] text-[11px] font-semibold uppercase tracking-[0.08em] text-menu-grupo">
               {grupo.titulo}
             </p>
             <div className="flex flex-col gap-0.5">
