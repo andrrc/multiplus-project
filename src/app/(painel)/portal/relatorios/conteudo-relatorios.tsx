@@ -39,7 +39,8 @@ const CSS_IMPRESSAO = `
    desenho, com os mesmos textos (relatorio-cliente-regras). No celular as tabelas viram lista, sem rolagem lateral. */
 
 function TituloSecao({ numero, secao }: { numero: number; secao: SecaoRelatorio }) {
-  return <h3 className="mb-2 text-[13px] font-semibold tracking-[0.01em] text-tinta">{numero}. {ROTULO_SECAO[secao]}</h3>;
+  // A margem de h1–h4 é zerada fora de @layer no globals.css e venceria o `mb-*`; o respiro vem do padding.
+  return <h3 className="pb-2 text-[13px] font-semibold text-tinta">{numero}. {ROTULO_SECAO[secao]}</h3>;
 }
 
 function SemItens({ children }: { children: string }) {

@@ -176,7 +176,8 @@ A leitura usa o cadastro autorizado da sessão. As unidades retornam id e nome, 
 
 | Data | Commit | Alteração |
 |---|---|---|
-| 2026-12-09 | este commit | Relatórios como o protótipo `cliente/03-relatorios`, na prévia e no PDF: cabeçalho sem a faixa escura, situação geral em 4 quadros, tabelas com cabeçalho cinza e "Com quem" em texto, responsável "Nome (Cargo)", entregas e vencimentos em lista curta, período com os dias, cartões da montagem com cabeçalho, ícone no "Baixar PDF". |
+| 2026-12-09 | este commit | Prévia do relatório: respiro entre o título de cada seção e o conteúdo, como no protótipo (a margem do título era zerada pelo `globals.css`). |
+| 2026-12-09 | 09f8910 | Relatórios como o protótipo `cliente/03-relatorios`, na prévia e no PDF: cabeçalho sem a faixa escura, situação geral em 4 quadros, tabelas com cabeçalho cinza e "Com quem" em texto, responsável "Nome (Cargo)", entregas e vencimentos em lista curta, período com os dias, cartões da montagem com cabeçalho, ícone no "Baixar PDF". |
 | 2026-12-09 | a31452b | Barra superior do cliente com o seletor de unidade e "Gerar relatório"; nome da empresa no grupo do menu; cargo no rodapé; cartão do Painel e de Projetos sem a barra de tarefas duplicada. |
 | 2026-12-09 | b7ffe83 | Página Projetos mais perto do protótipo: subtítulo com a empresa, contagem, lista sem título, "Unidade · Responsável", "Prazo", tabela compacta; correção do menu do cliente (Projetos fora do grupo e com o ícone errado). |
 | 2026-12-09 | e274029 | Página Projetos: "Ver etapas e atualizações" abre o cartão no lugar, com a tabela de etapas e as atualizações, como no protótipo; antes levava ao detalhe e o cartão mostrava só a última atualização. |
