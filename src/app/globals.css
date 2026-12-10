@@ -110,18 +110,20 @@ body {
   line-height: 1.5;
 }
 
-h1,
-h2,
-h3,
-h4 {
-  font-family: var(--font-interface), "Helvetica Neue", sans-serif;
-  font-weight: 600;
-  line-height: 1.14;
-  letter-spacing: -0.021em;
-  margin: 0;
-}
-
 @layer base {
+  /* Na camada base (09/12/2026): fora dela, esta regra vencia os utilitários e anulava mt-*, mb-*,
+     tracking-* e leading-* dos títulos em todo o sistema. */
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-interface), "Helvetica Neue", sans-serif;
+    font-weight: 600;
+    line-height: 1.14;
+    letter-spacing: -0.021em;
+    margin: 0;
+  }
+
   /* Mantém os controles nativos alinhados à tipografia definida pelo sistema. */
   button,
   input,
