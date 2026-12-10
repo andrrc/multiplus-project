@@ -250,11 +250,11 @@ test("3. equipe interna: vê o projeto, cria e começa uma subtarefa e comenta",
   // Duas atualizações na tarefa: uma liberada ao cliente e outra só da equipe.
   for (const [texto, visivel] of [[TEXTO_CLIENTE, true], [TEXTO_INTERNO, false]] as const) {
     await page.goto(`/minhas-tarefas/${tarefaId}`);
-    const campo = page.getByPlaceholder("Escreva uma atualização para este item").last();
+    const campo = page.getByRole("textbox", { name: "Escrever atualização" }).last();
     await aguardarHidratacao(campo);
     await campo.fill(texto);
     if (visivel) await page.getByRole("checkbox", { name: /Visível ao cliente/ }).last().check();
-    await page.getByRole("button", { name: "Publicar comentário" }).last().click();
+    await page.getByRole("button", { name: "Publicar", exact: true }).last().click();
     await expect(page.getByRole("status").filter({ hasText: "Comentário publicado." })).toBeVisible();
     await expect(page.getByText(texto)).toBeVisible();
   }

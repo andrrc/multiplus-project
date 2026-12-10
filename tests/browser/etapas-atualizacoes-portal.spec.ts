@@ -70,11 +70,11 @@ test("a administração publica um comentário visível ao cliente no projeto", 
   await page.setViewportSize({ width: 1280, height: 800 });
   await entrar(page, tokensAdmin[0]);
   await page.goto(`/projetos/${projetoId}`);
-  const campo = page.getByPlaceholder("Escreva uma atualização para este item");
+  const campo = page.getByRole("textbox", { name: "Escrever atualização" });
   await aguardarHidratacao(campo);
   await campo.fill(TEXTO);
   await page.getByRole("checkbox", { name: /Visível ao cliente/ }).check();
-  await page.getByRole("button", { name: "Publicar comentário" }).click();
+  await page.getByRole("button", { name: "Publicar", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Comentário publicado." })).toBeVisible();
   const item = page.getByRole("listitem").filter({ hasText: TEXTO });
   await expect(item.getByText("Visível ao cliente", { exact: true })).toBeVisible();

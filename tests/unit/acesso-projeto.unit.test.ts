@@ -17,12 +17,12 @@ const base = {
 
 describe("montarQuemAcessa", () => {
   it("lista a administração primeiro", () => {
-    expect(montarQuemAcessa(base)).toEqual([{ chave: "usuario:a1", nome: "Talita", descricao: "Administração" }]);
+    expect(montarQuemAcessa(base)).toEqual([{ chave: "usuario:a1", nome: "Talita", descricao: "Administração", perfil: "ADMIN" }]);
   });
 
   it("a equipe atribuída ao projeto aparece como projeto inteiro", () => {
     const lista = montarQuemAcessa({ ...base, atribuicoes: [{ entidadeTipo: "PROJETO", entidadeId: "p1", usuario: { id: "u1", nome: "André", perfil: "ADMIN_INTERNO" } }] });
-    expect(lista[1]).toEqual({ chave: "usuario:u1", nome: "André", descricao: "Equipe Múltiplus · projeto inteiro" });
+    expect(lista[1]).toEqual({ chave: "usuario:u1", nome: "André", descricao: "Equipe Múltiplus · projeto inteiro", perfil: "ADMIN_INTERNO" });
   });
 
   it("o colaborador externo mostra quantas tarefas e subtarefas alcança, sem repetir a pessoa", () => {
@@ -35,7 +35,7 @@ describe("montarQuemAcessa", () => {
       ],
       subtarefasAtribuidas: [{ usuario: carlos }],
     });
-    expect(lista.filter((p) => p.nome === "Carlos")).toEqual([{ chave: "usuario:u2", nome: "Carlos", descricao: "Colaborador externo · 2 tarefas · 1 subtarefa" }]);
+    expect(lista.filter((p) => p.nome === "Carlos")).toEqual([{ chave: "usuario:u2", nome: "Carlos", descricao: "Colaborador externo · 2 tarefas · 1 subtarefa", perfil: "ADMIN_EXTERNO" }]);
   });
 
   it("a equipe vem antes dos externos, em ordem alfabética", () => {
@@ -58,6 +58,7 @@ describe("montarQuemAcessa", () => {
   it("o portal do cliente entra só quando há pessoas com acesso ativo", () => {
     expect(montarQuemAcessa({ ...base, cliente: { razaoSocial: "Indústria Alfa Ltda", pessoasComAcesso: 1 } }).at(-1)).toEqual({
       chave: "portal",
+      perfil: "CLIENTE",
       nome: "Indústria Alfa Ltda",
       descricao: "Portal do cliente · 1 pessoa com acesso",
     });

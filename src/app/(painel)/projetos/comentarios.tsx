@@ -8,7 +8,7 @@ import { retirarComentarioDoPortalAction } from "./actions";
 import { FormularioComentario } from "./formulario-comentario";
 import { ImagemComentario } from "./imagem-comentario";
 import { obterContexto } from "@/server/auth/contexto";
-import { Avatar, Cartao } from "@/ui/cartao";
+import { Avatar, Cartao, corDoAvatarPorNome } from "@/ui/cartao";
 
 function destinoDoLink(link: string): string {
   try {
@@ -37,7 +37,7 @@ function textoComMencoes(texto: string, nomesMencionados: string[]) {
       break;
     }
     if (indiceMaisProximo > cursor) partes.push(texto.slice(cursor, indiceMaisProximo));
-    partes.push(<strong key={`${indiceMaisProximo}-${nomeMaisProximo}`} className="font-semibold text-azul-esc">@{nomeMaisProximo}</strong>);
+    partes.push(<strong key={`${indiceMaisProximo}-${nomeMaisProximo}`} className="rounded-[3px] bg-azul-cl px-[3px] font-medium text-azul-esc">@{nomeMaisProximo}</strong>);
     cursor = indiceMaisProximo + nomeMaisProximo.length + 1;
   }
   return partes;
@@ -48,11 +48,11 @@ export type ComentarioListado = Awaited<ReturnType<typeof listarComentarios>>[nu
 /** Um comentário: autor, data, texto com as menções, imagem e link anexados. Usado na lista da subtarefa e na linha do tempo. */
 export function ItemDeComentario({ comentario, podeRetirarDoPortal = false }: { comentario: ComentarioListado; podeRetirarDoPortal?: boolean }) {
   return (
-      <li className="flex gap-3 border-t border-linha py-4 first:border-t-0">
-        <Avatar nome={comentario.autor.nome} />
+      <li className="flex gap-3 border-t border-linha px-5 py-4 first:border-t-0">
+        <Avatar nome={comentario.autor.nome} cor={corDoAvatarPorNome(comentario.autor.nome)} />
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-baseline gap-x-2 font-[family-name:var(--font-interface)] text-xs text-cinza">
-            <strong className="text-sm font-semibold text-ink">{comentario.autor.nome}</strong>
+          <div className="flex flex-wrap items-baseline gap-x-1.5 font-[family-name:var(--font-interface)] text-[13px] text-cinza">
+            <strong className="font-semibold text-ink">{comentario.autor.nome}</strong>
             <time>{formatarDataHoraBrasilia(comentario.criadoEm)}</time>
             {comentario.visivelCliente && (
               <span className="rounded-selo bg-verde-cl px-1.5 py-px text-[11.5px] font-semibold text-verde-esc">Visível ao cliente</span>
@@ -94,7 +94,7 @@ export async function Comentarios({ alvo, nivel, entidadeId, tarefaId }: { alvo:
   const conteudo = (
     <>
       <FormularioComentario nivel={nivel} entidadeId={entidadeId} tarefaId={tarefaId} usuariosMencionaveis={usuariosMencionaveis} podeMarcarVisivel={podeMarcarVisivelAoCliente(ctx.perfil, alvo)} />
-      {total > 0 && <ol className="px-5">
+      {total > 0 && <ol>
         {comentarios.map((comentario) => <ItemDeComentario key={comentario.id} comentario={comentario} podeRetirarDoPortal={ctx.perfil === "ADMIN"} />)}
       </ol>}
     </>

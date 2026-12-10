@@ -117,7 +117,7 @@ test("o interno vê o que é da equipe, só para leitura, e comenta na tarefa e 
   await expect(page.getByText("Talita Administradora")).toBeVisible();
   const resposta = nome("Resposta do interno na tarefa");
   await page.locator('textarea[name="texto"]:visible').first().fill(resposta);
-  await page.getByRole("button", { name: "Publicar comentário" }).first().click();
+  await page.getByRole("button", { name: "Publicar", exact: true }).first().click();
   await expect(page.getByText(resposta)).toBeVisible();
   expect(await semRolagemLateral(page), "tarefa a 375 px").toBe(true);
 
@@ -126,7 +126,7 @@ test("o interno vê o que é da equipe, só para leitura, e comenta na tarefa e 
   await expect(page.getByText(nome("Comentário da administração no projeto"))).toBeVisible();
   const respostaProjeto = nome("Resposta do interno no projeto");
   await page.locator('textarea[name="texto"]:visible').first().fill(respostaProjeto);
-  await page.getByRole("button", { name: "Publicar comentário" }).first().click();
+  await page.getByRole("button", { name: "Publicar", exact: true }).first().click();
   await expect(page.getByText(respostaProjeto)).toBeVisible();
   expect(await semRolagemLateral(page), "projeto a 375 px").toBe(true);
 

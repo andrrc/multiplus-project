@@ -6,7 +6,8 @@ import { comContextoDeUsuario, type ContextoUsuario } from "@/lib/prisma-app";
  * colaboradores atribuídos a tarefas ou subtarefas dele e o portal do cliente. Só a administração lê isto, pela função
  * e pela RLS (a consulta roda com o contexto do usuário). Não traz e-mail, telefone nem documento de ninguém.
  */
-export type PessoaComAcesso = { chave: string; nome: string; descricao: string };
+/** `perfil` dá a cor do avatar na tela (o portal do cliente entra como CLIENTE). */
+export type PessoaComAcesso = { chave: string; nome: string; descricao: string; perfil: Perfil };
 
 const PAPEL_DO_PERFIL: Record<Perfil, string> = {
   ADMIN: "Administração",
@@ -28,7 +29,7 @@ const plural = (n: number, singular: string, pluralTexto: string) => `${n} ${n =
 
 /** Junta as fontes de acesso numa lista, sem repetir a pessoa que aparece por mais de um caminho. */
 export function montarQuemAcessa(dados: Dados): PessoaComAcesso[] {
-  const lista: PessoaComAcesso[] = dados.administradores.map((a) => ({ chave: `usuario:${a.id}`, nome: a.nome, descricao: PAPEL_DO_PERFIL.ADMIN }));
+  const lista: PessoaComAcesso[] = dados.administradores.map((a) => ({ chave: `usuario:${a.id}`, nome: a.nome, descricao: PAPEL_DO_PERFIL.ADMIN, perfil: "ADMIN" as const }));
   const vistos = new Set(dados.administradores.map((a) => a.id));
 
   const porPessoa = new Map<string, { nome: string; perfil: Perfil; projetoInteiro: boolean; tarefas: Set<string>; subtarefas: number }>();
@@ -56,12 +57,13 @@ export function montarQuemAcessa(dados: Dados): PessoaComAcesso[] {
       if (registro.tarefas.size > 0) partes.push(plural(registro.tarefas.size, "tarefa", "tarefas"));
       if (registro.subtarefas > 0) partes.push(plural(registro.subtarefas, "subtarefa", "subtarefas"));
     }
-    lista.push({ chave: `usuario:${id}`, nome: registro.nome, descricao: partes.join(" · ") });
+    lista.push({ chave: `usuario:${id}`, nome: registro.nome, descricao: partes.join(" · "), perfil: registro.perfil });
   }
 
   if (dados.cliente.pessoasComAcesso > 0) {
     lista.push({
       chave: "portal",
+      perfil: "CLIENTE",
       nome: dados.cliente.razaoSocial,
       descricao: `Portal do cliente · ${plural(dados.cliente.pessoasComAcesso, "pessoa com acesso", "pessoas com acesso")}`,
     });

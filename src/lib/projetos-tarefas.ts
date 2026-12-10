@@ -26,6 +26,7 @@ import { contaDaPessoaComAcesso, exigirResponsavelDoProjeto } from "@/lib/escrit
 import { MENSAGEM_OUTRA_EMPRESA, MENSAGEM_PRESTADOR_INATIVO, MENSAGEM_SEM_EMPRESA, situacaoDoExterno } from "@/lib/empresa-usuario";
 import { subtarefaAberta } from "@/lib/situacao-subtarefa";
 import { ErroUnidadeCliente, OPCOES_UNIDADE, unidadeParaProjeto } from "@/lib/unidades-cliente";
+import { papelDoResponsavel } from "@/lib/projeto-detalhe-regras";
 
 export type DadosProjeto = {
   clienteId: string;
@@ -536,7 +537,7 @@ export async function buscarProjeto(ctx: ContextoUsuario, projetoId: string, inc
         unidade: { select: { id: true, nome: true, ativo: true } },
         tarefas: {
           where: incluirDesativados ? {} : { ativo: true },
-          include: { responsavel: { select: { nome: true } }, responsavelUsuario: { select: { nome: true } }, solicitacoesConclusao: PEDIDO_PENDENTE_PARA_PRAZO, subtarefas: { where: incluirDesativados ? {} : { ativo: true }, include: { solicitacoesConclusao: PEDIDO_PENDENTE_PARA_PRAZO } } },
+          include: { responsavel: { select: { nome: true, temAcesso: true, cargo: true } }, responsavelUsuario: { select: { nome: true, perfil: true } }, solicitacoesConclusao: PEDIDO_PENDENTE_PARA_PRAZO, subtarefas: { where: incluirDesativados ? {} : { ativo: true }, include: { solicitacoesConclusao: PEDIDO_PENDENTE_PARA_PRAZO } } },
           orderBy: [{ prazo: "asc" }, { nome: "asc" }],
         },
         documentos: { where: incluirDesativados ? {} : { ativo: true }, orderBy: { criadoEm: "desc" } },
@@ -549,6 +550,10 @@ export async function buscarProjeto(ctx: ContextoUsuario, projetoId: string, inc
       tarefas: projeto.tarefas.map((tarefa) => ({
         ...tarefa,
         responsavel: tarefa.responsavel ?? tarefa.responsavelUsuario,
+        // Linha de baixo do responsável na lista de tarefas ("Equipe", "Colaborador externo", cargo da pessoa da empresa).
+        papelDoResponsavel: tarefa.responsavel
+          ? papelDoResponsavel({ tipo: "pessoa", temAcesso: tarefa.responsavel.temAcesso, cargo: tarefa.responsavel.cargo })
+          : tarefa.responsavelUsuario ? papelDoResponsavel({ tipo: "usuario", perfil: tarefa.responsavelUsuario.perfil }) : null,
         emConferenciaDesde: emConferenciaDesde(tarefa.solicitacoesConclusao),
         subtarefas: tarefa.subtarefas.map((subtarefa) => ({ ...subtarefa, emConferenciaDesde: emConferenciaDesde(subtarefa.solicitacoesConclusao) })),
       })),

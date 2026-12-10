@@ -111,7 +111,7 @@ test("a linha do tempo mistura comentário e histórico e o filtro separa os doi
   await aguardarHidratacao(texto);
   const comentario = nome("Conferi com o cliente");
   await texto.fill(comentario);
-  await page.getByRole("button", { name: "Publicar comentário" }).click();
+  await page.getByRole("button", { name: "Publicar", exact: true }).click();
 
   const linha = page.locator("section#linha-do-tempo");
   await expect(linha.getByText(comentario)).toBeVisible();

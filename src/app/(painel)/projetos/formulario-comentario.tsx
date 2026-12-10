@@ -6,7 +6,12 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { criarComentarioAction } from "./actions";
 import { inputClass } from "@/ui/campo";
-import { botaoPrimario } from "@/ui/botoes";
+import { botaoPrimarioPequeno } from "@/ui/botoes";
+
+/** Botão discreto da barra do comentário (Link, Imagem, Visível ao cliente), como o `.tool` do protótipo 04-projeto. */
+const FERRAMENTA = "inline-flex min-h-11 items-center gap-1.5 shrink-0 whitespace-nowrap rounded-controle px-2.5 font-[family-name:var(--font-interface)] text-[13px] text-cinza hover:bg-papel hover:text-ink md:min-h-8";
+
+const ALVO_DO_PLACEHOLDER = { projeto: "ao projeto", tarefa: "à tarefa", subtarefa: "à subtarefa" } as const;
 
 async function redimensionarImagem(arquivo: File): Promise<File> {
   if (arquivo.type === "image/webp" && arquivo.size <= 10 * 1024 * 1024) return arquivo;
@@ -44,6 +49,10 @@ export function FormularioComentario({ nivel, entidadeId, tarefaId, usuariosMenc
   const [mencoes, setMencoes] = useState<UsuarioMencionavel[]>([]);
   const [consultaMencao, setConsultaMencao] = useState<{ inicio: number; texto: string } | null>(null);
   const [opcaoMencaoAtiva, setOpcaoMencaoAtiva] = useState(0);
+  // Protótipo 04-projeto: o campo de link só aparece depois de "Link"; a explicação do "Visível ao cliente", só ao marcar.
+  const [mostrarLink, setMostrarLink] = useState(false);
+  const [visivel, setVisivel] = useState(false);
+  const linkRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => () => { if (anexo) URL.revokeObjectURL(anexo.preview); }, [anexo]);
 
@@ -111,6 +120,8 @@ export function FormularioComentario({ nivel, entidadeId, tarefaId, usuariosMenc
         setMencoes([]);
         setConsultaMencao(null);
         setAnexo(null);
+        setMostrarLink(false);
+        setVisivel(false);
         setSucesso(true);
       } catch (error) {
         setErro(error instanceof Error ? error.message : "Não foi possível publicar o comentário.");
@@ -129,22 +140,21 @@ export function FormularioComentario({ nivel, entidadeId, tarefaId, usuariosMenc
       {tarefaId && <input type="hidden" name="tarefaId" value={tarefaId} />}
 
       <div>
-        <textarea ref={textoRef} name="texto" required rows={3} value={texto} onChange={(event) => alterarTexto(event.target.value, event.target.selectionStart)} onKeyDown={navegarSugestoes} placeholder="Escreva uma atualização para este item" className={inputClass} aria-autocomplete="list" aria-controls="sugestoes-mencao-comentario" />
+        <textarea ref={textoRef} name="texto" required rows={3} value={texto} onChange={(event) => alterarTexto(event.target.value, event.target.selectionStart)} onKeyDown={navegarSugestoes} aria-label="Escrever atualização" placeholder={`Escreva uma atualização. Use @ para mencionar alguém com acesso ${ALVO_DO_PLACEHOLDER[nivel]}.`} className={`${inputClass} min-h-[76px] resize-y`} aria-autocomplete="list" aria-controls="sugestoes-mencao-comentario" />
         {consultaMencao && sugestoes.length > 0 && <ul id="sugestoes-mencao-comentario" role="listbox" aria-label="Pessoas para mencionar" className="mt-1 max-h-56 overflow-y-auto rounded-controle border border-linha bg-branco py-1 shadow-lg">
           {sugestoes.map((usuario, indice) => <li key={usuario.id} role="option" aria-selected={indice === opcaoMencaoAtiva}><button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => selecionarMencao(usuario)} className={`flex w-full items-center justify-between gap-3 px-3 py-2 text-left ${indice === opcaoMencaoAtiva ? "bg-verde-cl" : "hover:bg-papel"}`}><span className="truncate text-[14px] font-medium text-tinta">{usuario.nome}</span><span className="shrink-0 text-[12px] text-cinza">{perfilLabel[usuario.perfil] ?? "Usuário"}</span></button></li>)}
         </ul>}
         {consultaMencao && sugestoes.length === 0 && <p role="status" className="mt-1 rounded-cartao border border-linha bg-branco px-3 py-2 text-[13px] text-cinza">Nenhuma pessoa com acesso a este registro corresponde à busca.</p>}
       </div>
-      <p className="mt-1 text-[12px] text-cinza">Digite @ para mencionar alguém que também tenha acesso a este registro. Você e as pessoas mencionadas receberão um e-mail.</p>
       {mencoes.map((usuario) => <input key={usuario.id} type="hidden" name="mencaoUsuarioId" value={usuario.id} />)}
-      <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_190px]">
-        <input name="link" type="url" placeholder="Link opcional" className={inputClass} />
-        <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-controle border border-dashed border-linha px-3 font-[family-name:var(--font-interface)] text-[13px] text-cinza hover:border-azul hover:text-tinta focus-within:border-azul focus-within:text-tinta">
-          <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 shrink-0 fill-none stroke-current stroke-[1.8]"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="m21 3-9.5 9.5-3-3L18 0" /></svg>
-          <span className="truncate">{anexo ? "Trocar imagem" : "Anexar imagem"}</span>
-          <input ref={imagemRef} name="imagem" type="file" accept="image/webp,image/jpeg,image/png" className="sr-only" onChange={selecionarImagem} />
-        </label>
-      </div>
+      {mostrarLink && (
+        <div className="mt-2 flex items-center gap-2">
+          <input ref={linkRef} name="link" type="url" aria-label="Link do comentário" placeholder="Cole o link (Google Drive ou outro)" className={inputClass} />
+          <button type="button" onClick={() => setMostrarLink(false)} aria-label="Remover o link" className={`${FERRAMENTA} shrink-0 px-2.5`}>
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 fill-none stroke-current stroke-2" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
+          </button>
+        </div>
+      )}
 
       {anexo && <div className="mt-3 flex items-center gap-3 rounded-controle border border-linha bg-papel p-3" aria-live="polite">
         {/* A prévia usa uma URL local temporária (blob), incompatível com a otimização remota do next/image. */}
@@ -157,18 +167,34 @@ export function FormularioComentario({ nivel, entidadeId, tarefaId, usuariosMenc
         <button type="button" onClick={removerImagem} className="shrink-0 font-[family-name:var(--font-interface)] text-[13px] text-azul-esc hover:underline">Remover</button>
       </div>}
 
-      {podeMarcarVisivel && nivel !== "subtarefa" && (
-        <label className="mt-3 flex min-h-11 cursor-pointer items-start gap-2.5 font-[family-name:var(--font-interface)] text-[13px] text-ink md:min-h-0">
-          <input name="visivelCliente" type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-azul-esc" />
-          <span>
-            <span className="font-semibold">Visível ao cliente</span>
-            <span className="block text-[12px] text-cinza">O texto aparece nas atualizações do portal, com seu nome e a data. Imagem, link e menções não aparecem.</span>
-          </span>
-        </label>
+      {visivel && (
+        <p className="mt-2 rounded-controle bg-verde-cl px-3 py-2 text-[12px] text-verde-esc">
+          O texto aparece nas atualizações do portal do cliente, com seu nome e a data. Imagem, link e menções não aparecem.
+        </p>
       )}
+
+      {/* Barra do protótipo: Link e Imagem à esquerda, o aviso do e-mail no meio e "Publicar" à direita. */}
+      <div className="mt-2.5 flex flex-wrap items-center gap-1.5 md:flex-nowrap">
+        <button type="button" onClick={() => { setMostrarLink(true); requestAnimationFrame(() => linkRef.current?.focus()); }} aria-pressed={mostrarLink} className={FERRAMENTA}>
+          <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 shrink-0 fill-none stroke-current stroke-[1.8]" strokeLinecap="round" strokeLinejoin="round"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1" /><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1" /></svg>
+          Link
+        </button>
+        <label className={`${FERRAMENTA} cursor-pointer focus-within:bg-papel focus-within:text-ink`}>
+          <input ref={imagemRef} name="imagem" type="file" accept="image/webp,image/jpeg,image/png" className="sr-only" onChange={selecionarImagem} />
+          <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 shrink-0 fill-none stroke-current stroke-[1.8]" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-5-5L5 21" /></svg>
+          {anexo ? "Trocar imagem" : "Imagem"}
+        </label>
+        {podeMarcarVisivel && nivel !== "subtarefa" && (
+          <label className={`${FERRAMENTA} cursor-pointer ${visivel ? "text-verde-esc" : ""}`}>
+            <input name="visivelCliente" type="checkbox" checked={visivel} onChange={(evento) => setVisivel(evento.target.checked)} className="h-4 w-4 shrink-0 accent-azul-esc" />
+            Visível ao cliente
+          </label>
+        )}
+        <span className="ml-1.5 min-w-0 flex-1 truncate text-xs text-faint max-md:hidden">Você e os mencionados recebem um e-mail.</span>
+        <button disabled={enviando} className={`${botaoPrimarioPequeno} shrink-0 max-md:ml-auto`}>{enviando ? "Publicando…" : "Publicar"}</button>
+      </div>
       {erro && <p role="alert" className="mt-2 text-[13px] text-critico">{erro}</p>}
       {sucesso && <p role="status" className="mt-2 text-[13px] text-verde-esc">Comentário publicado.</p>}
-      <button disabled={enviando} className={`mt-3 ${botaoPrimario}`}>{enviando ? "Publicando…" : "Publicar comentário"}</button>
     </form>
   );
 }

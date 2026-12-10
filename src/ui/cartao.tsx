@@ -105,15 +105,32 @@ export function CelulaResumo({ rotulo, children, detalhe }: { rotulo: string; ch
   );
 }
 
-/** Círculo com as iniciais do nome, usado em comentários e responsáveis. */
-export function Avatar({ nome, tamanho = 32 }: { nome: string; tamanho?: number }) {
+/** Cor do avatar pelo papel, como em "Quem acessa este projeto" do protótipo 04-projeto. */
+export const COR_DO_AVATAR_POR_PERFIL: Record<"ADMIN" | "ADMIN_INTERNO" | "ADMIN_EXTERNO" | "CLIENTE", string> = {
+  ADMIN: "bg-tinta",
+  ADMIN_INTERNO: "bg-azul-esc",
+  ADMIN_EXTERNO: "bg-ambar",
+  CLIENTE: "bg-cinza",
+};
+
+const CORES_POR_NOME = ["bg-tinta", "bg-azul-esc", "bg-ambar", "bg-verde-esc", "bg-lilas", "bg-cinza"];
+
+/** Cor fixa para cada nome (a mesma pessoa tem sempre a mesma cor), para distinguir autores numa conversa. */
+export function corDoAvatarPorNome(nome: string): string {
+  let soma = 0;
+  for (const letra of nome.trim().toLocaleLowerCase("pt-BR")) soma = (soma * 31 + letra.charCodeAt(0)) % 9973;
+  return CORES_POR_NOME[soma % CORES_POR_NOME.length];
+}
+
+/** Círculo com as iniciais do nome, usado em comentários e responsáveis. `cor` troca o fundo padrão (classe `bg-*` de token). */
+export function Avatar({ nome, tamanho = 32, cor = "bg-tinta2" }: { nome: string; tamanho?: number; cor?: string }) {
   const partes = nome.trim().split(/\s+/);
   const iniciais = ((partes[0]?.[0] ?? "?") + (partes.length > 1 ? partes[partes.length - 1][0] : "")).toUpperCase();
   return (
     <span
       aria-hidden="true"
       style={{ width: tamanho, height: tamanho }}
-      className="flex shrink-0 items-center justify-center rounded-full bg-tinta2 text-xs font-semibold text-branco"
+      className={`flex shrink-0 items-center justify-center rounded-full text-xs font-semibold text-branco ${cor}`}
     >
       {iniciais}
     </span>

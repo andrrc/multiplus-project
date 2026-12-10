@@ -17,31 +17,33 @@ import { ItemDeComentario } from "./projetos/comentarios";
 /** Dia em que o registro automático entrou no ar (migration 20261202180000): antes dele, as alterações não foram guardadas. */
 const INICIO_DO_REGISTRO_AUTOMATICO = new Date("2026-12-02T00:00:00.000Z");
 
+/**
+ * Evento automático numa linha discreta, como o `.sys` do protótipo 04-projeto: um ponto alinhado aos avatares e o texto
+ * "Status · tarefa X: A iniciar → Em andamento · Talita · 09/12/2026, 10:15", que quebra em mais linhas só se faltar espaço.
+ */
 function ItemDeEvento({ evento }: { evento: EventoDaLinha }) {
   return (
-    <li className="flex gap-3 border-t border-linha py-3 text-[13.5px] first:border-t-0">
-      <span aria-hidden="true" className="mt-1.5 flex h-8 w-8 shrink-0 items-start justify-center">
-        <span className="mt-1 h-2.5 w-2.5 rounded-full border-2 border-faint bg-branco" />
+    <li className="flex items-baseline gap-3 border-t border-linha px-5 py-2.5 text-[13px] leading-[1.45] text-cinza first:border-t-0">
+      <span aria-hidden="true" className="flex w-8 shrink-0 justify-center">
+        <span className="h-1.5 w-1.5 -translate-y-px rounded-full bg-linha-forte" />
       </span>
-      <div className="min-w-0 flex-1">
-        <p className="flex flex-wrap items-baseline gap-x-2">
-          <strong className="font-semibold text-ink">{evento.rotulo}</strong>
-          {evento.contexto && <span className="break-words text-cinza">· {evento.contexto}</span>}
-        </p>
+      <p className="min-w-0 flex-1 break-words">
+        <span className="font-medium text-ink">{evento.rotulo}</span>
+        {evento.contexto && <> · {evento.contexto}</>}
         {(evento.antes || evento.depois) && (
-          <p className="mt-0.5 break-words text-cinza">
+          <>
+            {": "}
             {evento.antes && <span>{evento.antes}</span>}
             {evento.antes && evento.depois && <span aria-hidden="true"> → </span>}
             {evento.depois && <span className="text-ink">{evento.depois}</span>}
-          </p>
+          </>
         )}
-        {evento.detalhe && <p className="mt-0.5 break-words text-cinza">{evento.detalhe}</p>}
-        {evento.motivo && <p className="mt-0.5 break-words text-cinza">Motivo: {evento.motivo}</p>}
-        <p className="mt-0.5 text-xs text-faint">
-          {evento.autorNome ? <>{evento.autorNome} · </> : null}
-          <span className="tabular-nums">{formatarDataHoraBrasilia(evento.criadoEm)}</span>
-        </p>
-      </div>
+        {evento.detalhe && <> · {evento.detalhe}</>}
+        {evento.motivo && <> · Motivo: {evento.motivo}</>}
+        {" · "}
+        {/* Autor e data num elemento só: "quem · quando", lido junto. */}
+        <span>{evento.autorNome && <>{evento.autorNome} · </>}<span className="tabular-nums">{formatarDataHoraBrasilia(evento.criadoEm)}</span></span>
+      </p>
     </li>
   );
 }
@@ -107,7 +109,7 @@ export async function LinhaDoTempo({ alvo, nivel, entidadeId, criadoEm, caminho,
           {filtro === "comentarios" ? "Nenhum comentário ainda." : filtro === "historico" ? "Nenhuma alteração registrada." : "Nenhum comentário nem alteração registrada."}
         </p>
       ) : (
-        <ol className="px-5">
+        <ol>
           {itens.map((item) => (item.tipo === "COMENTARIO"
             ? <ItemDeComentario key={`comentario-${item.id}`} comentario={item.comentario} podeRetirarDoPortal={ctx.perfil === "ADMIN"} />
             : <ItemDeEvento key={item.id} evento={item.evento} />))}
