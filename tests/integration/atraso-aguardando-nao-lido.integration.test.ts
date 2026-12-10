@@ -48,7 +48,9 @@ beforeAll(async () => {
   const pFechado = await ownerDb.projeto.create({ data: { clienteId: clienteSoFechado.id, nome: "P fechado" } });
   const pOutro = await ownerDb.projeto.create({ data: { clienteId: clienteDeOutro.id, nome: "P de outro" } });
 
-  await ownerDb.tarefa.create({ data: { projetoId: pAtrasado.id, nome: "Vencida", prazo: passado, responsavelUsuarioId: interno.id } });
+  const tVencida = await ownerDb.tarefa.create({ data: { projetoId: pAtrasado.id, nome: "Vencida", prazo: passado, responsavelUsuarioId: interno.id } });
+  // Segundo item vencido do mesmo cliente: a coluna "Pendências" soma tarefa e subtarefa.
+  await ownerDb.subtarefa.create({ data: { tarefaId: tVencida.id, titulo: "Sub vencida da vencida", prazo: passado, atribuidoAUsuarioId: interno.id } });
   const tSub = await ownerDb.tarefa.create({ data: { projetoId: pSub.id, nome: "Com subtarefa vencida", prazo: futuro, responsavelUsuarioId: interno.id } });
   await ownerDb.subtarefa.create({ data: { tarefaId: tSub.id, titulo: "Sub vencida", prazo: passado, atribuidoAUsuarioId: interno.id } });
   await ownerDb.tarefa.create({ data: { projetoId: pDia.id, nome: "No prazo", prazo: futuro, responsavelUsuarioId: interno.id } });
@@ -84,6 +86,18 @@ describe("cliente com atraso", () => {
       "Em Dia Ltda": false,
       "So Fechado Ltda": false,
       "De Outro Ltda": true,
+    });
+  });
+
+  it("a administração recebe quantas tarefas e subtarefas de cada cliente estão atrasadas", async () => {
+    const lista = await listarClientes(ctxAdmin());
+    const por = Object.fromEntries(lista.map((c) => [c.razaoSocial, c.atrasos]));
+    expect(por).toMatchObject({
+      "Atrasado Ltda": 2,
+      "Subtarefa Atrasada Ltda": 1,
+      "Em Dia Ltda": 0,
+      "So Fechado Ltda": 0,
+      "De Outro Ltda": 1,
     });
   });
 

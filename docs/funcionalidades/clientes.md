@@ -90,12 +90,14 @@ A listagem administrativa e os cabeçalhos das fichas de clientes para administr
 - **Colunas:** número, nome ou razão social, CNPJ/CPF, cidade e segmento.
 - **Ordem:** número de identificação crescente, igual nos cartões de celular e na tabela desktop.
 - **Filtros:** busca por texto (nome, **ID do cliente** quando só há números, CNPJ, CPF ou cidade), filtro por segmento e por cidade (só aparecem os que já têm
-  cliente) e botões **Todos / Com projeto ativo / Sem projeto ativo** com contagem (16/11/2026). Os filtros se aplicam automaticamente.
-- **Colunas novas:** **Projetos ativos** (conta só projetos ativos) e **Portal do cliente** (Ativo, Convite pendente ou Sem acesso, derivado dos usuários do cliente). A coluna Situação só aparece com "Mostrar desativados".
+  cliente) e botões **Todos / Com projeto ativo / Com pendências / Sem projeto ativo / Cadastro incompleto** com contagem. Os filtros se aplicam automaticamente.
+- **Colunas (10/12/2026, como no protótipo `06-clientes`):** ID, Cliente (com "CNPJ" ou "CPF" antes do número), Segmento, Cidade ("Cidade/UF"; vazia aparece "Não informada"), **Projetos ativos** (só projetos ativos; zero aparece "Nenhum"), **Pendências** e **Portal do cliente** (Ativo, Convite pendente ou Sem acesso, derivado dos usuários do cliente; no celular o rótulo é "Portal"). No celular o número aparece como "ID 01" numa linha só, e os filtros de segmento, cidade e laudo dividem a linha.
+- **Pendências (10/12/2026):** selo vermelho "1 atrasada" / "N atrasadas" com a soma das tarefas e subtarefas atrasadas do cliente, ou "Nenhuma". A conta é a do antigo "Com atraso" (mesma regra, mesmo contexto RLS), agora por item em vez de sim ou não: `atrasosPorCliente` em `src/lib/clientes.ts`. Sem migration nem campo novo. Revê a decisão de 16/11/2026, que tinha deixado a coluna de fora como número de exemplo.
+- **Desativados na lista (10/12/2026):** com "Mostrar desativados", o cliente desativado aparece na linha esmaecida e com "· Desativado" ao lado do documento, como no protótipo. A coluna "Situação" saiu.
 - **Busca por texto:** sem dígitos, CNPJ e CPF não entram na busca (antes, um texto qualquer também casava com todos os clientes que têm documento).
-- **Com atraso (16/11/2026):** o botão traz os clientes com ao menos uma tarefa ou subtarefa ativa, ainda aberta, com prazo anterior a hoje (dia civil de Brasília, a mesma conta do semáforo). Concluídas, canceladas e desativadas não contam. A regra está em `idsDeClientesComAtraso` (`src/lib/clientes.ts`) e roda no contexto de quem pergunta: o colaborador interno só vê o atraso do que a RLS já mostra a ele, e a lista dele (`/meus-clientes`) ganhou o mesmo botão.
+- **Com pendências (antes "Com atraso", 16/11/2026; renomeado e movido para a 3ª posição em 10/12/2026):** o botão traz os clientes com ao menos uma tarefa ou subtarefa ativa, ainda aberta, com prazo anterior a hoje (dia civil de Brasília, a mesma conta do semáforo). Concluídas, canceladas, desativadas e itens em conferência não contam. Vai na URL como `?situacao=pendencias`. A regra está em `atrasosPorCliente` (`src/lib/clientes.ts`) e roda no contexto de quem pergunta: o colaborador interno só vê o atraso do que a RLS já mostra a ele. A lista do interno (`/meus-clientes`) mantém o botão com o nome "Com atraso".
 - **Cadastro incompleto (18/11/2026):** o botão traz os clientes **sem segmento ou sem cidade** (texto vazio ou só com espaços conta como ausente), a mesma marca "Não informado" da lista. Vai na URL como `?situacao=incompleto` e a contagem acompanha a busca e os filtros de segmento, cidade e laudo. A regra está em `clienteIncompleto` (`src/lib/clientes-cadastro.ts`); não há campo novo nem mudança de permissão. Só a lista da administração tem o botão.
-- **Ficou de fora:** a coluna "Pendências" (era só um número de exemplo do protótipo).
+- **Ficou de fora:** o estado "Bloqueado" do portal, que depende da opção de bloquear o portal ao desativar o cliente (muda permissão; precisa de análise).
 - **Desativados:** "Mostrar desativados" inclui os clientes desativados.
 
 **Detalhes técnicos.**
@@ -306,13 +308,14 @@ de cadastro. A situação do cliente continua controlada pelo filtro de clientes
 | L2 | A migração assistida de dados (RF-044) e a exclusão por solicitação LGPD (RF-045) não foram implementadas. | — |
 | L5 | A policy RLS de `pessoas_envolvidas` ainda permite consulta contextual por colaboradores vinculados, embora as telas atuais não leiam essa tabela. | Uma consulta direta por função do servidor pode expor os campos permitidos pela policy; rever a policy em análise própria. |
 | L4 | Pasta vazia ``src/app/(painel)/meus-clientes/`[id`]``, resíduo de um comando do PowerShell. | Fora do git e sem efeito. Pode ser apagada. |
-| L6 | A lista e a ficha seguem o protótipo `06-clientes` só no visual (13/11/2026). | Não existem as colunas "Projetos ativos", "Pendências" e "Portal", o filtro de segmento, a situação "Cadastro incompleto", os cartões "Pendências" e "Último acesso" do resumo, "Exportar resumo" nem a opção de bloquear o portal junto com a desativação: dependem de consultas ou regras novas. |
+| L6 | A lista segue o protótipo `06-clientes` (colunas, filtros e situações conferidos em 10/12/2026), menos a opção de bloquear o portal junto com a desativação. | Não existe o estado "Bloqueado" do portal nem o bloqueio dos acessos ao desativar o cliente: muda permissão e depende de análise em `docs/analises/`. |
 
 ## Histórico de alterações
 
 | Data | Commit | Alteração |
 |---|---|---|
 | 2026-12-08 | este commit | A lista de estados passa a vir da página no servidor, por streaming, e não mais por server action: o "Salvar" do cadastro e da edição não espera mais o IBGE. Resolve a limitação L7 e tira da `jornada-perfis` a espera pela lista. |
+| 2026-12-10 | este commit | Lista de clientes alinhada ao protótipo `06-clientes`: coluna "Pendências" com a contagem de atrasados, botão "Com pendências", "CNPJ"/"CPF" no documento, "Cidade/UF", "Nenhum" em projetos ativos, desativado esmaecido no lugar da coluna Situação, ícone no "Novo cliente" e cartão de celular mais compacto. |
 | 2026-12-08 | 75b2926 | Registrada a limitação L7 (o "Salvar" espera a lista de estados do IBGE); a jornada `jornada-perfis` passa a esperar a lista antes de salvar. |
 | 2026-12-05 | este commit | Fase 5.2b: pasta do Drive própria por unidade, na seção de unidades da ficha. |
 | 2026-12-04 | 4accd09 | Fase 5.5: "Ver como o cliente" na ficha, com a prévia somente leitura do portal e o registro de cada visualização. |

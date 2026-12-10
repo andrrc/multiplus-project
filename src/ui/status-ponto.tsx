@@ -21,6 +21,8 @@ const COR_PONTO: Record<string, string> = {
   ATIVO: "bg-verde",
   PENDENTE: "bg-ponto-espera",
   DESATIVADO: "bg-cinza",
+  // Cliente sem acesso ao portal: ponto claro, como no protótipo 06-clientes.
+  SEM_ACESSO: "bg-linha-forte",
 };
 
 export function StatusPonto({ status, children }: { status: string; children: ReactNode }) {

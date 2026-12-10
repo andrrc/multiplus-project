@@ -41,7 +41,7 @@ export function TabelaLista({
                 key={coluna.titulo}
                 scope="col"
                 aria-sort={coluna.ordenacao ? (coluna.ordenacao.direcao === "asc" ? "ascending" : coluna.ordenacao.direcao === "desc" ? "descending" : "none") : undefined}
-                className="whitespace-nowrap border-b border-linha bg-cabecalho px-4 py-[11px] text-xs leading-normal font-semibold text-cinza"
+                className="overflow-hidden text-ellipsis whitespace-nowrap border-b border-linha bg-cabecalho px-4 py-[11px] text-xs leading-normal font-semibold text-cinza"
               >
                 {coluna.ordenacao ? (
                   <Link href={coluna.ordenacao.href} scroll={false} className="inline-flex items-center gap-1 hover:text-ink">
@@ -59,9 +59,10 @@ export function TabelaLista({
   );
 }
 
-export function LinhaLista({ children }: { children: ReactNode }) {
+/** `esmaecida` deixa a linha mais clara, como o registro desativado do protótipo 06-clientes. */
+export function LinhaLista({ children, esmaecida }: { children: ReactNode; esmaecida?: boolean }) {
   return (
-    <tr className="relative border-t border-linha first:border-t-0 hover:bg-cabecalho max-md:mb-2.5 max-md:grid max-md:grid-cols-[1fr_auto] max-md:gap-x-3 max-md:gap-y-1.5 max-md:rounded-cartao max-md:border max-md:bg-branco max-md:p-3.5">
+    <tr className={`${esmaecida ? "opacity-60 " : ""}relative border-t border-linha first:border-t-0 hover:bg-cabecalho max-md:mb-2.5 max-md:grid max-md:grid-cols-[1fr_auto] max-md:gap-x-3 max-md:gap-y-1.5 max-md:rounded-cartao max-md:border max-md:bg-branco max-md:p-3.5`}>
       {children}
     </tr>
   );

@@ -98,7 +98,8 @@ test("convite, login e lista responsiva exibem a tabela sem rolagem lateral", as
   await expect(clientes).toBeVisible();
   await expect.poll(() => clientes.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await expect(clientes.getByRole("columnheader", { name: "Cidade" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Com atraso/ })).toBeVisible();
+  await expect(clientes.getByRole("columnheader", { name: "Pendências" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Com pendências/ })).toBeVisible();
   await page.getByRole("button", { name: /^Cadastro incompleto/ }).click();
   await expect(page).toHaveURL(/situacao=incompleto/);
   await expect(page.getByRole("button", { name: /^Cadastro incompleto/ })).toHaveAttribute("aria-pressed", "true");

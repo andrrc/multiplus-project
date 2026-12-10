@@ -223,36 +223,41 @@ export async function listarClientes(
       orderBy: { numeroIdentificacao: "asc" },
     }),
   );
-  const comAtraso = await comContextoDeUsuario(ctx, (tx) => idsDeClientesComAtraso(tx));
+  const atrasos = await comContextoDeUsuario(ctx, (tx) => atrasosPorCliente(tx));
   return clientes.map(({ usuarios, _count, ...cliente }) => ({
     ...cliente,
     projetosAtivos: _count.projetos,
     portal: statusPortalDoCliente(usuarios),
-    emAtraso: comAtraso.has(cliente.id),
+    /** Tarefas e subtarefas atrasadas do cliente (coluna "Pendências"). */
+    atrasos: atrasos.get(cliente.id) ?? 0,
+    emAtraso: atrasos.has(cliente.id),
   }));
 }
 
 /**
- * Clientes com ao menos uma tarefa ou subtarefa ativa, ainda aberta, com prazo anterior a hoje (dia civil de
- * Brasília, a mesma conta do semáforo). Roda no contexto de quem pergunta, então o colaborador só enxerga o atraso
- * do que a RLS já mostra a ele.
+ * Quantas tarefas e subtarefas ativas, ainda abertas, com prazo anterior a hoje (dia civil de Brasília, a mesma conta
+ * do semáforo) cada cliente tem. Só entram clientes com ao menos uma. Roda no contexto de quem pergunta, então o
+ * colaborador só enxerga o atraso do que a RLS já mostra a ele.
  */
-async function idsDeClientesComAtraso(tx: Prisma.TransactionClient): Promise<Set<string>> {
+async function atrasosPorCliente(tx: Prisma.TransactionClient): Promise<Map<string, number>> {
   const hoje = new Date(dataDeHojeEmSaoPaulo());
-  const projetos = await tx.projeto.findMany({
-    where: {
-      ativo: true,
-      cliente: { ativo: true },
-      OR: [
-        // Item em conferência (pedido pendente com comprovante) não conta atraso: o prazo dele está parado.
-        { tarefas: { some: { ativo: true, status: { notIn: [StatusTarefa.CONCLUIDO, StatusTarefa.CANCELADO] }, prazo: { lt: hoje }, ...SEM_CONFERENCIA_EM_ANDAMENTO } } },
-        { tarefas: { some: { ativo: true, subtarefas: { some: { ativo: true, status: { in: [StatusSubtarefa.A_INICIAR, StatusSubtarefa.EM_ANDAMENTO] }, prazo: { lt: hoje }, ...SEM_CONFERENCIA_EM_ANDAMENTO } } } } },
-      ],
-    },
-    select: { clienteId: true },
-    distinct: ["clienteId"],
-  });
-  return new Set(projetos.map((projeto) => projeto.clienteId));
+  const projetoAtivo = { ativo: true, cliente: { ativo: true } };
+  // Item em conferência (pedido pendente com comprovante) não conta atraso: o prazo dele está parado.
+  const [tarefas, subtarefas] = await Promise.all([
+    tx.tarefa.findMany({
+      where: { ativo: true, projeto: projetoAtivo, status: { notIn: [StatusTarefa.CONCLUIDO, StatusTarefa.CANCELADO] }, prazo: { lt: hoje }, ...SEM_CONFERENCIA_EM_ANDAMENTO },
+      select: { projeto: { select: { clienteId: true } } },
+    }),
+    tx.subtarefa.findMany({
+      where: { ativo: true, tarefa: { ativo: true, projeto: projetoAtivo }, status: { in: [StatusSubtarefa.A_INICIAR, StatusSubtarefa.EM_ANDAMENTO] }, prazo: { lt: hoje }, ...SEM_CONFERENCIA_EM_ANDAMENTO },
+      select: { tarefa: { select: { projeto: { select: { clienteId: true } } } } },
+    }),
+  ]);
+  const contagem = new Map<string, number>();
+  for (const clienteId of [...tarefas.map((t) => t.projeto.clienteId), ...subtarefas.map((s) => s.tarefa.projeto.clienteId)]) {
+    contagem.set(clienteId, (contagem.get(clienteId) ?? 0) + 1);
+  }
+  return contagem;
 }
 
 /** Segmentos que já têm cliente ativo cadastrado, para o filtro da lista. */
@@ -377,8 +382,8 @@ export async function listarClientesContextuais(ctx: ContextoUsuario) {
       orderBy: { razaoSocial: "asc" },
     }),
   );
-  const comAtraso = await comContextoDeUsuario(ctx, (tx) => idsDeClientesComAtraso(tx));
-  return clientes.map((cliente) => ({ ...cliente, emAtraso: comAtraso.has(cliente.id) }));
+  const atrasos = await comContextoDeUsuario(ctx, (tx) => atrasosPorCliente(tx));
+  return clientes.map((cliente) => ({ ...cliente, emAtraso: atrasos.has(cliente.id) }));
 }
 
 /** Dados cadastrais mínimos (sem RG, endereço e CEP) e documentos para o detalhe contextual do colaborador. */

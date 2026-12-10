@@ -49,7 +49,7 @@ export const PEDIDO_PENDENTE_PARA_PRAZO = {
   take: 1,
 } satisfies Prisma.Tarefa$solicitacoesConclusaoArgs;
 
-/** Filtro de consulta: o item NÃO está em conferência (o prazo dele conta). Para `idsDeClientesComAtraso` e para o job de avisos. */
+/** Filtro de consulta: o item NÃO está em conferência (o prazo dele conta). Para `atrasosPorCliente` e para o job de avisos. */
 export const SEM_CONFERENCIA_EM_ANDAMENTO = {
   solicitacoesConclusao: { none: { status: "PENDENTE", quantidadeArquivos: { gt: 0 } } },
 } satisfies Prisma.TarefaWhereInput & Prisma.SubtarefaWhereInput;

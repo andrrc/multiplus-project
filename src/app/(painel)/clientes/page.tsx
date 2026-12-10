@@ -12,17 +12,18 @@ import { NaoInformado } from "@/ui/cartao";
 import { CelulaLista, LinhaLista, StatusPonto, TabelaLista, TextoPrincipal, TextoSecundario, TituloLinha, Vazio } from "@/ui/lista";
 import { FiltrosClientes } from "./filtros-clientes";
 
+// Larguras do protótipo 06-clientes. O cliente desativado aparece esmaecido, com "Desativado" ao lado do documento.
 const COLUNAS = [
-  { titulo: "ID", largura: "7%" },
+  { titulo: "ID", largura: "6%" },
   { titulo: "Cliente", largura: "29%" },
-  { titulo: "Segmento", largura: "15%" },
-  { titulo: "Cidade", largura: "15%" },
-  { titulo: "Projetos ativos", largura: "11%" },
+  { titulo: "Segmento", largura: "14%" },
+  { titulo: "Cidade", largura: "14%" },
+  { titulo: "Projetos ativos", largura: "12%" },
+  { titulo: "Pendências", largura: "11%" },
   { titulo: "Portal do cliente", largura: "14%" },
 ];
-// A situação (ativo ou desativado) só aparece quando a lista inclui os desativados.
-const COLUNA_SITUACAO = { titulo: "Situação", largura: "9%" };
-const STATUS_DO_PORTAL = { ATIVO: "ATIVO", PENDENTE: "PENDENTE", SEM_ACESSO: "DESATIVADO" } as const;
+const STATUS_DO_PORTAL = { ATIVO: "ATIVO", PENDENTE: "PENDENTE", SEM_ACESSO: "SEM_ACESSO" } as const;
+const ICONE_NOVO = <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14" /></svg>;
 
 export default async function ClientesPage({
   searchParams,
@@ -42,28 +43,27 @@ export default async function ClientesPage({
     listarCidadesComCliente(ctx),
     listarSegmentosComCliente(ctx),
   ]);
-  // A situação (com ou sem projeto ativo) é aplicada aqui; as contagens dos botões usam a lista antes dela.
-  const situacao = situacaoParametro === "com" || situacaoParametro === "sem" || situacaoParametro === "atraso" || situacaoParametro === "incompleto" ? situacaoParametro : "";
+  // A situação é aplicada aqui; as contagens dos botões usam a lista antes dela.
+  const situacao = situacaoParametro === "com" || situacaoParametro === "sem" || situacaoParametro === "pendencias" || situacaoParametro === "incompleto" ? situacaoParametro : "";
   const contagens = {
     todos: clientesDaConsulta.length,
     com: clientesDaConsulta.filter((c) => c.projetosAtivos > 0).length,
+    pendencias: clientesDaConsulta.filter((c) => c.atrasos > 0).length,
     sem: clientesDaConsulta.filter((c) => c.projetosAtivos === 0).length,
-    atraso: clientesDaConsulta.filter((c) => c.emAtraso).length,
     incompleto: clientesDaConsulta.filter(clienteIncompleto).length,
   };
   const clientes = situacao === "com" ? clientesDaConsulta.filter((c) => c.projetosAtivos > 0)
     : situacao === "sem" ? clientesDaConsulta.filter((c) => c.projetosAtivos === 0)
-    : situacao === "atraso" ? clientesDaConsulta.filter((c) => c.emAtraso)
+    : situacao === "pendencias" ? clientesDaConsulta.filter((c) => c.atrasos > 0)
     : situacao === "incompleto" ? clientesDaConsulta.filter(clienteIncompleto)
     : clientesDaConsulta;
-  const colunas = mostrarDesativados ? [...COLUNAS, COLUNA_SITUACAO] : COLUNAS;
   const comFiltro = Boolean(busca || cidade || segmento || filtroLaudo || situacao);
 
   return (
     <div className="w-full max-w-[1280px]">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <h1 className="text-2xl">Clientes</h1>
-        {ctx.perfil === "ADMIN" && <Link href="/clientes/novo" className={botaoPrimario}>+ Novo cliente</Link>}
+        {ctx.perfil === "ADMIN" && <Link href="/clientes/novo" className={botaoPrimario}>{ICONE_NOVO}Novo cliente</Link>}
       </div>
 
       <FiltrosClientes
@@ -84,38 +84,45 @@ export default async function ClientesPage({
       {clientes.length === 0 ? (
         <Vazio
           titulo={comFiltro ? "Nenhum cliente encontrado." : "Nenhum cliente cadastrado ainda."}
-          descricao={comFiltro ? "Nenhum cliente encontrado para esse filtro." : "Cadastre o primeiro para começar a acompanhar prazos e projetos ambientais."}
+          descricao={comFiltro ? "Ajuste a busca ou os filtros." : "Cadastre o primeiro para começar a acompanhar prazos e projetos ambientais."}
         />
       ) : (
-        <TabelaLista rotulo="Tabela de clientes" colunas={colunas}>
+        <TabelaLista rotulo="Tabela de clientes" colunas={COLUNAS}>
           {clientes.map((cliente) => {
             const documento = documentoCliente(cliente);
+            const tipoDocumento = cliente.tipo === "PESSOA_JURIDICA" ? "CNPJ" : "CPF";
             return (
-              <LinhaLista key={cliente.id}>
-                <CelulaLista rotulo="ID">
-                  <span className="font-semibold tabular-nums text-ink">{numeroCliente(cliente.numeroIdentificacao)}</span>
+              <LinhaLista key={cliente.id} esmaecida={!cliente.ativo}>
+                <CelulaLista larga>
+                  {/* No celular o número vem como "ID 01", numa linha só. */}
+                  <span className="font-semibold tabular-nums text-ink max-md:text-xs max-md:text-faint"><span className="md:hidden">ID </span>{numeroCliente(cliente.numeroIdentificacao)}</span>
                 </CelulaLista>
                 <CelulaLista larga>
                   <TituloLinha href={`/clientes/${cliente.id}`}>{cliente.razaoSocial}</TituloLinha>
-                  <TextoSecundario><span className="tabular-nums">{documento === "—" ? "Documento não informado" : documento}</span></TextoSecundario>
+                  <TextoSecundario>
+                    <span className="tabular-nums">{documento === "—" ? "Documento não informado" : `${tipoDocumento} ${documento}`}</span>
+                    {!cliente.ativo && " · Desativado"}
+                  </TextoSecundario>
                 </CelulaLista>
                 <CelulaLista rotulo="Segmento">
                   {cliente.segmento ? <TextoPrincipal>{cliente.segmento}</TextoPrincipal> : <NaoInformado />}
                 </CelulaLista>
                 <CelulaLista rotulo="Cidade">
-                  {cliente.municipio ? <TextoPrincipal>{cliente.municipio}</TextoPrincipal> : <NaoInformado />}
+                  {cliente.municipio
+                    ? <TextoPrincipal>{cliente.estado ? `${cliente.municipio}/${cliente.estado}` : cliente.municipio}</TextoPrincipal>
+                    : <NaoInformado>Não informada</NaoInformado>}
                 </CelulaLista>
                 <CelulaLista rotulo="Projetos ativos">
-                  <span className={`tabular-nums ${cliente.projetosAtivos === 0 ? "text-faint" : "text-ink"}`}>{cliente.projetosAtivos}</span>
+                  {cliente.projetosAtivos > 0 ? <span className="tabular-nums text-ink">{cliente.projetosAtivos}</span> : <span className="text-faint">Nenhum</span>}
                 </CelulaLista>
-                <CelulaLista rotulo="Portal do cliente">
+                <CelulaLista rotulo="Pendências">
+                  {cliente.atrasos > 0
+                    ? <span className="inline-block whitespace-nowrap rounded-[5px] bg-critico-cl px-[9px] py-[3px] text-xs font-semibold tabular-nums text-critico">{cliente.atrasos} {cliente.atrasos === 1 ? "atrasada" : "atrasadas"}</span>
+                    : <span className="text-faint">Nenhuma</span>}
+                </CelulaLista>
+                <CelulaLista rotulo="Portal">
                   <StatusPonto status={STATUS_DO_PORTAL[cliente.portal]}>{ROTULO_STATUS_PORTAL[cliente.portal]}</StatusPonto>
                 </CelulaLista>
-                {mostrarDesativados && (
-                  <CelulaLista rotulo="Situação">
-                    <StatusPonto status={cliente.ativo ? "CONCLUIDO" : "CANCELADO"}>{cliente.ativo ? "Ativo" : "Desativado"}</StatusPonto>
-                  </CelulaLista>
-                )}
               </LinhaLista>
             );
           })}
