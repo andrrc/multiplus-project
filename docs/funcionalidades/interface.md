@@ -346,6 +346,7 @@ exige mudanças incompatíveis e deve ser avaliada separadamente.
 
 | Data | Commit | Alteração |
 |---|---|---|
+| 2026-12-09 | de522f9 | A regra base de h1–h4 (fonte, peso, altura de linha, espaçamento entre letras e margem zero) foi para `@layer base` no `globals.css`. Fora da camada ela vencia os utilitários e anulava `mt-*`, `mb-*`, `tracking-*` e `leading-*` dos títulos em todo o sistema; agora o que está na classe vale. |
 | 2026-11-23 | este commit | Minhas tarefas do colaborador interno com subtarefas, filtro de tipo e "Concluir" na linha; minhas pendências em Meus projetos; faixa de atrasados na agenda |
 | 2026-11-18 | este commit | Acabamentos da lista e do detalhe da administração: papel do responsável, etiquetas nas subtarefas, próxima ocorrência, quem acessa o projeto, filtro por responsável e PDF da agenda, PDF do projeto e filtro do portal |
 | 2026-11-17 | este commit | Tela de tarefas do externo em grupos (devolvidas, para fazer, aguardando conferência, concluídas) e tela de envio de comprovante |
