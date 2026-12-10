@@ -172,9 +172,13 @@ test("convite, login e lista responsiva exibem a tabela sem rolagem lateral", as
   await expect(page.getByRole("region", { name: "Resumo do projeto" })).toBeVisible();
   // Quem acessa o projeto e exportação do projeto em PDF.
   await expect(page.getByText("Quem acessa este projeto", { exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Exportar PDF" })).toHaveAttribute("href", /\/api\/exportacao-pdf\/projeto\?id=/);
+  // Exportar, duplicar e desativar ficam no menu "Mais ações" (protótipo 04-projeto).
+  await page.getByRole("button", { name: "Mais ações" }).click();
+  await expect(page.getByRole("menuitem", { name: "Exportar PDF do projeto" })).toHaveAttribute("href", /\/api\/exportacao-pdf\/projeto\?id=/);
+  await expect(page.getByRole("menuitem", { name: "Duplicar projeto" })).toHaveAttribute("href", /\/projetos\/.+\/duplicar$/);
   // Desativar pede confirmação: cancelar fecha a janela sem alterar o projeto.
-  await page.getByRole("button", { name: "Desativar", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Desativar projeto" }).click();
+  await expect(page.getByRole("menu")).toHaveCount(0);
   await expect(page.getByRole("dialog", { name: /Desativar o projeto/ })).toBeVisible();
   await page.getByRole("button", { name: "Cancelar" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);

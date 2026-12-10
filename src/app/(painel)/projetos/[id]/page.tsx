@@ -18,7 +18,7 @@ import { buscarLimitesSemaforo } from "@/lib/semaforo";
 import { calcularPercentualConclusao } from "@/lib/regras-projetos-tarefas";
 import { codigoProjeto, codigoTarefa } from "@/lib/identificadores-hierarquicos";
 import { botaoDiscretoPequeno, botaoPrimarioPequeno, botaoSecundario } from "@/ui/botoes";
-import { BotaoConfirmacao } from "@/ui/botao-confirmacao";
+import { MenuAcoesProjeto } from "./menu-acoes-projeto";
 import { Avatar, BlocoLateral, Cartao, CartaoLateral, CelulaResumo, FaixaResumo, ListaChaveValor, NaoInformado, Trilha } from "@/ui/cartao";
 import { CelulaPrazo } from "@/ui/lista";
 
@@ -75,25 +75,29 @@ export default async function ProjetoDetalhePage({ params, searchParams }: { par
           {projeto.ativo
             ? <StatusCardInline status={projeto.status} label={rotuloStatus} opcoes={Object.entries(projetoStatus).map(([valor, label]) => ({ valor, label }))} action={alterarStatusProjetoAction.bind(null, id)} />
             : <Etiqueta tom="apagado">Desativado</Etiqueta>}
-          {projeto.ativo && <Link href={urlExportacaoPdf("/api/exportacao-pdf/projeto", { id })} className={botaoSecundario} title="Exporta o resumo do projeto e as tarefas ativas, sem o valor contratado">Exportar PDF</Link>}
-          <Link href={`/projetos/${id}/editar`} className={botaoSecundario}>Editar</Link>
-          {projeto.ativo && <Link href={`/projetos/${id}/duplicar`} className={botaoSecundario}>Duplicar</Link>}
+          <Link href={`/projetos/${id}/editar`} className={botaoSecundario}>
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[18px] w-[18px] shrink-0 fill-none stroke-current stroke-[1.8]" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
+            Editar
+          </Link>
+          {/* Exportar, duplicar e desativar ficam no menu "Mais ações", como no protótipo 04-projeto. */}
           {projeto.ativo ? (
-            <BotaoConfirmacao
-              rotulo="Desativar"
-              titulo={`Desativar o projeto "${projeto.nome}"?`}
-              descricao={
-                <>
-                  <p>O projeto sai das listas e fica só para consulta:</p>
-                  <ul className="mt-2 list-disc space-y-1 pl-5">
-                    <li>as tarefas e subtarefas deixam de aparecer e de gerar avisos;</li>
-                    <li>o histórico, os comentários e os documentos ficam guardados;</li>
-                    <li>o projeto pode ser reativado a qualquer momento.</li>
-                  </ul>
-                </>
-              }
-              rotuloConfirmar="Desativar projeto"
-              action={definirAtivoProjetoAction.bind(null, id, false)}
+            <MenuAcoesProjeto
+              urlPdf={urlExportacaoPdf("/api/exportacao-pdf/projeto", { id })}
+              urlDuplicar={`/projetos/${id}/duplicar`}
+              desativar={{
+                titulo: `Desativar o projeto "${projeto.nome}"?`,
+                descricao: (
+                  <>
+                    <p>O projeto sai das listas e fica só para consulta:</p>
+                    <ul className="mt-2 list-disc space-y-1 pl-5">
+                      <li>as tarefas e subtarefas deixam de aparecer e de gerar avisos;</li>
+                      <li>o histórico, os comentários e os documentos ficam guardados;</li>
+                      <li>o projeto pode ser reativado a qualquer momento.</li>
+                    </ul>
+                  </>
+                ),
+                action: definirAtivoProjetoAction.bind(null, id, false),
+              }}
             />
           ) : projeto.unidade && !projeto.unidade.ativo ? (
             <Link href={`/clientes/${projeto.clienteId}#unidades`} className={botaoSecundario}>Reativar unidade primeiro</Link>

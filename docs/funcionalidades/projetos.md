@@ -138,7 +138,8 @@ A listagem administrativa de projetos está em adaptação visual aos modelos da
 - **Funções:** `buscarProjeto`, `alterarStatusProjetoAction` e
   `criarDocumentoProjetoAction`.
 - **Quem acessa este projeto (18/11/2026):** bloco na coluna lateral, só para a administração, com a administração, a equipe atribuída ao projeto inteiro, os colaboradores atribuídos a tarefas ou subtarefas dele (com a contagem) e o portal do cliente (com o número de pessoas com acesso). Pessoa desativada não entra e ninguém se repete. Não traz e-mail, telefone nem documento. `listarQuemAcessaProjeto` e `montarQuemAcessa` (`src/lib/acesso-projeto.ts`); testes `acesso-projeto.unit.test.ts` e `acesso-projeto.integration.test.ts`, com o perfil negado.
-- **Exportar PDF do projeto (18/11/2026):** botão no cabeçalho do projeto ativo; gera o resumo (cliente, proposta, ID, status, previsão de conclusão e tarefas concluídas) e as tarefas ativas, abertas primeiro. **Sem valor contratado** e sem comentários. Rota `GET /api/exportacao-pdf/projeto?id=`, só para `ADMIN`.
+- **Menu "Mais ações" (09/12/2026):** no projeto ativo, Exportar PDF, Duplicar e Desativar ficam no menu de três pontos ao lado de "Editar", como no protótipo `04-projeto`.
+- **Exportar PDF do projeto (18/11/2026):** item do menu "Mais ações" do projeto ativo; gera o resumo (cliente, proposta, ID, status, previsão de conclusão e tarefas concluídas) e as tarefas ativas, abertas primeiro. **Sem valor contratado** e sem comentários. Rota `GET /api/exportacao-pdf/projeto?id=`, só para `ADMIN`.
 - **Duplicar projeto (23/11/2026):** no cabeçalho de um projeto ativo, a administração pode abrir a confirmação e criar uma cópia no mesmo cliente. Ao confirmar, abre o novo projeto, com o nome “Cópia de <nome do original>”. A operação copia as descrições, as tarefas e subtarefas ativas, as etiquetas, a configuração de comprovantes, a antecedência e a opção de colaboradores criarem subtarefas. Projetos, tarefas e subtarefas começam em “A iniciar” (a subtarefa, desde a Fase 7, em 03/12/2026). A cópia nasce sem datas, responsáveis, recorrência, comprovantes enviados, pedidos de conclusão, comentários, documentos, valor contratado ou número da proposta. O banco gera a numeração na mesma transação. A duplicação não dispara avisos.
 
 ### P5. Documentos do projeto (RF-013)
@@ -207,6 +208,7 @@ O detalhe do projeto (`/projetos/[id]` e `/meus-projetos/[id]`) tem o cartão **
 
 | Data | Commit | Alteração |
 |---|---|---|
+| 2026-12-09 | este commit | Cabeçalho do projeto como no protótipo `04-projeto`: "Exportar PDF do projeto", "Duplicar projeto" e "Desativar projeto" (com a mesma confirmação) passam para o menu "Mais ações" (três pontos), e "Editar" ganha o ícone de lápis. Projeto desativado continua com "Editar" e "Reativar" à vista. |
 | 2026-12-04 | este commit | Fase 5.1: o banco recusa projeto sem unidade quando o cliente tem unidade ativa, também em inserção SQL direta e na troca de cliente. |
 | 2026-12-03 | c505c3f | Fase 5.1: vincular o projeto de PJ à unidade na criação, na edição e na duplicação. |
 | 2026-12-03 | este commit | Fase 7: a cópia do projeto cria as subtarefas "A iniciar", e a subtarefa "A iniciar" vencida conta nas minhas pendências e atrasadas |

@@ -48,7 +48,8 @@ test("confirma a duplicação e abre o novo projeto, sem rolagem horizontal", as
   const semRolagemLateral = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(origem);
-  await page.getByRole("link", { name: "Duplicar", exact: true }).click();
+  await page.getByRole("button", { name: "Mais ações" }).click();
+  await page.getByRole("menuitem", { name: "Duplicar projeto" }).click();
   await expect(page.getByRole("heading", { name: "Duplicar projeto" })).toBeVisible();
   expect(await semRolagemLateral()).toBe(true);
   await page.getByRole("link", { name: "Cancelar", exact: true }).click();
@@ -56,7 +57,8 @@ test("confirma a duplicação e abre o novo projeto, sem rolagem horizontal", as
   expect(await db.projeto.count({ where: { clienteId } })).toBe(1);
 
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.getByRole("link", { name: "Duplicar", exact: true }).click();
+  await page.getByRole("button", { name: "Mais ações" }).click();
+  await page.getByRole("menuitem", { name: "Duplicar projeto" }).click();
   await expect(page.getByText(/a cópia inclui.*tarefas e subtarefas ativas/i)).toBeVisible();
   expect(await semRolagemLateral()).toBe(true);
   await expect(page.getByLabel("Unidade")).toHaveValue(`principal-${clienteId}`);
