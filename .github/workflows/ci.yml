@@ -300,3 +300,19 @@ jobs:
           done
           echo "::error::/api/health não respondeu 200 em ~100s — o deploy subiu quebrado"
           exit 1
+
+      - name: Cenários de teste no staging (só quando o commit pede)
+        # Dados fictícios para testar o sistema (scripts/cenarios-staging.ts). Dispara com [cenarios-staging] na mensagem
+        # do commit, ou [cenarios-staging:desativar] para desativar. Um botão manual (workflow_dispatch) exigiria o
+        # workflow na main, que é produção; por isso o gatilho é a mensagem do commit no staging.
+        if: >-
+          github.ref == 'refs/heads/staging' &&
+          (contains(github.event.head_commit.message, '[cenarios-staging]') ||
+           contains(github.event.head_commit.message, '[cenarios-staging:desativar]'))
+        env:
+          MENSAGEM: ${{ github.event.head_commit.message }}
+        run: |
+          acao=popular
+          if [[ "$MENSAGEM" == *"[cenarios-staging:desativar]"* ]]; then acao=desativar; fi
+          destino="${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}"
+          ssh -i ~/.ssh/id_deploy -o ServerAliveInterval=30 -o ServerAliveCountMax=20 "$destino" "cd '${{ secrets.DEPLOY_PATH }}' && bash ops/cenarios-staging.sh $acao"

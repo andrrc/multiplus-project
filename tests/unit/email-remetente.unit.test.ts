@@ -57,4 +57,16 @@ describe("remetente dos e-mails", () => {
       from: "SGA Múltiplus Ambiental <nao-responda@multiplus.com.br>",
     }));
   });
+
+  it("não envia para o domínio reservado .invalid dos usuários de cenário, nem sem provedor configurado", async () => {
+    const { enviarEmail } = await import("@/lib/email");
+    await enviarEmail({ to: "cenario-r1-externo@exemplo.invalid", subject: "Teste", html: "<p>Teste</p>" });
+    expect(resendMock.send).not.toHaveBeenCalled();
+
+    vi.resetModules();
+    vi.stubEnv("RESEND_API_KEY", "");
+    const semProvedor = await import("@/lib/email");
+    await expect(semProvedor.enviarEmail({ to: "cenario-r1-admin@EXEMPLO.INVALID ", subject: "Teste", html: "<p>Teste</p>" })).resolves.toBeUndefined();
+    await expect(semProvedor.enviarEmail({ to: "destino@teste.local", subject: "Teste", html: "<p>Teste</p>" })).rejects.toThrow("RESEND_API_KEY");
+  });
 });

@@ -17,7 +17,16 @@ type EnviarEmailParams = {
   idempotencyKey?: string;
 };
 
+/**
+ * `.invalid` é reservado e nunca entrega (RFC 2606). Os usuários fictícios dos cenários de teste usam esse domínio
+ * (scripts/cenarios-staging.ts): não enviar evita devolução no provedor a cada aviso da régua.
+ */
+export function enderecoNaoEntregavel(to: string): boolean {
+  return /\.invalid$/i.test(to.trim());
+}
+
 export async function enviarEmail({ to, subject, html, idempotencyKey }: EnviarEmailParams): Promise<void> {
+  if (enderecoNaoEntregavel(to)) return;
   if (!resend) {
     // Não registrar o HTML aqui: ele contém um token que concede acesso à conta.
     throw new EmailNaoConfiguradoError();

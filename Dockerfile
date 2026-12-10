@@ -40,6 +40,8 @@ FROM deps AS seeder
 WORKDIR /app
 COPY prisma ./prisma
 RUN npx prisma generate
+# Dados fictícios de teste do staging (ops/cenarios-staging.sh); fica na imagem do seed, que já tem tsx e o Prisma.
+COPY scripts/cenarios-staging.ts ./scripts/cenarios-staging.ts
 CMD ["npx", "tsx", "prisma/seed.ts"]
 
 # --- runner: imagem final, mínima ---

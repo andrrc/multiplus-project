@@ -213,6 +213,7 @@ item, prazo, marco da régua e destinatário, e não é acessível pela role `mu
 
 | Data | Commit | Alteração |
 |---|---|---|
+| 2026-12-10 | este commit | Nenhum e-mail sai para endereços `.invalid` (domínio reservado dos usuários dos cenários de teste); o aviso no sino continua. |
 | 2026-12-04 | 8d006f9 | Fase 5.3b-1: o aviso de novo comentário só vai ao cliente quando o comentário está marcado "Visível ao cliente". |
 | 2026-12-03 | este commit | Fase 6.2. Resumo mensal por e-mail, preferências por perfil, histórico por empresa e entrega por conta. |
 | 2026-12-03 | este commit | Fase 6.3. Tabela única em Configurações, "Avisos que você recebe" em Meu perfil, atalho nas caixas de avisos e leitura das preferências do próprio perfil sob RLS. |
