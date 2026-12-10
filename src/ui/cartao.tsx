@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import Link from "next/link";
 
 /**
@@ -86,19 +86,35 @@ export function Trilha({ itens }: { itens: Array<{ rotulo: string; href?: string
 }
 
 /** Faixa única com os números principais da página (prazo, progresso, pendências, valor). */
-export function FaixaResumo({ rotulo, colunas, children }: { rotulo: string; colunas: 3 | 4 | 5; children: ReactNode }) {
-  const grade = colunas === 3 ? "lg:grid-cols-3" : colunas === 4 ? "lg:grid-cols-4" : "lg:grid-cols-5";
+/**
+ * `proporcoes` (desktop) repete as frações das colunas do protótipo, como `1.1fr 1.2fr 1fr 1fr` em 05-tarefa: a célula
+ * do responsável ganha mais espaço que a da data. Sem ela, as colunas têm a mesma largura.
+ */
+export function FaixaResumo({ rotulo, colunas, proporcoes, children }: { rotulo: string; colunas: 3 | 4 | 5; proporcoes?: string; children: ReactNode }) {
+  const grade = proporcoes
+    ? "lg:[grid-template-columns:var(--proporcoes-resumo)]"
+    : colunas === 3 ? "lg:grid-cols-3" : colunas === 4 ? "lg:grid-cols-4" : "lg:grid-cols-5";
   return (
-    <section aria-label={rotulo} className={`mb-6 grid grid-cols-2 rounded-cartao border border-linha bg-branco ${grade}`}>
+    <section
+      aria-label={rotulo}
+      style={proporcoes ? ({ "--proporcoes-resumo": proporcoes } as CSSProperties) : undefined}
+      className={`mb-6 grid grid-cols-2 rounded-cartao border border-linha bg-branco ${grade}`}
+    >
       {children}
     </section>
   );
 }
 
-export function CelulaResumo({ rotulo, children, detalhe }: { rotulo: string; children: ReactNode; detalhe?: ReactNode }) {
+/** `acao` fica na linha do rótulo, à direita, para não aumentar a altura da faixa (ex.: "Cobrar responsável"). */
+export function CelulaResumo({ rotulo, children, detalhe, acao }: { rotulo: string; children: ReactNode; detalhe?: ReactNode; acao?: ReactNode }) {
   return (
     <div className="min-w-0 border-l border-linha px-5 py-4 first:border-l-0 max-lg:odd:border-l-0 max-lg:[&:nth-child(n+3)]:border-t">
-      <p className="text-[12.5px] font-medium text-cinza">{rotulo}</p>
+      {acao ? (
+        <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+          <p className="text-[12.5px] font-medium text-cinza">{rotulo}</p>
+          {acao}
+        </div>
+      ) : <p className="text-[12.5px] font-medium text-cinza">{rotulo}</p>}
       <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-lg font-semibold tabular-nums">{children}</div>
       {detalhe && <p className="mt-1 text-[12.5px] tabular-nums text-cinza">{detalhe}</p>}
     </div>

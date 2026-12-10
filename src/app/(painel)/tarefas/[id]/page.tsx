@@ -176,12 +176,17 @@ export default async function TarefaDetalhePage({ params, searchParams }: { para
         </div>
       </div>
 
-      <FaixaResumo rotulo="Resumo da tarefa" colunas={4}>
+      {/* Proporções do protótipo 05-tarefa (.summary.s5). */}
+      <FaixaResumo rotulo="Resumo da tarefa" colunas={4} proporcoes="1.1fr 1.2fr 1fr 1fr">
         <CelulaResumo rotulo="Prazo" detalhe={t.diasAntecedencia ? `Aviso ao responsável ${plural(t.diasAntecedencia, "dia", "dias")} antes` : undefined}>
           {t.prazo ? <span>{data(t.prazo)}</span> : <span className="text-faint">Sem prazo</span>}
           <IndicadorSemaforoProjeto prazo={t.prazo} status={t.status} ativo={t.ativo} limites={limites} emConferenciaDesde={t.emConferenciaDesde} />
         </CelulaResumo>
-        <CelulaResumo rotulo="Responsável">
+        <CelulaResumo
+          rotulo="Responsável"
+          // Cobrar a tarefa inteira fica com o responsável, na linha do rótulo; a cobrança de cada subtarefa fica na subtarefa.
+          acao={t.ativo && aberta && responsavel ? <BotaoCobrar tarefaId={id} tipo="TAREFA" itemId={id} comoLink /> : undefined}
+        >
           {responsavel ? (
             <span className="flex min-w-0 items-center gap-2.5">
               <Avatar nome={responsavel.nome} cor={corDoResponsavel} />
@@ -191,8 +196,6 @@ export default async function TarefaDetalhePage({ params, searchParams }: { para
               </span>
             </span>
           ) : <span className="text-ambar">Sem responsável</span>}
-          {/* Cobrar a tarefa inteira fica com o responsável; a cobrança de cada subtarefa fica na subtarefa. */}
-          {t.ativo && aberta && responsavel && <div className="mt-1 basis-full text-sm font-normal"><BotaoCobrar tarefaId={id} tipo="TAREFA" itemId={id} pequeno /></div>}
         </CelulaResumo>
         <CelulaResumo rotulo="Subtarefas" detalhe={subtarefasAtrasadas > 0 ? <span className="text-critico">{plural(subtarefasAtrasadas, "atrasada", "atrasadas")}</span> : undefined}>
           <span>{subtarefasConcluidas} de {t.subtarefas.length}</span>
@@ -204,7 +207,7 @@ export default async function TarefaDetalhePage({ params, searchParams }: { para
           </CelulaResumo>
         ) : (
           <CelulaResumo rotulo="Recorrência">
-            {t.periodicidade ? <span className="capitalize">{textoDaRecorrencia(t.periodicidade, baseDaSerie, t.diaSemana)}</span> : <span className="text-faint">Não recorrente</span>}
+            {t.periodicidade ? <span className="capitalize">{textoDaRecorrencia(t.periodicidade, baseDaSerie, t.diaSemana)}</span> : <span className="text-base font-normal text-cinza">Não recorrente</span>}
           </CelulaResumo>
         )}
       </FaixaResumo>

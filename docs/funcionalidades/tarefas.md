@@ -147,7 +147,9 @@ A listagem administrativa de tarefas está em adaptação visual aos modelos da 
     ação do antigo "Marcar como concluída"); a linha de baixo mostra "Recorrente: mensal, todo dia
     30" e "Criada por X em data";
   - resumo com o papel do responsável ("Colaborador externo · Manutenção") e "Cobrar responsável"
-    dentro da célula;
+    dentro da célula, como link azul na linha do rótulo "Responsável" (no celular, desce para a linha
+    de baixo, com área de toque de 44 px); colunas nas proporções do protótipo (1.1fr 1.2fr 1fr 1fr) e
+    "Não recorrente" em texto normal cinza (ajuste de 10/12/2026: a faixa estava alta e espaçada demais);
   - faixa do pedido de conclusão pendente (`faixa-pedido-conclusao.tsx`), com Ver comprovantes,
     Rejeitar (motivo obrigatório numa janela) e Confirmar conclusão, pela mesma ação do bloco de
     comprovantes;
@@ -546,7 +548,8 @@ registro de quem criou e quando.
 
 | Data | Commit | Alteração |
 |---|---|---|
-| 2026-12-10 | este commit | Documentos de apoio da tarefa (`documentos.tarefaId`, cliente sem leitura, levados à próxima ocorrência) e "Duplicar tarefa" pela administração (`duplicar_tarefa`), conforme a análise aprovada. |
+| 2026-12-10 | este commit | Faixa de resumo do detalhe da tarefa mais compacta: proporções do protótipo `05-tarefa`, "Cobrar responsável" como link na linha do rótulo e "Não recorrente" sem destaque. A faixa do projeto ganhou as proporções do `04-projeto`. |
+| 2026-12-10 | e5085e5 | Documentos de apoio da tarefa (`documentos.tarefaId`, cliente sem leitura, levados à próxima ocorrência) e "Duplicar tarefa" pela administração (`duplicar_tarefa`), conforme a análise aprovada. |
 | 2026-12-10 | este commit | Lista de tarefas como no protótipo `03-listas-projetos-tarefas`: subtarefas concluídas e recorrência em toda linha, sem o seletor de tarefa, projeto com o cliente no seletor, ícone no "Exportar PDF" e conteúdo com 1216 px úteis. |
 | 2026-12-10 | este commit | Detalhe da tarefa como no protótipo `05-tarefa`: menu "Mais ações", faixa do pedido de conclusão, ícone e selos das subtarefas, ocorrências anteriores e "Quem acessa esta tarefa". |
 | 2026-12-03 | este commit | Fase 7: a subtarefa nasce "A iniciar" e o cancelamento em cascata, a cobrança e as pendências contam as duas situações abertas; a duplicação e a recorrência copiam as subtarefas como "A iniciar" (veja S0 em `subtarefas.md`) |

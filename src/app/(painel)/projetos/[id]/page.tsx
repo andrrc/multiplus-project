@@ -133,7 +133,7 @@ export default async function ProjetoDetalhePage({ params, searchParams }: { par
         </div>
       </div>
 
-      <FaixaResumo rotulo="Resumo do projeto" colunas={4}>
+      <FaixaResumo rotulo="Resumo do projeto" colunas={4} proporcoes="1.1fr 1.4fr 1.2fr 1fr">
         <CelulaResumo rotulo="Prazo de conclusão" detalhe={projeto.dataInicio ? `Início em ${data(projeto.dataInicio)}` : undefined}>
           {projeto.dataPrevistaConclusao ? <span>{data(projeto.dataPrevistaConclusao)}</span> : <span className="text-faint">Sem previsão</span>}
           <IndicadorSemaforoProjeto prazo={projeto.dataPrevistaConclusao} status={projeto.status} ativo={projeto.ativo} limites={limites} />
