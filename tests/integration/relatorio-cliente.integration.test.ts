@@ -8,7 +8,7 @@ import { definirAtivo } from "@/lib/desativacao";
 import { cadastrarUnidadeCliente } from "@/lib/unidades-cliente";
 import { buscarResumoMensalDoCliente, listarResumosMensaisDoCliente, montarRelatorioCliente, type RelatorioCliente } from "@/lib/relatorio-cliente";
 import { gerarRelatorioClientePdf, gerarResumoMensalPdf } from "@/lib/relatorio-cliente-pdf";
-import { ROTULO_SELO } from "@/lib/etapas-portal-regras";
+import { comQuemNaTabela, textoDaEntrega, textoDoVencimento } from "@/lib/relatorio-cliente-regras";
 import { fecharConexoes, limparFixtures, ownerDb, type ContextoUsuario } from "./setup/helpers";
 
 const dadosCliente = { segmento: "Teste", origemContato: "Teste" };
@@ -136,10 +136,10 @@ describe("relatório", () => {
     expect(pdf.toString("latin1").match(/\/Type \/Page(?!s)/g)).toHaveLength(1);
     const esperado = [
       "Relatório de gestão ambiental",
-      `Indústria Alfa · Todas as unidades · ${r.periodo}`,
-      ...r.projetos.flatMap((p) => [p.nome, p.etapa, ...(p.comQuem ? [ROTULO_SELO[p.comQuem]] : [])]),
-      ...r.entregas.map((e) => e.etapa),
-      ...r.vencimentos.map((v) => v.item),
+      `Indústria Alfa · Todas as unidades · ${r.periodo} (${r.faixa})`,
+      ...r.projetos.flatMap((p) => [p.nome, p.etapa, comQuemNaTabela(p.comQuem)]),
+      ...r.entregas.map((e) => textoDaEntrega(e, r.mostrarUnidade)),
+      ...r.vencimentos.map((v) => `${v.vencido ? "Vencido: " : ""}${textoDoVencimento(v)}`),
     ];
     for (const texto of esperado) expect(textos).toContain(texto);
     expect(textos.some((texto) => texto.startsWith("Gerado em ") && texto.includes("por Marcos Lima"))).toBe(true);

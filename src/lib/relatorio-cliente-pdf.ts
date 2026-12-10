@@ -6,17 +6,19 @@
 import path from "node:path";
 import PDFDocument from "pdfkit";
 import { formatarDataCadastro } from "@/lib/datas";
-import { ROTULO_SELO } from "@/lib/etapas-portal-regras";
 import type { RelatorioCliente } from "@/lib/relatorio-cliente";
-import { AVISO_DOCUMENTOS_OFICIAIS, ROTULO_SECAO, rodapeDoRelatorio, rotuloDoMes } from "@/lib/relatorio-cliente-regras";
+import {
+  AVISO_DOCUMENTOS_OFICIAIS, comQuemNaTabela, diaEMes, quadrosDoRelatorio, responsavelNoRelatorio, ROTULO_SECAO, rodapeDoRelatorio, rotuloDoMes,
+  textoDaEntrega, textoDoVencimento,
+} from "@/lib/relatorio-cliente-regras";
 import type { DadosResumoMensal } from "@/lib/resumo-mensal-regras";
-import { descreverResponsavel, rotuloDaPendencia, textosDaSituacao } from "@/lib/painel-cliente-regras";
+import { rotuloDaPendencia } from "@/lib/painel-cliente-regras";
 
 const FONTES = path.join(process.cwd(), "src", "app", "fonts", "pdf-exportacao");
 const LOGO = path.join(process.cwd(), "public", "logo-multiplus.png");
 const MARGEM = 42;
 const RODAPE_RESERVADO = 70;
-const CORES = { tinta: "#0B2530", cinza: "#5D7079", linha: "#DCE6E9", fundo: "#F4F7F8", vermelho: "#9A2A1E", verde: "#1EBD1F" };
+const CORES = { tinta: "#0B2530", cinza: "#5D7079", linha: "#DCE6E9", fundo: "#F1F5F7", vermelho: "#9A2A1E" };
 
 type Coluna = { titulo: string; largura: number };
 
@@ -45,17 +47,30 @@ class Folha {
     return altura;
   }
 
+  /** Cabeçalho do protótipo: logo à esquerda, título e subtítulo alinhados à direita, traço escuro embaixo. */
   cabecalho(titulo: string, subtitulo: string, detalhe?: string) {
-    const largura = this.doc.page.width;
-    this.doc.rect(0, 0, largura, 62).fill(CORES.tinta);
-    this.doc.image(LOGO, MARGEM, 10, { fit: [150, 42], valign: "center" });
-    this.doc.rect(0, 62, largura, 4).fill(CORES.verde);
-    this.y = 86;
-    this.escrever(titulo, { fonte: "Raleway-Bold", tamanho: 17 });
-    this.y += 4;
-    this.escrever(subtitulo, { tamanho: 9.5, cor: CORES.cinza });
-    if (detalhe) this.escrever(detalhe, { tamanho: 8.5, cor: CORES.cinza });
-    this.y += 14;
+    const larguraLogo = 120;
+    const xTexto = MARGEM + larguraLogo + 16;
+    const larguraTexto = this.largura - larguraLogo - 16;
+    const inicio = MARGEM;
+    this.y = inicio;
+    const linhas: Array<[string, { fonte?: string; tamanho: number; cor?: string }]> = [
+      [titulo, { fonte: "Montserrat-Bold", tamanho: 12.5 }],
+      [subtitulo, { tamanho: 8.8, cor: CORES.cinza }],
+      ...(detalhe ? [[detalhe, { tamanho: 8.8, cor: CORES.cinza }] as [string, { tamanho: number; cor: string }]] : []),
+    ];
+    for (const [texto, estilo] of linhas) {
+      this.textos.push(texto);
+      this.doc.font(estilo.fonte ?? "Montserrat").fontSize(estilo.tamanho).fillColor(estilo.cor ?? CORES.tinta)
+        .text(texto, xTexto, this.y, { width: larguraTexto, align: "right", lineGap: 1.5 });
+      this.y += this.doc.heightOfString(texto, { width: larguraTexto, lineGap: 1.5 }) + 1;
+    }
+    const alturaLogo = 33;
+    const alturaTexto = this.y - inicio;
+    this.doc.image(LOGO, MARGEM, inicio + Math.max(0, (alturaTexto - alturaLogo) / 2), { fit: [larguraLogo, alturaLogo] });
+    this.y = inicio + Math.max(alturaTexto, alturaLogo) + 10;
+    this.doc.moveTo(MARGEM, this.y).lineTo(MARGEM + this.largura, this.y).lineWidth(1.6).strokeColor(CORES.tinta).stroke();
+    this.y += 16;
   }
 
   garantirEspaco(altura: number) {
@@ -67,9 +82,39 @@ class Folha {
 
   secao(titulo: string) {
     this.garantirEspaco(60);
-    this.y += 6;
-    this.escrever(titulo, { fonte: "Raleway-Bold", tamanho: 12 });
-    this.y += 6;
+    this.escrever(titulo, { fonte: "Montserrat-Bold", tamanho: 10 });
+    this.y += 5;
+  }
+
+  /** Quadros lado a lado numa só moldura, como a "Situação geral" do protótipo. */
+  quadros(itens: Array<{ rotulo: string; valor: string }>) {
+    const altura = 40;
+    this.garantirEspaco(altura + 20);
+    const largura = this.largura / itens.length;
+    this.doc.rect(MARGEM, this.y, this.largura, altura).lineWidth(0.6).strokeColor(CORES.linha).stroke();
+    itens.forEach((item, indice) => {
+      const x = MARGEM + largura * indice;
+      if (indice > 0) this.doc.moveTo(x, this.y).lineTo(x, this.y + altura).lineWidth(0.6).strokeColor(CORES.linha).stroke();
+      this.textos.push(item.rotulo, item.valor);
+      this.doc.font("Montserrat").fontSize(7.6).fillColor(CORES.cinza).text(item.rotulo, x + 8, this.y + 7, { width: largura - 16, lineBreak: false });
+      this.doc.font("Montserrat-Bold").fontSize(11).fillColor(CORES.tinta).text(item.valor, x + 8, this.y + 19, { width: largura - 16, lineBreak: false });
+    });
+    this.y += altura + 16;
+  }
+
+  /** Lista curta: a data em negrito numa coluna fixa e o texto ao lado. */
+  lista(itens: Array<{ data: string; texto: string; destaque?: boolean }>) {
+    const coluna = 38;
+    for (const item of itens) {
+      this.doc.font("Montserrat").fontSize(8.8);
+      const altura = this.doc.heightOfString(item.texto, { width: this.largura - coluna, lineGap: 1.5 }) + 3.5;
+      this.garantirEspaco(altura);
+      this.textos.push(item.data, item.texto);
+      this.doc.font("Montserrat-Bold").fontSize(8.8).fillColor(item.destaque ? CORES.vermelho : CORES.tinta).text(item.data, MARGEM, this.y, { width: coluna, lineBreak: false });
+      this.doc.font("Montserrat").fontSize(8.8).fillColor(CORES.tinta).text(item.texto, MARGEM + coluna, this.y, { width: this.largura - coluna, lineGap: 1.5 });
+      this.y += altura;
+    }
+    this.y += 12;
   }
 
   vazio(texto: string) {
@@ -77,7 +122,7 @@ class Folha {
     this.y += 8;
   }
 
-  tabela(colunas: Coluna[], linhas: Array<Array<{ texto: string; cor?: string }>>) {
+  tabela(colunas: Coluna[], linhas: Array<Array<{ texto: string; cor?: string; negrito?: boolean }>>) {
     const total = colunas.reduce((soma, coluna) => soma + coluna.largura, 0);
     const escala = this.largura / total;
     const larguras = colunas.map((coluna) => coluna.largura * escala);
@@ -86,7 +131,7 @@ class Folha {
       this.doc.rect(MARGEM, this.y, this.largura, 20).fill(CORES.fundo);
       let x = MARGEM;
       colunas.forEach((coluna, indice) => {
-        this.doc.font("Montserrat-Bold").fontSize(7.8).fillColor(CORES.cinza)
+        this.doc.font("Montserrat-Bold").fontSize(7.8).fillColor(CORES.tinta)
           .text(coluna.titulo, x + recuo, this.y + 6, { width: larguras[indice] - recuo * 2, lineBreak: false });
         x += larguras[indice];
       });
@@ -100,7 +145,7 @@ class Folha {
       let x = MARGEM;
       linha.forEach((celula, indice) => {
         this.textos.push(celula.texto);
-        this.doc.font("Montserrat").fontSize(8.6).fillColor(celula.cor ?? CORES.tinta)
+        this.doc.font(celula.negrito ? "Montserrat-Bold" : "Montserrat").fontSize(8.6).fillColor(celula.cor ?? CORES.tinta)
           .text(celula.texto, x + recuo, this.y + 5, { width: larguras[indice] - recuo * 2, lineGap: 1 });
         x += larguras[indice];
       });
@@ -112,8 +157,8 @@ class Folha {
 
   rodape(texto: string) {
     this.garantirEspaco(40);
-    this.y += 10;
-    this.doc.moveTo(MARGEM, this.y).lineTo(MARGEM + this.largura, this.y).lineWidth(0.5).strokeColor(CORES.linha).stroke();
+    this.y += 14;
+    this.doc.moveTo(MARGEM, this.y).lineTo(MARGEM + this.largura, this.y).lineWidth(0.6).strokeColor(CORES.linha).stroke();
     this.y += 8;
     this.escrever(texto, { tamanho: 7.8, cor: CORES.cinza });
   }
@@ -143,32 +188,22 @@ export async function gerarRelatorioClientePdf(relatorio: RelatorioCliente) {
   const folha = new Folha();
   folha.cabecalho(
     "Relatório de gestão ambiental",
-    `${relatorio.empresa} · ${relatorio.unidade} · ${relatorio.periodo}`,
+    `${relatorio.empresa} · ${relatorio.unidade} · ${relatorio.periodo}${relatorio.faixa ? ` (${relatorio.faixa})` : ""}`,
     `Situação em ${dia(relatorio.situacaoEm)}`,
   );
   if (relatorio.secoes.length === 0) folha.vazio("Nenhuma seção escolhida.");
   relatorio.secoes.forEach((secao, indice) => {
     folha.secao(`${indice + 1}. ${ROTULO_SECAO[secao]}`);
-    if (secao === "situacao" && relatorio.situacao) {
-      const textos = textosDaSituacao(relatorio.situacao);
-      const percentual = relatorio.situacao.percentual;
-      folha.escrever(percentual === null ? textos.titulo : `${textos.titulo} (${percentual}%)`, { fonte: "Montserrat-Bold", tamanho: 10 });
-      folha.escrever(textos.frase, { tamanho: 9, cor: CORES.cinza });
-      folha.y += 6;
-      folha.tabela(
-        textos.quadros.map((quadro) => ({ titulo: quadro.rotulo, largura: 1 })),
-        [textos.quadros.map((quadro) => ({ texto: `${quadro.numero} ${quadro.texto}` }))],
-      );
-    }
+    if (secao === "situacao" && relatorio.situacao) folha.quadros(quadrosDoRelatorio(relatorio.situacao));
     if (secao === "pendencias") {
       if (relatorio.pendencias.length === 0) return folha.vazio("Nada pendente com a sua empresa.");
       folha.tabela(
         [{ titulo: "Item", largura: 36 }, { titulo: "Responsável", largura: 30 }, { titulo: "Prazo", largura: 12 }, { titulo: "Situação", largura: 22 }],
         relatorio.pendencias.map((linha) => [
           { texto: linha.nome },
-          { texto: descreverResponsavel(linha, relatorio.mostrarUnidade) },
+          { texto: responsavelNoRelatorio(linha, relatorio.mostrarUnidade) },
           { texto: linha.prazo ? dia(linha.prazo) : "—" },
-          { texto: rotuloDaPendencia(linha.situacao), cor: linha.situacao.tipo === "atrasado" ? CORES.vermelho : undefined },
+          { texto: rotuloDaPendencia(linha.situacao), ...(linha.situacao.tipo === "atrasado" ? { cor: CORES.vermelho, negrito: true } : {}) },
         ]),
       );
     }
@@ -180,33 +215,22 @@ export async function gerarRelatorioClientePdf(relatorio: RelatorioCliente) {
           { texto: linha.nome },
           ...(relatorio.mostrarUnidade ? [{ texto: linha.unidade ?? "—" }] : []),
           { texto: linha.etapa },
-          { texto: linha.comQuem ? ROTULO_SELO[linha.comQuem] : "—" },
+          { texto: comQuemNaTabela(linha.comQuem) },
           { texto: linha.prazo ? dia(linha.prazo) : "Sem previsão" },
         ]),
       );
     }
     if (secao === "entregas") {
       if (relatorio.entregas.length === 0) return folha.vazio("Nenhuma entrega concluída no período.");
-      folha.tabela(
-        [{ titulo: "Data", largura: 12 }, { titulo: "Entrega", largura: 48 }, { titulo: "Projeto", largura: 40 }],
-        relatorio.entregas.map((linha) => [
-          { texto: diaCurto(linha.data) },
-          { texto: linha.etapa },
-          { texto: relatorio.mostrarUnidade && linha.unidade ? `${linha.projeto} (${linha.unidade})` : linha.projeto },
-        ]),
-      );
+      folha.lista(relatorio.entregas.map((linha) => ({ data: diaEMes(linha.data), texto: textoDaEntrega(linha, relatorio.mostrarUnidade) })));
     }
     if (secao === "vencimentos") {
       if (relatorio.vencimentos.length === 0) return folha.vazio("Nenhum vencimento nos próximos 90 dias.");
-      folha.tabela(
-        [{ titulo: "Data", largura: 16 }, { titulo: "Item", largura: 38 }, { titulo: "Projeto", largura: 28 }, { titulo: "Com quem", largura: 18 }],
-        relatorio.vencimentos.map((linha) => [
-          { texto: linha.vencido ? `Vencido em ${dia(linha.data)}` : dia(linha.data), cor: linha.vencido ? CORES.vermelho : undefined },
-          { texto: linha.item },
-          { texto: linha.projeto },
-          { texto: linha.comQuem ? ROTULO_SELO[linha.comQuem] : "—" },
-        ]),
-      );
+      folha.lista(relatorio.vencimentos.map((linha) => ({
+        data: diaEMes(linha.data),
+        texto: `${linha.vencido ? "Vencido: " : ""}${textoDoVencimento(linha)}`,
+        destaque: linha.vencido,
+      })));
     }
   });
   folha.rodape(rodapeDoRelatorio(relatorio.geradoPor, relatorio.geradoEm));

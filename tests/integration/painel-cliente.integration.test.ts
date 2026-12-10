@@ -12,7 +12,7 @@ import { montarRelatorioCliente } from "@/lib/relatorio-cliente";
 import { gerarRelatorioClientePdf } from "@/lib/relatorio-cliente-pdf";
 import { criarComentario, destinatariosDoAvisoDeComentario, listarUsuariosMencionaveis } from "@/lib/comentarios";
 import { dataDeHojeEmSaoPaulo } from "@/lib/datas";
-import { rotuloDaPendencia, textosDaSituacao } from "@/lib/painel-cliente-regras";
+import { rotuloDaPendencia } from "@/lib/painel-cliente-regras";
 import { comoUsuario, fecharConexoes, limparFixtures, ownerDb, type ContextoUsuario } from "./setup/helpers";
 
 const dadosCliente = { segmento: "Teste", origemContato: "Teste" };
@@ -237,9 +237,10 @@ describe("Painel e relatório", () => {
     expect(relatorio.situacao).toMatchObject({ total: 8, atrasadas: 4, emAnaliseOrgao: 2 });
     expect(relatorio.pendencias.map((p) => p.nome)).toEqual(["Laudos de efluentes", "Inventário enviado", "Foto do armazenamento", "Coleta de registros", "Lista de presença"]);
     const { textos } = await gerarRelatorioClientePdf(relatorio);
-    const titulo = textosDaSituacao(relatorio.situacao!).titulo;
-    expect(textos).toEqual(expect.arrayContaining(["1. Situação geral", "3. Pendências da empresa", `${titulo} (50%)`, "Foto do armazenamento", "Atrasado 12 dias"]));
-    expect(textos.some((texto) => texto.startsWith("Carlos Souza · Manutenção"))).toBe(true);
+    expect(textos).toEqual(expect.arrayContaining([
+      "1. Situação geral", "3. Pendências da empresa", "Obrigações em dia", "4 de 8 (50%)", "Em análise no órgão", "Foto do armazenamento", "Atrasado 12 dias",
+    ]));
+    expect(textos.some((texto) => texto.startsWith("Carlos Souza (Manutenção)"))).toBe(true);
     expect(textos.join(" ")).not.toContain("SEGREDO");
 
     const semAsNovas = await montarRelatorioCliente(clienteA, { periodo: "mes-atual", secoes: ["projetos"] });

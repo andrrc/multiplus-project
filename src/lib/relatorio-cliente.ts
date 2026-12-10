@@ -9,7 +9,7 @@ import { projetosAtivosDoCliente, trilhaDoProjeto } from "@/lib/portal-cliente";
 import { lerObrigacoesDoCliente } from "@/lib/painel-cliente";
 import { pendenciasDaEmpresa, situacaoGeral, type Pendencia, type SituacaoGeral } from "@/lib/painel-cliente-regras";
 import {
-  intervaloDoPeriodo, linhasDeEntregas, linhasDeProjetos, linhasDeVencimentos,
+  faixaDoPeriodo, intervaloDoPeriodo, linhasDeEntregas, linhasDeProjetos, linhasDeVencimentos,
   type LinhaEntrega, type LinhaProjeto, type LinhaVencimento, type PeriodoRelatorio, type ProjetoDoRelatorio, type SecaoRelatorio,
 } from "@/lib/relatorio-cliente-regras";
 import { dataDeHojeEmSaoPaulo } from "@/lib/datas";
@@ -32,6 +32,8 @@ export type RelatorioCliente = {
   /** Unidade escolhida e válida; ausente em "Todas as unidades". */
   unidadeId: string | null;
   periodo: string;
+  /** Os dias do período ("01/12 a 09/12"), mostrados entre parênteses depois do rótulo, como no protótipo. */
+  faixa?: string;
   /** Dia civil da situação mostrada em projetos e vencimentos (decisão 2a). */
   situacaoEm: Date;
   geradoEm: Date;
@@ -95,6 +97,7 @@ export async function montarRelatorioCliente(ctx: ContextoUsuario, parametros: P
       unidade: unidade?.nome ?? "Todas as unidades",
       unidadeId: unidade?.id ?? null,
       periodo: intervalo.rotulo,
+      faixa: faixaDoPeriodo(intervalo),
       situacaoEm: new Date(dataDeHojeEmSaoPaulo(agora)),
       geradoEm: agora,
       geradoPor: parametros.geradoPor ?? usuario.nome,

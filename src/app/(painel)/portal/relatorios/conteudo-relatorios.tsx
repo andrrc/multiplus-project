@@ -8,30 +8,22 @@ import Link from "next/link";
 import type { ContextoUsuario } from "@/lib/prisma-app";
 import type { RotasPortal } from "@/lib/portal-filtro-projetos";
 import { formatarDataCadastro } from "@/lib/datas";
-import { ROTULO_SELO, type Selo } from "@/lib/etapas-portal-regras";
 import { listarResumosMensaisDoCliente, montarRelatorioCliente, type RelatorioCliente } from "@/lib/relatorio-cliente";
 import {
-  interpretarPeriodo, interpretarSecoes, opcoesDePeriodo, rodapeDoRelatorio, rotuloDoMes, ROTULO_SECAO, SECOES_RELATORIO, type SecaoRelatorio,
+  comQuemNaTabela, diaEMes, interpretarPeriodo, interpretarSecoes, opcoesDePeriodo, quadrosDoRelatorio, responsavelNoRelatorio, rodapeDoRelatorio,
+  rotuloDoMes, ROTULO_SECAO, SECOES_RELATORIO, textoDaEntrega, textoDoVencimento, type SecaoRelatorio,
 } from "@/lib/relatorio-cliente-regras";
 import { botaoPrimario, botaoSecundario } from "@/ui/botoes";
 import { Campo, inputClass } from "@/ui/campo";
 import { Vazio } from "@/ui/lista";
-import { descreverResponsavel, rotuloDaPendencia, textosDaSituacao } from "@/lib/painel-cliente-regras";
+import { rotuloDaPendencia } from "@/lib/painel-cliente-regras";
 import { BotaoImprimir, FormularioMontagem } from "./acoes-relatorio";
 
 const dia = (data: Date) => formatarDataCadastro(data);
 const diaCurto = (data: Date) => formatarDataCadastro(data).slice(0, 5);
 
-const ESTILO_SELO: Record<Selo, string> = {
-  EMPRESA: "bg-ambar-cl text-ambar",
-  MULTIPLUS: "bg-azul-cl text-azul-esc",
-  ORGAO: "bg-lilas-cl text-lilas",
-};
-
-function Selo({ selo }: { selo: Selo | null }) {
-  if (!selo) return <span className="text-cinza">—</span>;
-  return <span className={`inline-block rounded-selo px-1.5 py-px text-[11px] font-semibold ${ESTILO_SELO[selo]}`}>{ROTULO_SELO[selo]}</span>;
-}
+/** Na montagem, o item das pendências diz que elas vêm com os responsáveis, como no protótipo. */
+const ROTULO_NA_MONTAGEM: Partial<Record<SecaoRelatorio, string>> = { pendencias: "Pendências da empresa, com responsáveis" };
 
 /** Só a folha sai na impressão: o resto da tela (menu, montagem, histórico) fica invisível. */
 const CSS_IMPRESSAO = `
@@ -39,48 +31,69 @@ const CSS_IMPRESSAO = `
 @media print {
   body * { visibility: hidden !important; }
   #folha-relatorio, #folha-relatorio * { visibility: visible !important; }
-  #folha-relatorio { position: absolute; inset: 0 auto auto 0; width: 100%; border: 0 !important; box-shadow: none !important; }
+  #folha-relatorio { position: absolute; inset: 0 auto auto 0; width: 100%; max-width: none; padding: 0 !important; box-shadow: none !important; }
 }`;
 
+/* Folha como no protótipo cliente/03-relatorios (09/12/2026): papel branco sobre a mesa cinza, logo à esquerda e título
+   à direita sobre um traço escuro, seções sem traço, tabelas com cabeçalho cinza e listas curtas. O PDF segue o mesmo
+   desenho, com os mesmos textos (relatorio-cliente-regras). No celular as tabelas viram lista, sem rolagem lateral. */
+
 function TituloSecao({ numero, secao }: { numero: number; secao: SecaoRelatorio }) {
-  return <h3 className="mb-2 mt-6 border-b border-linha pb-1.5 text-[15px] font-semibold first:mt-0">{numero}. {ROTULO_SECAO[secao]}</h3>;
+  return <h3 className="mb-2 text-[13px] font-semibold tracking-[0.01em] text-tinta">{numero}. {ROTULO_SECAO[secao]}</h3>;
 }
 
 function SemItens({ children }: { children: string }) {
-  return <p className="text-[13px] text-cinza">{children}</p>;
+  return <p className="text-cinza">{children}</p>;
+}
+
+const CABECALHO_TABELA = "whitespace-nowrap bg-papel px-2 py-1.5 text-left font-semibold";
+const CELULA = "border-b border-linha px-2 py-1.5 align-top";
+
+function SecaoSituacao({ relatorio }: { relatorio: RelatorioCliente }) {
+  if (!relatorio.situacao) return null;
+  return (
+    <dl className="grid grid-cols-2 overflow-hidden rounded-controle border border-linha-forte md:grid-cols-4">
+      {quadrosDoRelatorio(relatorio.situacao).map((quadro, indice) => (
+        <div key={quadro.rotulo} className={`border-linha-forte px-3 py-2.5 ${indice % 2 === 1 ? "border-l" : ""} ${indice >= 2 ? "max-md:border-t" : ""} ${indice === 2 ? "md:border-l" : ""}`}>
+          <dt className="text-[10.5px] text-cinza">{quadro.rotulo}</dt>
+          <dd className="mt-0.5 text-[15px] font-semibold tabular-nums">{quadro.valor}</dd>
+        </div>
+      ))}
+    </dl>
+  );
 }
 
 function SecaoProjetos({ relatorio }: { relatorio: RelatorioCliente }) {
   if (relatorio.projetos.length === 0) return <SemItens>Nenhum projeto em andamento.</SemItens>;
   return (
     <>
-      <ul className="divide-y divide-linha text-[13px] md:hidden">
+      <ul className="divide-y divide-linha md:hidden">
         {relatorio.projetos.map((linha, indice) => (
           <li key={indice} className="py-2">
-            <p className="break-words font-semibold">{linha.nome}</p>
+            <p className="break-words font-medium">{linha.nome}</p>
             <p className="break-words text-cinza">{linha.etapa}{relatorio.mostrarUnidade && linha.unidade ? ` · ${linha.unidade}` : ""}</p>
-            <p className="mt-1 flex flex-wrap items-center gap-2"><Selo selo={linha.comQuem} /><span className="tabular-nums text-cinza">{linha.prazo ? dia(linha.prazo) : "Sem previsão"}</span></p>
+            <p className="tabular-nums text-cinza">{comQuemNaTabela(linha.comQuem)} · {linha.prazo ? dia(linha.prazo) : "Sem previsão"}</p>
           </li>
         ))}
       </ul>
-      <table className="hidden w-full table-fixed text-left text-[12.5px] md:table">
-        <thead className="text-xs text-cinza">
+      <table className="hidden w-full border-collapse text-[11.5px] md:table">
+        <thead>
           <tr>
-            <th scope="col" className="w-[30%] py-1.5 pr-2 font-medium">Projeto</th>
-            {relatorio.mostrarUnidade && <th scope="col" className="py-1.5 pr-2 font-medium">Unidade</th>}
-            <th scope="col" className="py-1.5 pr-2 font-medium">Etapa atual</th>
-            <th scope="col" className="w-[19%] py-1.5 pr-2 font-medium">Com quem</th>
-            <th scope="col" className="w-[13%] py-1.5 font-medium">Prazo</th>
+            <th scope="col" className={CABECALHO_TABELA}>Projeto</th>
+            {relatorio.mostrarUnidade && <th scope="col" className={CABECALHO_TABELA}>Unidade</th>}
+            <th scope="col" className={CABECALHO_TABELA}>Etapa atual</th>
+            <th scope="col" className={CABECALHO_TABELA}>Com quem</th>
+            <th scope="col" className={CABECALHO_TABELA}>Prazo</th>
           </tr>
         </thead>
         <tbody>
           {relatorio.projetos.map((linha, indice) => (
-            <tr key={indice} className="border-t border-linha align-top">
-              <td className="break-words py-2 pr-2 font-medium">{linha.nome}</td>
-              {relatorio.mostrarUnidade && <td className="break-words py-2 pr-2">{linha.unidade ?? "—"}</td>}
-              <td className="break-words py-2 pr-2">{linha.etapa}</td>
-              <td className="py-2 pr-2"><Selo selo={linha.comQuem} /></td>
-              <td className="py-2 tabular-nums">{linha.prazo ? dia(linha.prazo) : "Sem previsão"}</td>
+            <tr key={indice}>
+              <td className={`${CELULA} break-words`}>{linha.nome}</td>
+              {relatorio.mostrarUnidade && <td className={`${CELULA} break-words`}>{linha.unidade ?? "—"}</td>}
+              <td className={`${CELULA} break-words`}>{linha.etapa}</td>
+              <td className={CELULA}>{comQuemNaTabela(linha.comQuem)}</td>
+              <td className={`${CELULA} whitespace-nowrap tabular-nums`}>{linha.prazo ? dia(linha.prazo) : "Sem previsão"}</td>
             </tr>
           ))}
         </tbody>
@@ -89,41 +102,54 @@ function SecaoProjetos({ relatorio }: { relatorio: RelatorioCliente }) {
   );
 }
 
-function SecaoSituacao({ relatorio }: { relatorio: RelatorioCliente }) {
-  if (!relatorio.situacao) return null;
-  const textos = textosDaSituacao(relatorio.situacao);
+function SecaoPendencias({ relatorio }: { relatorio: RelatorioCliente }) {
+  if (relatorio.pendencias.length === 0) return <SemItens>Nada pendente com a sua empresa.</SemItens>;
+  const situacao = (linha: RelatorioCliente["pendencias"][number]) => (
+    <span className={linha.situacao.tipo === "atrasado" ? "font-semibold text-critico" : ""}>{rotuloDaPendencia(linha.situacao)}</span>
+  );
   return (
-    <div className="text-[13px]">
-      <p className="font-semibold">
-        {textos.titulo}
-        {relatorio.situacao.percentual !== null && <span className="ml-1 tabular-nums text-cinza">({relatorio.situacao.percentual}%)</span>}
-      </p>
-      <p className="text-cinza">{textos.frase}</p>
-      <ul className="mt-2 grid gap-2 sm:grid-cols-3">
-        {textos.quadros.map((quadro) => (
-          <li key={quadro.chave} className="rounded-controle border border-linha px-3 py-2">
-            <p className="text-xs text-cinza">{quadro.rotulo}</p>
-            <p><span className="text-base font-semibold tabular-nums">{quadro.numero}</span> <span className="text-cinza">{quadro.texto}</span></p>
+    <>
+      <ul className="divide-y divide-linha md:hidden">
+        {relatorio.pendencias.map((linha) => (
+          <li key={linha.id} className="py-2">
+            <p className="break-words">{linha.nome}</p>
+            <p className="break-words text-cinza">{responsavelNoRelatorio(linha, relatorio.mostrarUnidade)}</p>
+            <p className="tabular-nums text-cinza">{linha.prazo ? `${dia(linha.prazo)} · ` : ""}{situacao(linha)}</p>
           </li>
         ))}
       </ul>
-    </div>
+      <table className="hidden w-full border-collapse text-[11.5px] md:table">
+        <thead>
+          <tr>
+            <th scope="col" className={CABECALHO_TABELA}>Item</th>
+            <th scope="col" className={CABECALHO_TABELA}>Responsável</th>
+            <th scope="col" className={CABECALHO_TABELA}>Prazo</th>
+            <th scope="col" className={CABECALHO_TABELA}>Situação</th>
+          </tr>
+        </thead>
+        <tbody>
+          {relatorio.pendencias.map((linha) => (
+            <tr key={linha.id}>
+              <td className={`${CELULA} break-words`}>{linha.nome}</td>
+              <td className={`${CELULA} break-words`}>{responsavelNoRelatorio(linha, relatorio.mostrarUnidade)}</td>
+              <td className={`${CELULA} whitespace-nowrap tabular-nums`}>{linha.prazo ? dia(linha.prazo) : "—"}</td>
+              <td className={CELULA}>{situacao(linha)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
   );
 }
 
-function SecaoPendencias({ relatorio }: { relatorio: RelatorioCliente }) {
-  if (relatorio.pendencias.length === 0) return <SemItens>Nada pendente com a sua empresa.</SemItens>;
+/** Lista curta do protótipo: a data em negrito numa coluna fixa e o texto ao lado. */
+function ListaCurta({ itens }: { itens: Array<{ data: string; texto: string; destaque?: boolean }> }) {
   return (
-    <ul className="divide-y divide-linha text-[13px]">
-      {relatorio.pendencias.map((linha) => (
-        <li key={linha.id} className="grid gap-x-3 gap-y-0.5 py-1.5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
-          <span className="min-w-0 break-words">
-            {linha.nome}
-            <span className="block text-cinza">{descreverResponsavel(linha, relatorio.mostrarUnidade)}</span>
-          </span>
-          <span className={`tabular-nums sm:text-right ${linha.situacao.tipo === "atrasado" ? "font-semibold text-critico" : "text-cinza"}`}>
-            {linha.prazo ? `${dia(linha.prazo)} · ` : ""}{rotuloDaPendencia(linha.situacao)}
-          </span>
+    <ul className="grid gap-[5px]">
+      {itens.map((item, indice) => (
+        <li key={indice} className="grid grid-cols-[46px_minmax(0,1fr)] gap-1">
+          <b className={`font-semibold tabular-nums ${item.destaque ? "text-critico" : ""}`}>{item.data}</b>
+          <span className="break-words">{item.texto}</span>
         </li>
       ))}
     </ul>
@@ -132,62 +158,49 @@ function SecaoPendencias({ relatorio }: { relatorio: RelatorioCliente }) {
 
 function SecaoEntregas({ relatorio }: { relatorio: RelatorioCliente }) {
   if (relatorio.entregas.length === 0) return <SemItens>Nenhuma entrega concluída no período.</SemItens>;
-  return (
-    <ul className="divide-y divide-linha text-[13px]">
-      {relatorio.entregas.map((linha, indice) => (
-        <li key={indice} className="grid grid-cols-[48px_minmax(0,1fr)] gap-2 py-1.5">
-          <span className="tabular-nums text-cinza">{diaCurto(linha.data)}</span>
-          <span className="break-words">{linha.etapa} <span className="text-cinza">· {linha.projeto}{relatorio.mostrarUnidade && linha.unidade ? ` (${linha.unidade})` : ""}</span></span>
-        </li>
-      ))}
-    </ul>
-  );
+  return <ListaCurta itens={relatorio.entregas.map((linha) => ({ data: diaEMes(linha.data), texto: textoDaEntrega(linha, relatorio.mostrarUnidade) }))} />;
 }
 
 function SecaoVencimentos({ relatorio }: { relatorio: RelatorioCliente }) {
   if (relatorio.vencimentos.length === 0) return <SemItens>Nenhum vencimento nos próximos 90 dias.</SemItens>;
   return (
-    <ul className="divide-y divide-linha text-[13px]">
-      {relatorio.vencimentos.map((linha, indice) => (
-        <li key={indice} className="grid gap-x-3 gap-y-1 py-1.5 sm:grid-cols-[minmax(84px,auto)_minmax(0,1fr)_auto] sm:items-start">
-          <span className={`tabular-nums ${linha.vencido ? "font-semibold text-critico" : "text-cinza"}`}>{linha.vencido ? `Vencido em ${dia(linha.data)}` : dia(linha.data)}</span>
-          <span className="break-words">{linha.item} <span className="text-cinza">· {linha.projeto}</span></span>
-          <span><Selo selo={linha.comQuem} /></span>
-        </li>
-      ))}
-    </ul>
+    <ListaCurta itens={relatorio.vencimentos.map((linha) => ({
+      data: diaEMes(linha.data),
+      texto: `${linha.vencido ? "Vencido: " : ""}${textoDoVencimento(linha)}`,
+      destaque: linha.vencido,
+    }))} />
   );
 }
 
 function Folha({ relatorio }: { relatorio: RelatorioCliente }) {
   return (
-    <article id="folha-relatorio" aria-label="Prévia do relatório" className="mx-auto w-full max-w-[794px] overflow-hidden rounded-cartao border border-linha bg-branco text-ink shadow-sm">
-      <div className="flex items-center bg-tinta px-6 py-3">
-        {/* Logo para fundo escuro, igual à faixa do PDF. */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/logo-multiplus.png" alt="Múltiplus" width={150} height={41} className="h-auto w-[130px]" />
-      </div>
-      <div className="h-1 bg-verde" />
-      <div className="px-5 py-5 sm:px-8 sm:py-6">
-        <h2 className="text-lg font-semibold sm:text-xl">Relatório de gestão ambiental</h2>
-        <p className="mt-1 break-words text-[13px] text-cinza">{relatorio.empresa} · {relatorio.unidade} · {relatorio.periodo}</p>
-        <p className="text-xs tabular-nums text-cinza">Situação em {dia(relatorio.situacaoEm)}</p>
-        <div className="mt-5">
-          {relatorio.secoes.length === 0 && <SemItens>Nenhuma seção escolhida.</SemItens>}
-          {relatorio.secoes.map((secao, indice) => (
-            <section key={secao}>
-              <TituloSecao numero={indice + 1} secao={secao} />
-              {secao === "situacao" && <SecaoSituacao relatorio={relatorio} />}
-              {secao === "projetos" && <SecaoProjetos relatorio={relatorio} />}
-              {secao === "pendencias" && <SecaoPendencias relatorio={relatorio} />}
-              {secao === "entregas" && <SecaoEntregas relatorio={relatorio} />}
-              {secao === "vencimentos" && <SecaoVencimentos relatorio={relatorio} />}
-            </section>
-          ))}
-        </div>
-        <p className="mt-8 border-t border-linha pt-3 text-[11.5px] text-cinza">{rodapeDoRelatorio(relatorio.geradoPor, relatorio.geradoEm)}</p>
-      </div>
-    </article>
+    <div className="rounded-[12px] bg-selecionado p-2.5 sm:p-7">
+      <article id="folha-relatorio" aria-label="Prévia do relatório" className="mx-auto w-full max-w-[720px] bg-branco px-4 py-5 text-[12.5px] text-ink shadow-[0_6px_24px_rgb(11_37_48/0.12)] sm:px-11 sm:py-10">
+        <header className="mb-5 flex flex-col gap-3 border-b-2 border-tinta pb-4 sm:flex-row sm:items-center sm:justify-between sm:gap-5">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo-multiplus.png" alt="Múltiplus" width={150} height={41} className="h-auto w-[150px] shrink-0" />
+          <div className="min-w-0 sm:text-right">
+            <h2 className="text-base font-semibold text-tinta">Relatório de gestão ambiental</h2>
+            <p className="mt-0.5 break-words text-xs text-cinza">
+              {relatorio.empresa} · {relatorio.unidade} · {relatorio.periodo}{relatorio.faixa ? ` (${relatorio.faixa})` : ""}
+            </p>
+            <p className="text-xs tabular-nums text-cinza">Situação em {dia(relatorio.situacaoEm)}</p>
+          </div>
+        </header>
+        {relatorio.secoes.length === 0 && <SemItens>Nenhuma seção escolhida.</SemItens>}
+        {relatorio.secoes.map((secao, indice) => (
+          <section key={secao} className="mb-5">
+            <TituloSecao numero={indice + 1} secao={secao} />
+            {secao === "situacao" && <SecaoSituacao relatorio={relatorio} />}
+            {secao === "projetos" && <SecaoProjetos relatorio={relatorio} />}
+            {secao === "pendencias" && <SecaoPendencias relatorio={relatorio} />}
+            {secao === "entregas" && <SecaoEntregas relatorio={relatorio} />}
+            {secao === "vencimentos" && <SecaoVencimentos relatorio={relatorio} />}
+          </section>
+        ))}
+        <p className="mt-7 border-t border-linha-forte pt-2.5 text-[10.5px] text-cinza">{rodapeDoRelatorio(relatorio.geradoPor, relatorio.geradoEm)}</p>
+      </article>
+    </div>
   );
 }
 
@@ -226,8 +239,9 @@ export async function ConteudoRelatorios({ leitura, parametros, rotas, geradoPor
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(260px,340px)_minmax(0,1fr)]">
         <div className="grid min-w-0 gap-6">
-          <section aria-labelledby="montar-titulo" className="rounded-cartao border border-linha bg-branco px-5 py-4">
-            <h2 id="montar-titulo" className="mb-3 text-base font-semibold">Montar relatório</h2>
+          <section aria-labelledby="montar-titulo" className="rounded-cartao border border-linha bg-branco">
+            <h2 id="montar-titulo" className="border-b border-linha px-5 py-4 text-base font-semibold">Montar relatório</h2>
+            <div className="px-5 py-4">
             <FormularioMontagem acao={paginaDeRelatorios} className="grid gap-4">
               <input type="hidden" name="montado" value="1" />
               <Campo label="Período">
@@ -250,7 +264,7 @@ export async function ConteudoRelatorios({ leitura, parametros, rotas, geradoPor
                   {SECOES_RELATORIO.map((secao) => (
                     <label key={secao} className="flex min-h-11 cursor-pointer items-center gap-2.5 text-[13.5px] md:min-h-8">
                       <input type="checkbox" name="secao" value={secao} defaultChecked={secoes.includes(secao)} className="h-4 w-4 accent-azul-esc" />
-                      {ROTULO_SECAO[secao]}
+                      {ROTULO_NA_MONTAGEM[secao] ?? ROTULO_SECAO[secao]}
                     </label>
                   ))}
                 </div>
@@ -258,16 +272,23 @@ export async function ConteudoRelatorios({ leitura, parametros, rotas, geradoPor
               <noscript><button className={botaoSecundario}>Atualizar prévia</button></noscript>
             </FormularioMontagem>
             {montagem.situacao === "ok" && (
-              <div className="mt-4 flex flex-wrap gap-2 border-t border-linha pt-4">
-                <a href={`${rotas.api}/relatorio?${busca.toString()}`} download className={`${botaoPrimario} max-sm:w-full`}>Baixar PDF</a>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <a href={`${rotas.api}/relatorio?${busca.toString()}`} download className={`${botaoPrimario} max-sm:w-full`}>
+                  <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[18px] w-[18px] fill-none stroke-current stroke-2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M12 3v12M7 10l5 5 5-5" /><path d="M5 21h14" />
+                  </svg>
+                  Baixar PDF
+                </a>
                 <BotaoImprimir />
               </div>
             )}
+            </div>
           </section>
 
-          <section aria-labelledby="resumos-titulo" className="rounded-cartao border border-linha bg-branco px-5 py-4">
-            <h2 id="resumos-titulo" className="text-base font-semibold">Resumos mensais por e-mail</h2>
-            <p className="mt-1 text-[13px] text-cinza">Todo 1º dia útil do mês você recebe por e-mail o resumo do mês anterior.</p>
+          <section aria-labelledby="resumos-titulo" className="rounded-cartao border border-linha bg-branco">
+            <h2 id="resumos-titulo" className="border-b border-linha px-5 py-4 text-base font-semibold">Resumos mensais por e-mail</h2>
+            <div className="px-5 py-4">
+            <p className="text-[13px] text-cinza">Todo 1º dia útil do mês você recebe por e-mail o resumo do mês anterior.</p>
             {resumos.length === 0 ? (
               <p className="mt-3 text-[13px] text-cinza">O primeiro resumo chega no 1º dia útil do próximo mês.</p>
             ) : (
@@ -285,6 +306,7 @@ export async function ConteudoRelatorios({ leitura, parametros, rotas, geradoPor
                 ))}
               </ul>
             )}
+            </div>
           </section>
         </div>
 

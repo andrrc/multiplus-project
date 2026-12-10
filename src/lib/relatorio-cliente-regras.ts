@@ -5,6 +5,7 @@
 import type { StatusProjeto } from "@prisma/client";
 import { dataDeHojeEmSaoPaulo, formatarDataHoraBrasilia } from "@/lib/datas";
 import { LIMITE_ETAPAS_NA_TRILHA, type Selo, type TrilhaDeEtapas } from "@/lib/etapas-portal-regras";
+import type { Pendencia, SituacaoGeral } from "@/lib/painel-cliente-regras";
 
 const DIA_MS = 86_400_000;
 
@@ -187,4 +188,64 @@ const MESES_MAIUSCULOS = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Ju
 export function rotuloDoMes(mes: string | Date) {
   const data = typeof mes === "string" ? new Date(`${mes.slice(0, 10)}T00:00:00.000Z`) : mes;
   return `${MESES_MAIUSCULOS[data.getUTCMonth()]} de ${data.getUTCFullYear()}`;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Textos da folha como no protótipo cliente/03-relatorios (09/12/2026). Usados pela prévia e pelo PDF, para os dois
+// saírem iguais.
+// ---------------------------------------------------------------------------------------------------------------------
+
+const ddmm = (data: Date) => `${String(data.getUTCDate()).padStart(2, "0")}/${String(data.getUTCMonth() + 1).padStart(2, "0")}`;
+
+/** "01/12 a 09/12": os dias do período, ao lado do rótulo ("Dezembro de 2026 (01/12 a 09/12)"). */
+export function faixaDoPeriodo(intervalo: Pick<IntervaloRelatorio, "inicio" | "fim">): string {
+  const ultimo = new Date(intervalo.fim.getTime() - 86_400_000);
+  return `${ddmm(intervalo.inicio)} a ${ddmm(ultimo)}`;
+}
+
+/** Data curta das listas de entregas e vencimentos ("09/11"), como no protótipo. */
+export const diaEMes = ddmm;
+
+export type QuadroDoRelatorio = { rotulo: string; valor: string };
+
+/** Os quatro quadros da seção 1: obrigações em dia e as atrasadas por responsável, mais as que estão no órgão. */
+export function quadrosDoRelatorio(situacao: SituacaoGeral): QuadroDoRelatorio[] {
+  return [
+    {
+      rotulo: "Obrigações em dia",
+      valor: situacao.total === 0 ? "Nenhuma em aberto" : `${situacao.emDia} de ${situacao.total} (${situacao.percentual ?? 100}%)`,
+    },
+    { rotulo: "Atrasadas com a empresa", valor: String(situacao.atrasadasComEmpresa) },
+    { rotulo: "Atrasadas com a Múltiplus", valor: String(situacao.atrasadasComMultiplus) },
+    { rotulo: "Em análise no órgão", valor: String(situacao.emAnaliseOrgao) },
+  ];
+}
+
+const COM_QUEM_NA_TABELA: Record<Selo, string> = { EMPRESA: "Empresa", MULTIPLUS: "Múltiplus", ORGAO: "Órgão ambiental" };
+const COM_QUEM_NA_LISTA: Record<Selo, string> = { EMPRESA: "empresa", MULTIPLUS: "Múltiplus", ORGAO: "órgão ambiental" };
+
+/** Coluna "Com quem" da tabela de projetos: texto simples, sem selo. */
+export function comQuemNaTabela(selo: Selo | null): string {
+  return selo ? COM_QUEM_NA_TABELA[selo] : "—";
+}
+
+/** Complemento entre parênteses dos próximos vencimentos: "(Múltiplus)", "(empresa)". Sem selo, nada. */
+export function comQuemNaLista(selo: Selo | null): string {
+  return selo ? ` (${COM_QUEM_NA_LISTA[selo]})` : "";
+}
+
+/** "Carlos Souza (Manutenção)", com a unidade depois quando o relatório cobre várias: "Carlos Souza (Manutenção) · Tatuí". */
+export function responsavelNoRelatorio(pendencia: Pick<Pendencia, "responsavel" | "cargo" | "unidade">, mostrarUnidade: boolean): string {
+  const pessoa = pendencia.cargo ? `${pendencia.responsavel} (${pendencia.cargo})` : pendencia.responsavel;
+  return mostrarUnidade && pendencia.unidade ? `${pessoa} · ${pendencia.unidade}` : pessoa;
+}
+
+/** Linha das entregas: "Treinamento realizado · Projeto (Tatuí)". O projeto fica, porque o nome da etapa sozinho pode não dizer de onde é. */
+export function textoDaEntrega(linha: { etapa: string; projeto: string; unidade: string | null }, mostrarUnidade: boolean): string {
+  return `${linha.etapa} · ${linha.projeto}${mostrarUnidade && linha.unidade ? ` (${linha.unidade})` : ""}`;
+}
+
+/** Linha dos vencimentos: "Inventário trimestral · Projeto (Múltiplus)". */
+export function textoDoVencimento(linha: { item: string; projeto: string; comQuem: Selo | null }): string {
+  return `${linha.item} · ${linha.projeto}${comQuemNaLista(linha.comQuem)}`;
 }

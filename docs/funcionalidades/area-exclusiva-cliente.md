@@ -76,7 +76,8 @@ Os cartões de acompanhamento do cliente estão em adaptação visual, mantendo 
 
   "Situação geral" e "Pendências da empresa" entram com a 5.3b.
 - O período só afeta as entregas. Projetos e vencimentos mostram a situação do dia, com "Situação em <data>" no cabeçalho.
-- **Baixar PDF** gera o arquivo no servidor com o mesmo conteúdo da prévia. **Imprimir** imprime só a folha.
+- **Folha (desde 09/12/2026, como o protótipo `cliente/03-relatorios`):** papel branco sobre fundo cinza; logo à esquerda e, à direita, o título, "empresa · unidade · período (01/12 a 09/12)" e "Situação em <data>", sobre um traço escuro. Situação geral em quatro quadros ("Obrigações em dia X de Y (P%)", atrasadas com a empresa, atrasadas com a Múltiplus, em análise no órgão); projetos e pendências em tabela com cabeçalho cinza, "Com quem" em texto (Empresa, Múltiplus, Órgão ambiental) e o responsável como "Nome (Cargo)"; entregas e vencimentos em lista curta com a data dd/mm em negrito e, nos vencimentos, "(Múltiplus)" ou "(empresa)". No celular as tabelas viram lista. As linhas das listas levam também o nome do projeto, porque o nome da etapa sozinho nem sempre diz de onde ela é.
+- **Baixar PDF** gera o arquivo no servidor com o mesmo desenho e os mesmos textos da prévia (funções de texto em `relatorio-cliente-regras.ts`, usadas pelos dois). **Imprimir** imprime só a folha.
 - **Resumos mensais:** lista dos resumos já enviados por e-mail, com **Baixar** em PDF do conteúdo guardado. A lista não muda com a unidade.
 
 **Detalhes técnicos.** Regras em `src/lib/relatorio-cliente-regras.ts`, dados em `src/lib/relatorio-cliente.ts` (reaproveita a trilha da 5.3), PDF em `src/lib/relatorio-cliente-pdf.ts` e rotas `/api/portal/relatorio` e `/api/portal/resumo-mensal/[id]` (401 sem sessão, 403 para outros perfis). Análise em [fase5-4-relatorios.md](../analises/fase5-4-relatorios.md). Cobertura em `relatorio-cliente-regras.unit.test.ts`, `relatorio-cliente.integration.test.ts`, `relatorio-cliente.smoke.test.ts` e `tests/browser/relatorio-cliente.spec.ts` (375 px e desktop).
@@ -175,7 +176,8 @@ A leitura usa o cadastro autorizado da sessão. As unidades retornam id e nome, 
 
 | Data | Commit | Alteração |
 |---|---|---|
-| 2026-12-09 | este commit | Barra superior do cliente com o seletor de unidade e "Gerar relatório"; nome da empresa no grupo do menu; cargo no rodapé; cartão do Painel e de Projetos sem a barra de tarefas duplicada. |
+| 2026-12-09 | este commit | Relatórios como o protótipo `cliente/03-relatorios`, na prévia e no PDF: cabeçalho sem a faixa escura, situação geral em 4 quadros, tabelas com cabeçalho cinza e "Com quem" em texto, responsável "Nome (Cargo)", entregas e vencimentos em lista curta, período com os dias, cartões da montagem com cabeçalho, ícone no "Baixar PDF". |
+| 2026-12-09 | a31452b | Barra superior do cliente com o seletor de unidade e "Gerar relatório"; nome da empresa no grupo do menu; cargo no rodapé; cartão do Painel e de Projetos sem a barra de tarefas duplicada. |
 | 2026-12-09 | b7ffe83 | Página Projetos mais perto do protótipo: subtítulo com a empresa, contagem, lista sem título, "Unidade · Responsável", "Prazo", tabela compacta; correção do menu do cliente (Projetos fora do grupo e com o ícone errado). |
 | 2026-12-09 | e274029 | Página Projetos: "Ver etapas e atualizações" abre o cartão no lugar, com a tabela de etapas e as atualizações, como no protótipo; antes levava ao detalhe e o cartão mostrava só a última atualização. |
 | 2026-12-05 | este commit | Fase 5.2b: pasta do Drive por unidade no Painel, em Meu perfil e no menu "Documentos" ([análise](../analises/fase5-2b-pasta-drive-por-unidade.md)). |

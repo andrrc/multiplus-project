@@ -3,8 +3,9 @@ import { describe, expect, it } from "vitest";
 import { montarTrilha, type EtapaEntrada, type StatusEtapa } from "@/lib/etapas-portal-regras";
 import { perfilPodeAcessar, menuDoPerfil } from "@/lib/navegacao";
 import {
-  interpretarPeriodo, interpretarSecoes, intervaloDoPeriodo, linhasDeEntregas, linhasDeProjetos, linhasDeVencimentos,
-  nomeDoArquivo, opcoesDePeriodo, rodapeDoRelatorio, rotuloDoMes, type ProjetoDoRelatorio,
+  comQuemNaLista, comQuemNaTabela, diaEMes, faixaDoPeriodo, interpretarPeriodo, interpretarSecoes, intervaloDoPeriodo, linhasDeEntregas,
+  linhasDeProjetos, linhasDeVencimentos, nomeDoArquivo, opcoesDePeriodo, quadrosDoRelatorio, responsavelNoRelatorio, rodapeDoRelatorio,
+  rotuloDoMes, textoDaEntrega, textoDoVencimento, type ProjetoDoRelatorio,
 } from "@/lib/relatorio-cliente-regras";
 
 const dia = (texto: string) => new Date(`${texto}T00:00:00.000Z`);
@@ -119,6 +120,45 @@ describe("textos fixos", () => {
     expect(rodapeDoRelatorio("Marcos Lima", new Date("2026-11-07T17:32:00.000Z")))
       .toBe("Gerado em 07/11/2026 às 14:32 por Marcos Lima, pelo Sistema de Gestão Múltiplus. Documento informativo; os documentos oficiais ficam na pasta da empresa no Google Drive.");
     expect(rotuloDoMes("2026-10-01")).toBe("Outubro de 2026");
+  });
+});
+
+describe("textos da folha, como no protótipo cliente/03-relatorios", () => {
+  it("faixa do período com o último dia incluído", () => {
+    expect(faixaDoPeriodo(intervaloDoPeriodo("mes-atual", AGORA))).toBe("01/12 a 04/12");
+    expect(faixaDoPeriodo(intervaloDoPeriodo("mes-anterior", AGORA))).toBe("01/11 a 30/11");
+    expect(diaEMes(dia("2026-11-09"))).toBe("09/11");
+  });
+
+  it("quatro quadros da situação geral, com o caso sem obrigações", () => {
+    const situacao = { total: 8, emDia: 4, atrasadas: 4, percentual: 50, atrasadasComEmpresa: 3, atrasadasComMultiplus: 1, emAnaliseOrgao: 2 };
+    expect(quadrosDoRelatorio(situacao)).toEqual([
+      { rotulo: "Obrigações em dia", valor: "4 de 8 (50%)" },
+      { rotulo: "Atrasadas com a empresa", valor: "3" },
+      { rotulo: "Atrasadas com a Múltiplus", valor: "1" },
+      { rotulo: "Em análise no órgão", valor: "2" },
+    ]);
+    const vazia = { total: 0, emDia: 0, atrasadas: 0, percentual: null, atrasadasComEmpresa: 0, atrasadasComMultiplus: 0, emAnaliseOrgao: 0 };
+    expect(quadrosDoRelatorio(vazia)[0].valor).toBe("Nenhuma em aberto");
+  });
+
+  it("com quem em texto simples na tabela e entre parênteses na lista", () => {
+    expect(["EMPRESA", "MULTIPLUS", "ORGAO", null].map((selo) => comQuemNaTabela(selo as never))).toEqual(["Empresa", "Múltiplus", "Órgão ambiental", "—"]);
+    expect(["EMPRESA", "MULTIPLUS", null].map((selo) => comQuemNaLista(selo as never))).toEqual([" (empresa)", " (Múltiplus)", ""]);
+  });
+
+  it("responsável com o cargo entre parênteses e a unidade só quando há várias", () => {
+    const pendencia = { responsavel: "Carlos Souza", cargo: "Manutenção", unidade: "Tatuí" };
+    expect(responsavelNoRelatorio(pendencia, false)).toBe("Carlos Souza (Manutenção)");
+    expect(responsavelNoRelatorio(pendencia, true)).toBe("Carlos Souza (Manutenção) · Tatuí");
+    expect(responsavelNoRelatorio({ ...pendencia, cargo: null }, false)).toBe("Carlos Souza");
+  });
+
+  it("linhas das listas de entregas e vencimentos", () => {
+    const entrega = { etapa: "Treinamento realizado", projeto: "PGRS", unidade: "Tatuí" };
+    expect(textoDaEntrega(entrega, false)).toBe("Treinamento realizado · PGRS");
+    expect(textoDaEntrega(entrega, true)).toBe("Treinamento realizado · PGRS (Tatuí)");
+    expect(textoDoVencimento({ item: "Inventário trimestral", projeto: "PGRS", comQuem: "MULTIPLUS" })).toBe("Inventário trimestral · PGRS (Múltiplus)");
   });
 });
 
