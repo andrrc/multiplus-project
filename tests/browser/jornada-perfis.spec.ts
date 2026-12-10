@@ -156,8 +156,13 @@ test("1. administração: entra pelo convite e monta cliente, prestador e projet
   await aguardarHidratacao(nomeProjeto);
   await nomeProjeto.fill(nomes.projeto);
   await page.getByLabel("Valor contratado em reais").fill("12000");
+  await page.getByLabel("Parcelas").fill("12");
   await page.getByRole("button", { name: "Criar projeto" }).click();
   await expect(page.getByRole("heading", { name: nomes.projeto, level: 1 })).toBeVisible();
+  // O campo monetário lê os dígitos como centavos (R$ 120,00): 12 parcelas iguais de R$ 10,00, e quem criou no Registro.
+  await expect(page.getByText(/^12 parcelas de R\$\s10,00$/)).toBeVisible();
+  await expect(page.getByText("Criado por", { exact: true })).toBeVisible();
+  await expect(page.getByText("Projeto criado", { exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/projetos\/(?!novo$)[a-z0-9]+$/);
   projetoId = page.url().split("/").pop()!;
 });

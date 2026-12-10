@@ -101,14 +101,15 @@ describe("linha do tempo da tarefa", () => {
 describe("linha do tempo do projeto", () => {
   it("a administração vê o histórico do projeto, as conclusões decididas das tarefas e os documentos", async () => {
     const eventos = await listarEventosDaLinhaDoTempo(admin, { projetoId: projetoA });
-    expect(rotulos(eventos).sort()).toEqual(["Conclusão recusada", "Documento adicionado", "Status"]);
+    expect(rotulos(eventos).sort()).toEqual(["Conclusão recusada", "Documento adicionado", "Projeto criado", "Status"]);
+    expect(eventos.find((e) => e.rotulo === "Projeto criado")).toMatchObject({ antes: null, depois: null, autorNome: "Sistema" });
     expect(eventos.find((e) => e.rotulo === "Conclusão recusada")).toMatchObject({ contexto: "tarefa Vistoria", motivo: "Falta a foto da fachada" });
     expect(eventos.find((e) => e.rotulo === "Documento adicionado")).toMatchObject({ detalhe: "Licença.pdf", autorNome: null });
     expect(eventos.find((e) => e.rotulo === "Status")).toMatchObject({ antes: "Em andamento", depois: "Concluído", autorNome: "admin" });
   });
 
   it("o interno atribuído vê, e os demais perfis recebem lista vazia", async () => {
-    expect((await listarEventosDaLinhaDoTempo(interno, { projetoId: projetoA })).length).toBe(3);
+    expect((await listarEventosDaLinhaDoTempo(interno, { projetoId: projetoA })).length).toBe(4);
     for (const ctx of [internoAlheio, externo, cliente]) {
       expect(await listarEventosDaLinhaDoTempo(ctx, { projetoId: projetoA }), ctx.perfil).toEqual([]);
     }

@@ -82,6 +82,9 @@ const ROTULOS_DO_HISTORICO: Record<string, string> = {
   COBRANCA: "Cobrança enviada",
 };
 
+/** No projeto, criação e duplicação dizem o que aconteceu ("Projeto criado"), já que não há item a que o rótulo se refira. */
+const ROTULOS_DO_PROJETO: Record<string, string> = { CRIADO: "Projeto criado", DUPLICADO: "Projeto duplicado de" };
+
 const data = (valor: Date | null) => (valor ? new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" }).format(valor) : null);
 
 export function eventoDoHistorico(historico: EventoDoHistorico, contexto: string | null = null): EventoDaLinha {
@@ -256,5 +259,16 @@ export async function listarEventosDaLinhaDoTempo(
       ];
     }),
   ]);
-  return [...historico.map((evento) => eventoDoHistorico(evento)), ...outros];
+  return [
+    ...historico.map((evento) => {
+      const linha = eventoDoHistorico(evento);
+      const rotulo = ROTULOS_DO_PROJETO[evento.evento];
+      if (!rotulo) return linha;
+      // Criado: só o nome. Duplicado: o nome do original (antes) basta; o da cópia é o título da página.
+      return evento.evento === "DUPLICADO"
+        ? { ...linha, rotulo, antes: null, depois: null, detalhe: evento.antes }
+        : { ...linha, rotulo, antes: null, depois: null, detalhe: evento.depois };
+    }),
+    ...outros,
+  ];
 }

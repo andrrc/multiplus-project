@@ -1,8 +1,8 @@
 /** Detalhe do projeto da administração (protótipo 04-projeto): textos, abas e marcações das tarefas. */
 import { describe, expect, it } from "vitest";
 import {
-  contagemDasAbas, contagemDeSubtarefas, interpretarAbaDeTarefas, origemDoDocumento, papelDoResponsavel,
-  tarefasDaAba, textoDasAtrasadas, textoDoAlertaDeSubtarefas, tipoDoDocumento,
+  contagemDasAbas, contagemDeSubtarefas, interpretarAbaDeTarefas, interpretarQuantidadeParcelas, origemDoDocumento, papelDoResponsavel,
+  tarefasDaAba, textoDasAtrasadas, textoDasParcelas, textoDoAlertaDeSubtarefas, tipoDoDocumento,
 } from "@/lib/projeto-detalhe-regras";
 
 const dia = (texto: string) => new Date(`${texto}T00:00:00.000Z`);
@@ -71,5 +71,29 @@ describe("documentos", () => {
     expect(tipoDoDocumento("não é link")).toBe("arquivo");
     expect(origemDoDocumento("https://docs.google.com/document/d/abc")).toBe("Drive");
     expect(origemDoDocumento("https://www.exemplo.com.br/arquivo.pdf")).toBe("exemplo.com.br");
+  });
+});
+
+describe("parcelas do valor contratado", () => {
+  const formatar = (reais: number) => `R$ ${reais.toFixed(2)}`;
+
+  it("aceita vazio como não informado e inteiros de 1 a 120", () => {
+    expect(interpretarQuantidadeParcelas("")).toBeNull();
+    expect(interpretarQuantidadeParcelas("  ")).toBeNull();
+    expect(interpretarQuantidadeParcelas("1")).toBe(1);
+    expect(interpretarQuantidadeParcelas("120")).toBe(120);
+  });
+
+  it("recusa zero, acima de 120, decimal e texto", () => {
+    for (const valor of ["0", "121", "2.5", "3,0", "-2", "doze"]) {
+      expect(() => interpretarQuantidadeParcelas(valor), valor).toThrow("Informe as parcelas como um número inteiro de 1 a 120.");
+    }
+  });
+
+  it("mostra parcelas iguais arredondadas, pagamento único ou nada", () => {
+    expect(textoDasParcelas(8_160_000, 12, formatar)).toBe("12 parcelas de R$ 6800.00");
+    expect(textoDasParcelas(10_000, 3, formatar)).toBe("3 parcelas de R$ 33.33");
+    expect(textoDasParcelas(10_000, 1, formatar)).toBe("Pagamento único");
+    expect(textoDasParcelas(10_000, null, formatar)).toBeNull();
   });
 });

@@ -535,6 +535,8 @@ model ValorProjeto {
   projetoId       String   @id
   projeto         Projeto  @relation(fields: [projetoId], references: [id], onDelete: Cascade)
   valorContratado Decimal  @db.Decimal(14, 2)
+  /// Parcelas iguais do valor (1 a 120, CHECK no banco); nulo = não informado.
+  quantidadeParcelas Int?
   criadoEm        DateTime @default(now())
   atualizadoEm    DateTime @updatedAt
 

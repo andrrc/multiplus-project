@@ -94,3 +94,27 @@ export function origemDoDocumento(link: string): string {
     return "Link";
   }
 }
+
+/** Limites da quantidade de parcelas do valor contratado; o banco confere o mesmo intervalo (CHECK em valores_projeto). */
+export const PARCELAS = { minimo: 1, maximo: 120 } as const;
+
+/** Lê o campo "Parcelas" do formulário: vazio é "não informado"; fora de 1 a 120 ou não inteiro é recusado. */
+export function interpretarQuantidadeParcelas(valor: string | null | undefined): number | null {
+  const texto = (valor ?? "").trim();
+  if (!texto) return null;
+  const numero = /^\d+$/.test(texto) ? Number(texto) : NaN;
+  if (!Number.isInteger(numero) || numero < PARCELAS.minimo || numero > PARCELAS.maximo) {
+    throw new Error(`Informe as parcelas como um número inteiro de ${PARCELAS.minimo} a ${PARCELAS.maximo}.`);
+  }
+  return numero;
+}
+
+/**
+ * Linha abaixo do valor contratado: "12 parcelas de R$ 6.800,00" (parcelas iguais, arredondadas a centavos), "Pagamento
+ * único" com uma parcela e nada quando não informado. Recebe o valor já em centavos para não depender do Decimal.
+ */
+export function textoDasParcelas(valorEmCentavos: number, quantidade: number | null | undefined, formatar: (reais: number) => string): string | null {
+  if (!quantidade) return null;
+  if (quantidade === 1) return "Pagamento único";
+  return `${quantidade} parcelas de ${formatar(Math.round(valorEmCentavos / quantidade) / 100)}`;
+}

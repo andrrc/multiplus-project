@@ -125,13 +125,16 @@ describe("projeto alterado pela administração", () => {
     });
     const historico = await eventos({ projetoId: projetoA });
     expect(resumo(historico)).toEqual([
+      // Criado no beforeAll sem sessão: o gatilho de criação (10/12/2026) grava o autor "Sistema".
+      ["CRIADO", null, "Projeto A"],
       ["EDITADO", "Nome: Projeto A", "Nome: Projeto A renomeado"],
       ["EDITADO", "Descrição: vazia", "Descrição: Escopo novo"],
       ["EDITADO", "Proposta: vazia", "Proposta: PROP-9"],
       ["PRAZO", "Início: sem data", "Início: 15/03/2030"],
       ["PRAZO", "Previsão de conclusão: sem data", "Previsão de conclusão: 20/04/2030"],
     ]);
-    for (const evento of historico) expect(evento).toMatchObject({ autorId: admin.usuarioId, autorNome: "admin", tarefaId: null, subtarefaId: null });
+    expect(historico[0]).toMatchObject({ autorId: null, autorNome: "Sistema", tarefaId: null, subtarefaId: null });
+    for (const evento of historico.slice(1)) expect(evento).toMatchObject({ autorId: admin.usuarioId, autorNome: "admin", tarefaId: null, subtarefaId: null });
     // O valor é só da administração e o histórico é lido pelo interno: não pode aparecer em nenhum texto.
     const todos = await ownerDb.historicoItem.findMany({ select: { antes: true, depois: true, motivo: true } });
     expect(JSON.stringify(todos)).not.toMatch(/98765|98\.765/);

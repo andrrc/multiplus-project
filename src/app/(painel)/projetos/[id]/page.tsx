@@ -26,6 +26,7 @@ import { CelulaPrazo } from "@/ui/lista";
 import {
   contagemDasAbas, contagemDeSubtarefas, interpretarAbaDeTarefas, ROTULO_PERIODICIDADE, tarefasDaAba, textoDasAtrasadas, textoDoAlertaDeSubtarefas,
   type AbaDeTarefas,
+  textoDasParcelas,
 } from "@/lib/projeto-detalhe-regras";
 
 const projetoStatus: Record<string, string> = { A_INICIAR: "A iniciar", EM_ANDAMENTO: "Em andamento", CONCLUIDO: "Concluído", CANCELADO: "Cancelado" };
@@ -149,7 +150,12 @@ export default async function ProjetoDetalhePage({ params, searchParams }: { par
             ? <span className="text-critico">{textoAtrasadas}</span>
             : <span className="text-verde-esc">Nada atrasado</span>}
         </CelulaResumo>
-        <CelulaResumo rotulo="Valor contratado">
+        <CelulaResumo
+          rotulo="Valor contratado"
+          detalhe={projeto.valorContratado
+            ? textoDasParcelas(Math.round(Number(projeto.valorContratado.valorContratado) * 100), projeto.valorContratado.quantidadeParcelas, formatarMoeda) ?? undefined
+            : undefined}
+        >
           {projeto.valorContratado ? <span>{formatarMoeda(projeto.valorContratado.valorContratado)}</span> : <NaoInformado />}
         </CelulaResumo>
       </FaixaResumo>
@@ -264,6 +270,8 @@ export default async function ProjetoDetalhePage({ params, searchParams }: { par
           <BlocoLateral titulo="Registro">
             <ListaChaveValor
               itens={[
+                // Projetos anteriores ao registro da criação (10/12/2026) não têm autor: a linha some.
+                ...(projeto.criadoPor ? [{ rotulo: "Criado por", valor: projeto.criadoPor }] : []),
                 { rotulo: "Criado em", valor: data(projeto.criadoEm) },
                 { rotulo: "Última alteração", valor: formatarDataHoraBrasilia(projeto.atualizadoEm) },
               ]}

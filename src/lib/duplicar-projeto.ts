@@ -91,10 +91,13 @@ export async function duplicarProjeto(ctx: ContextoUsuario, projetoId: string, c
 
     const destino = await unidadeParaProjeto(tx, origem.clienteId, unidadeId === undefined ? origem.unidadeId : unidadeId);
     const copia = prepararCopiaDoProjeto(origem, ctx.usuarioId);
+    // O gatilho de criação lê este sinal (local à transação) e grava DUPLICADO, com o nome do original, em vez de CRIADO.
+    await tx.$executeRaw`SELECT set_config('app.projeto_duplicado_de', ${projetoId}, true)`;
     const projeto = await tx.projeto.create({
       data: { ...copia.projeto, unidadeId: destino },
       select: { id: true, clienteId: true },
     });
+    await tx.$executeRaw`SELECT set_config('app.projeto_duplicado_de', '', true)`;
 
     // Os valores padrão definem os status iniciais. O banco atribui a numeração e o nome do autor.
     for (const tarefa of copia.tarefas) {

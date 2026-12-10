@@ -36,7 +36,7 @@ export default async function NovoProjetoPage({
             </div>
             <p className="mt-1 text-[12px] text-cinza">Informe o número e o ano, por exemplo 109/2026.</p>
           </div>
-          <div className="mt-4 max-w-xs"><Campo label="Valor contratado" obrigatorio><CampoValorMonetario required /></Campo></div>
+          <div className="mt-4 grid max-w-md grid-cols-[minmax(0,1fr)_120px] gap-3"><Campo label="Valor contratado" obrigatorio><CampoValorMonetario required /></Campo><Campo label="Parcelas"><input name="quantidadeParcelas" type="number" min={1} max={120} step={1} inputMode="numeric" placeholder="12" className={inputClass} /></Campo></div>
           <Campo label="Descrição"><textarea name="descricao" rows={4} className={inputClass} /></Campo>
         </SecaoNumerada>
         <SecaoNumerada numero="02" titulo="Prazo e status"><div className="grid gap-4 sm:grid-cols-3"><Campo label="Data de início"><input type="date" name="dataInicio" className={inputClass} /></Campo><Campo label="Conclusão prevista"><input type="date" name="dataPrevistaConclusao" className={inputClass} /></Campo><Campo label="Status"><select name="status" defaultValue="A_INICIAR" className={inputClass}><option value="A_INICIAR">A iniciar</option><option value="EM_ANDAMENTO">Em andamento</option><option value="CONCLUIDO">Concluído</option><option value="CANCELADO">Cancelado</option></select></Campo></div></SecaoNumerada>

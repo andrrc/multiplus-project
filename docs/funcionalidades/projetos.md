@@ -146,8 +146,11 @@ A listagem administrativa de projetos está em adaptação visual aos modelos da
   (Equipe, Colaborador externo, cargo da pessoa) e status e prazo em colunas; Documentos com
   "Adicionar" no título e o ícone de pasta ou arquivo; "Quem acessa" com avatar colorido pelo perfil;
   Registro só com "Criado em" e "Última alteração" (início e conclusão já estão no resumo). Regras em
-  `src/lib/projeto-detalhe-regras.ts` (teste `projeto-detalhe-regras.unit.test.ts`). Parcelas do
-  valor e "Criado por" dependem da análise [projeto-parcelas-e-criado-por](../analises/projeto-parcelas-e-criado-por.md).
+  `src/lib/projeto-detalhe-regras.ts` (teste `projeto-detalhe-regras.unit.test.ts`).
+- **Parcelas e "Criado por" (10/12/2026, [análise](../analises/projeto-parcelas-e-criado-por.md)):** campo opcional
+  "Parcelas" (1 a 120, parcelas iguais) junto do valor, só da administração como o valor; o resumo mostra "12 parcelas de
+  R$ 6.800,00" ou "Pagamento único". Um gatilho grava a criação do projeto no histórico (`CRIADO`, ou `DUPLICADO` com o nome
+  do original), e o Registro mostra "Criado por". Projetos anteriores não têm o evento e ficam sem a linha.
 - **Comentários (09/12/2026, vale também para tarefa e subtarefa):** caixa compacta com "Link",
   "Imagem" e "Visível ao cliente" numa barra, o aviso de e-mail e "Publicar"; a menção aparece como
   etiqueta azul; os eventos do histórico ficam numa linha só, com autor e data no fim.
@@ -221,6 +224,7 @@ O detalhe do projeto (`/projetos/[id]` e `/meus-projetos/[id]`) tem o cartão **
 
 | Data | Commit | Alteração |
 |---|---|---|
+| 2026-12-10 | este commit | Parcelas do valor contratado e "Criado por" (evento de criação no histórico, por gatilho). |
 | 2026-12-09 | este commit | Detalhe do projeto como no protótipo `04-projeto`: abas de tarefas, colunas de responsável/status/prazo, documentos com "Adicionar", caixa de comentário compacta, histórico em linha e avatares por perfil. |
 | 2026-12-09 | este commit | Cabeçalho do projeto como no protótipo `04-projeto`: "Exportar PDF do projeto", "Duplicar projeto" e "Desativar projeto" (com a mesma confirmação) passam para o menu "Mais ações" (três pontos), e "Editar" ganha o ícone de lápis. Projeto desativado continua com "Editar" e "Reativar" à vista. |
 | 2026-12-04 | este commit | Fase 5.1: o banco recusa projeto sem unidade quando o cliente tem unidade ativa, também em inserção SQL direta e na troca de cliente. |

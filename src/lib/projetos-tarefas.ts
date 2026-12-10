@@ -26,7 +26,7 @@ import { contaDaPessoaComAcesso, exigirResponsavelDoProjeto } from "@/lib/escrit
 import { MENSAGEM_OUTRA_EMPRESA, MENSAGEM_PRESTADOR_INATIVO, MENSAGEM_SEM_EMPRESA, situacaoDoExterno } from "@/lib/empresa-usuario";
 import { subtarefaAberta } from "@/lib/situacao-subtarefa";
 import { ErroUnidadeCliente, OPCOES_UNIDADE, unidadeParaProjeto } from "@/lib/unidades-cliente";
-import { papelDoResponsavel } from "@/lib/projeto-detalhe-regras";
+import { interpretarQuantidadeParcelas, papelDoResponsavel } from "@/lib/projeto-detalhe-regras";
 
 export type DadosProjeto = {
   clienteId: string;
@@ -36,6 +36,8 @@ export type DadosProjeto = {
   descricao?: string | null;
   /** `undefined` preserva o valor na edição; `null` remove um valor ainda não informado. */
   valorContratado?: Prisma.Decimal | null;
+  /** Parcelas iguais do valor (1 a 120); `null` = não informado. Só é gravado junto com o valor. */
+  quantidadeParcelas?: number | null;
   dataInicio?: Date | null;
   dataPrevistaConclusao?: Date | null;
   status?: StatusProjeto;
@@ -541,12 +543,15 @@ export async function buscarProjeto(ctx: ContextoUsuario, projetoId: string, inc
           orderBy: [{ prazo: "asc" }, { nome: "asc" }],
         },
         documentos: { where: incluirDesativados ? {} : { ativo: true }, orderBy: { criadoEm: "desc" } },
-        valorContratado: { select: { valorContratado: true } },
+        valorContratado: { select: { valorContratado: true, quantidadeParcelas: true } },
+        // "Criado por" do Registro: o evento de criação gravado pelo gatilho (projetos anteriores a 10/12/2026 não têm).
+        historico: { where: { evento: { in: ["CRIADO", "DUPLICADO"] } }, orderBy: { criadoEm: "asc" }, take: 1, select: { autorNome: true } },
       },
     });
     // Unifica pessoa envolvida e usuário da equipe no campo que a tela apresenta como responsável.
     return projeto ? {
       ...projeto,
+      criadoPor: projeto.historico[0]?.autorNome ?? null,
       tarefas: projeto.tarefas.map((tarefa) => ({
         ...tarefa,
         responsavel: tarefa.responsavel ?? tarefa.responsavelUsuario,
@@ -1056,7 +1061,13 @@ async function usuarioDaResponsabilidadeSubtarefa(
   return pessoa?.temAcesso && pessoa.usuario?.ativo ? pessoa.usuario.id : null;
 }
 
-/** Cria um projeto e, se informado, seu valor contratado na mesma transação. */
+/** Confere as parcelas no servidor (o formulário já converte; chamada direta também passa por aqui). */
+function parcelasValidas(valor: number | null | undefined): number | null {
+  if (valor == null) return null;
+  return interpretarQuantidadeParcelas(String(valor));
+}
+
+/** Cria um projeto e, se informado, seu valor contratado na mesma transação. O gatilho do banco registra a criação no histórico. */
 export async function criarProjeto(ctx: ContextoUsuario, dados: DadosProjeto) {
   exigirAdministrador(ctx);
   validarDatasProjeto(dados);
@@ -1078,7 +1089,7 @@ export async function criarProjeto(ctx: ContextoUsuario, dados: DadosProjeto) {
     // Valor fica em tabela própria e só é criado quando foi fornecido.
     if (dados.valorContratado != null) {
       await tx.valorProjeto.create({
-        data: { projetoId: projeto.id, valorContratado: dados.valorContratado },
+        data: { projetoId: projeto.id, valorContratado: dados.valorContratado, quantidadeParcelas: parcelasValidas(dados.quantidadeParcelas) },
       });
     }
     return projeto;
@@ -1120,8 +1131,8 @@ export async function atualizarProjeto(
     } else if (dados.valorContratado !== undefined) {
       await tx.valorProjeto.upsert({
         where: { projetoId },
-        create: { projetoId, valorContratado: dados.valorContratado },
-        update: { valorContratado: dados.valorContratado },
+        create: { projetoId, valorContratado: dados.valorContratado, quantidadeParcelas: parcelasValidas(dados.quantidadeParcelas) },
+        update: { valorContratado: dados.valorContratado, quantidadeParcelas: parcelasValidas(dados.quantidadeParcelas) },
       });
     }
     return projeto;

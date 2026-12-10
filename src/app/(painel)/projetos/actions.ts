@@ -32,6 +32,7 @@ import type { AlvoDoAviso } from "@/lib/avisos-contexto";
 import { lerExigenciaDoComprovante } from "@/lib/comprovantes-arquivos";
 import { armazenarFotoExemplo } from "@/lib/storage";
 import { montarNumeroProposta } from "@/lib/numero-proposta";
+import { interpretarQuantidadeParcelas } from "@/lib/projeto-detalhe-regras";
 import type { EtiquetaSelecionada } from "@/lib/etiqueta-colors";
 
 function texto(formData: FormData, campo: string): string {
@@ -121,6 +122,7 @@ export async function criarProjetoAction(formData: FormData) {
     numeroProposta: montarNumeroProposta(texto(formData, "propostaNumero"), texto(formData, "propostaAno")),
     descricao: texto(formData, "descricao") || null,
     valorContratado: valorContratado(texto(formData, "valorContratado")),
+    quantidadeParcelas: interpretarQuantidadeParcelas(texto(formData, "quantidadeParcelas")),
     dataInicio: dataOpcional(texto(formData, "dataInicio")),
     dataPrevistaConclusao: dataOpcional(texto(formData, "dataPrevistaConclusao")),
     status: statusProjeto(texto(formData, "status")),
@@ -143,6 +145,7 @@ export async function atualizarProjetoAction(projetoId: string, formData: FormDa
     numeroProposta: montarNumeroProposta(texto(formData, "propostaNumero"), texto(formData, "propostaAno")),
     descricao: texto(formData, "descricao") || null,
     valorContratado: valorContratado(texto(formData, "valorContratado")),
+    quantidadeParcelas: interpretarQuantidadeParcelas(texto(formData, "quantidadeParcelas")),
     dataInicio: dataOpcional(texto(formData, "dataInicio")),
     dataPrevistaConclusao: dataOpcional(texto(formData, "dataPrevistaConclusao")),
     status: statusProjeto(texto(formData, "status")),
