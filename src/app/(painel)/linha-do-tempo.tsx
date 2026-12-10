@@ -85,7 +85,7 @@ export async function LinhaDoTempo({ alvo, nivel, entidadeId, criadoEm, caminho,
   return (
     <Cartao
       id="linha-do-tempo"
-      titulo={<>Comentários e histórico <span className="rounded-full bg-papel px-2 py-px text-xs font-semibold tabular-nums text-ink">{comentarios.length + eventos.length}</span></>}
+      titulo={<>Comentários e histórico{nivel === "tarefa" ? " da tarefa" : ""} <span className="rounded-full bg-papel px-2 py-px text-xs font-semibold tabular-nums text-ink">{comentarios.length + eventos.length}</span></>}
       acao={
         <div role="group" aria-label="Filtrar comentários e histórico" className="flex gap-1">
           {FILTROS_DA_LINHA.map((aba) => (

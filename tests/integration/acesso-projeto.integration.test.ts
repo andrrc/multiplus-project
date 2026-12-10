@@ -3,7 +3,7 @@
  * atribuídas e o portal do cliente. Roda contra o Postgres de verdade, pela role RLS-restrita.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { listarQuemAcessaProjeto } from "@/lib/acesso-projeto";
+import { listarQuemAcessaProjeto, listarQuemAcessaTarefa } from "@/lib/acesso-projeto";
 import { ownerDb, limparFixtures, fecharConexoes } from "./setup/helpers";
 
 const ctxAdmin = { usuarioId: "qa-admin", perfil: "ADMIN" as const };
@@ -68,5 +68,27 @@ describe("quem acessa o projeto", () => {
 
   it.each(["ADMIN_INTERNO", "ADMIN_EXTERNO", "CLIENTE"] as const)("recusa o perfil %s", async (perfil) => {
     await expect(listarQuemAcessaProjeto({ usuarioId: "qa-interno", perfil }, "qa-pa")).rejects.toThrow("Ação restrita ao Administrador.");
+  });
+});
+
+describe("quem acessa a tarefa", () => {
+  it("separa quem vê pelo projeto, só pela tarefa e só por subtarefa, sem desativados", async () => {
+    const lista = await listarQuemAcessaTarefa(ctxAdmin, "qa-ta");
+    expect(lista.map((p) => [p.nome, p.descricao])).toEqual([
+      ["Talita acesso", "Administração"],
+      ["Interno do projeto", "Equipe Múltiplus · pelo projeto"],
+      ["Externo da tarefa", "Colaborador externo · só esta tarefa"],
+      ["Externo da subtarefa", "Colaborador externo · 1 subtarefa"],
+      ["Cliente QA A", "Portal do cliente · 1 pessoa com acesso"],
+    ]);
+  });
+
+  it("não mistura a tarefa de outro projeto e devolve vazio para tarefa inexistente", async () => {
+    expect((await listarQuemAcessaTarefa(ctxAdmin, "qa-tb")).map((p) => p.nome)).toEqual(["Talita acesso", "Interno de outro projeto"]);
+    expect(await listarQuemAcessaTarefa(ctxAdmin, "nao-existe")).toEqual([]);
+  });
+
+  it.each(["ADMIN_INTERNO", "ADMIN_EXTERNO", "CLIENTE"] as const)("recusa o perfil %s", async (perfil) => {
+    await expect(listarQuemAcessaTarefa({ usuarioId: "qa-interno", perfil }, "qa-ta")).rejects.toThrow("Ação restrita ao Administrador.");
   });
 });

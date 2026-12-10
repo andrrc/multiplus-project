@@ -574,7 +574,7 @@ export async function buscarTarefa(ctx: ContextoUsuario, tarefaId: string, inclu
       where: { id: tarefaId, ...(incluirDesativados ? {} : { ativo: true }) },
       include: {
         projeto: { include: { cliente: { select: { razaoSocial: true, numeroIdentificacao: true } } } },
-        responsavel: { select: { id: true, nome: true, temAcesso: true } },
+        responsavel: { select: { id: true, nome: true, temAcesso: true, cargo: true } },
         responsavelUsuario: { select: { id: true, nome: true, perfil: true } },
         solicitacoesConclusao: PEDIDO_PENDENTE_PARA_PRAZO,
         subtarefas: {
@@ -588,13 +588,44 @@ export async function buscarTarefa(ctx: ContextoUsuario, tarefaId: string, inclu
         },
       },
     });
+    if (!tarefa) return null;
+    // Protótipo 05-tarefa: a última cobrança de cada subtarefa (linha "Última cobrança em") e, na tarefa recorrente, as
+    // ocorrências anteriores da série com quantos comprovantes ficaram arquivados.
+    const [cobrancas, anteriores] = await Promise.all([
+      tarefa.subtarefas.length > 0
+        ? tx.historicoItem.findMany({
+          where: { evento: "COBRANCA", subtarefaId: { in: tarefa.subtarefas.map((s) => s.id) } },
+          orderBy: { criadoEm: "desc" },
+          select: { subtarefaId: true, criadoEm: true },
+        })
+        : Promise.resolve([]),
+      tarefa.serieId
+        ? tx.tarefa.findMany({
+          where: { serieId: tarefa.serieId, id: { not: tarefa.id }, ativo: true, status: StatusTarefa.CONCLUIDO },
+          orderBy: { prazo: "desc" },
+          select: { id: true, prazo: true, numeroLocal: true },
+        })
+        : Promise.resolve([]),
+    ]);
+    const ultimaCobranca = new Map<string, Date>();
+    for (const c of cobrancas) if (c.subtarefaId && !ultimaCobranca.has(c.subtarefaId)) ultimaCobranca.set(c.subtarefaId, c.criadoEm);
+    const comprovantesAnteriores = anteriores.length > 0
+      ? await tx.arquivoComprovante.count({
+        where: { OR: [{ tarefaId: { in: anteriores.map((a) => a.id) } }, { subtarefa: { tarefaId: { in: anteriores.map((a) => a.id) } } }] },
+      })
+      : 0;
     // A interface recebe uma única propriedade para os dois tipos de responsável.
-    return tarefa ? {
+    return {
       ...tarefa,
       responsavel: tarefa.responsavel ?? tarefa.responsavelUsuario,
       emConferenciaDesde: emConferenciaDesde(tarefa.solicitacoesConclusao),
-      subtarefas: tarefa.subtarefas.map((subtarefa) => ({ ...subtarefa, emConferenciaDesde: emConferenciaDesde(subtarefa.solicitacoesConclusao) })),
-    } : null;
+      ocorrenciasAnteriores: { itens: anteriores, comprovantes: comprovantesAnteriores },
+      subtarefas: tarefa.subtarefas.map((subtarefa) => ({
+        ...subtarefa,
+        emConferenciaDesde: emConferenciaDesde(subtarefa.solicitacoesConclusao),
+        ultimaCobranca: ultimaCobranca.get(subtarefa.id) ?? null,
+      })),
+    };
   });
 }
 

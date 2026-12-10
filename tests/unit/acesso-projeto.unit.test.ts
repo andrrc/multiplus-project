@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 // O módulo importa o acesso ao banco só para a consulta; aqui interessa apenas a montagem da lista.
 vi.mock("@/lib/prisma-app", () => ({ comContextoDeUsuario: vi.fn() }));
 
-import { montarQuemAcessa } from "@/lib/acesso-projeto";
+import { montarQuemAcessa, montarQuemAcessaTarefa } from "@/lib/acesso-projeto";
 
 const base = {
   administradores: [{ id: "a1", nome: "Talita" }],
@@ -64,5 +64,31 @@ describe("montarQuemAcessa", () => {
     });
     expect(montarQuemAcessa({ ...base, cliente: { razaoSocial: "Indústria Alfa Ltda", pessoasComAcesso: 3 } }).at(-1)?.descricao).toBe("Portal do cliente · 3 pessoas com acesso");
     expect(montarQuemAcessa(base).some((p) => p.chave === "portal")).toBe(false);
+  });
+});
+
+describe("quem acessa a tarefa", () => {
+  const u = (id: string, nome: string, perfil: "ADMIN_INTERNO" | "ADMIN_EXTERNO") => ({ id, nome, perfil });
+
+  it("mostra cada pessoa uma vez, pelo caminho mais amplo, e o portal do cliente", () => {
+    const lista = montarQuemAcessaTarefa({
+      administradores: [{ id: "a", nome: "Talita" }],
+      peloProjeto: [u("i", "André Vieira", "ADMIN_INTERNO")],
+      pelaTarefa: [u("e", "Carlos Souza", "ADMIN_EXTERNO"), u("i", "André Vieira", "ADMIN_INTERNO")],
+      pelasSubtarefas: [u("e", "Carlos Souza", "ADMIN_EXTERNO"), u("s", "Bia", "ADMIN_EXTERNO"), u("s", "Bia", "ADMIN_EXTERNO")],
+      cliente: { razaoSocial: "Indústria Alfa", pessoasComAcesso: 1 },
+    });
+    expect(lista.map((p) => [p.nome, p.descricao, p.perfil])).toEqual([
+      ["Talita", "Administração", "ADMIN"],
+      ["André Vieira", "Equipe Múltiplus · pelo projeto", "ADMIN_INTERNO"],
+      ["Carlos Souza", "Colaborador externo · só esta tarefa", "ADMIN_EXTERNO"],
+      ["Bia", "Colaborador externo · 2 subtarefas", "ADMIN_EXTERNO"],
+      ["Indústria Alfa", "Portal do cliente · 1 pessoa com acesso", "CLIENTE"],
+    ]);
+  });
+
+  it("não lista o portal quando o cliente não tem acesso", () => {
+    const lista = montarQuemAcessaTarefa({ administradores: [], peloProjeto: [], pelaTarefa: [], pelasSubtarefas: [], cliente: { razaoSocial: "X", pessoasComAcesso: 0 } });
+    expect(lista).toEqual([]);
   });
 });

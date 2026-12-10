@@ -139,6 +139,28 @@ A listagem administrativa de tarefas está em adaptação visual aos modelos da 
 - **Rotas:** `/tarefas/[id]` e `/tarefas/[id]/editar`.
 - **Funções:** `buscarTarefa` (carrega inclusive desativadas), `atualizarTarefa` e
   `atualizarStatusTarefa`.
+- **Alinhamento com o protótipo `05-tarefa` (10/12/2026):**
+  - cabeçalho com status, "Editar" e o menu "Mais ações" (`MenuMaisAcoes` em `src/ui`, o mesmo do
+    projeto), que hoje só tem "Desativar tarefa"; concluir é pelo próprio menu de status (mesma
+    ação do antigo "Marcar como concluída"); a linha de baixo mostra "Recorrente: mensal, todo dia
+    30" e "Criada por X em data";
+  - resumo com o papel do responsável ("Colaborador externo · Manutenção") e "Cobrar responsável"
+    dentro da célula;
+  - faixa do pedido de conclusão pendente (`faixa-pedido-conclusao.tsx`), com Ver comprovantes,
+    Rejeitar (motivo obrigatório numa janela) e Confirmar conclusão, pela mesma ação do bloco de
+    comprovantes;
+  - subtarefa com ícone de situação no lugar da coluna de status (o status fica dentro dela, ao
+    lado de "Editar subtarefa" e "Cobrar responsável"), selos "Conclusão solicitada", "Aguardando
+    resposta" e "Mensagem a responder" e a linha "Última cobrança em";
+  - rodapé "Ocorrências anteriores" da série recorrente, com os comprovantes arquivados e a lista
+    das ocorrências;
+  - coluna lateral com Configuração (periodicidade curta, aviso antecipado, selo Sim/Não do
+    "Responsável pode criar subtarefas"), "Quem acessa esta tarefa" (`listarQuemAcessaTarefa`) e
+    Registro.
+  Regras em `src/lib/tarefa-detalhe-regras.ts`; testes `tarefa-detalhe-regras.unit.test.ts`,
+  `tarefa-detalhe.integration.test.ts` e `acesso-projeto.*.test.ts`. "Documentos de apoio" e
+  "Duplicar tarefa" pela administração aguardam a análise
+  [tarefa-documentos-e-duplicar](../analises/tarefa-documentos-e-duplicar.md).
 - **Status possíveis (RF-024):** A iniciar, Em andamento, Aguardando documento do cliente,
   Visita/reunião agendada, Protocolado, Sob análise do órgão ambiental, Com exigência a
   cumprir, Concluído e Cancelado.
@@ -511,6 +533,7 @@ registro de quem criou e quando.
 
 | Data | Commit | Alteração |
 |---|---|---|
+| 2026-12-10 | este commit | Detalhe da tarefa como no protótipo `05-tarefa`: menu "Mais ações", faixa do pedido de conclusão, ícone e selos das subtarefas, ocorrências anteriores e "Quem acessa esta tarefa". |
 | 2026-12-03 | este commit | Fase 7: a subtarefa nasce "A iniciar" e o cancelamento em cascata, a cobrança e as pendências contam as duas situações abertas; a duplicação e a recorrência copiam as subtarefas como "A iniciar" (veja S0 em `subtarefas.md`) |
 | 2026-12-02 | este commit | Fase 4b-1: "Cobrar responsável" na tarefa, na subtarefa e na aba "Da equipe", com limite de uma cobrança por item a cada 24 horas, evento `COBRANCA` no histórico e aviso ao cobrado ([análise](../analises/fase4-cobrar-responsavel.md)) |
 | 2026-11-24 | este commit | A pausa do prazo passa a valer também para quem lê o pedido mas não lê os arquivos (`quantidadeArquivos` no pedido) |
