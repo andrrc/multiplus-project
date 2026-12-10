@@ -30,6 +30,8 @@ O **semáforo** mostra quantos dias corridos faltam para a conclusão prevista.
 | Ver o **valor contratado** | Sim | **Não** (bloqueado no banco) | **Não** | Não |
 | Vincular documento ao projeto | Sim | Não | Não | Não |
 
+Os documentos de apoio de uma tarefa (10/12/2026) ficam no detalhe da tarefa e não entram no bloco "Documentos" do projeto nem no portal do cliente; veja [Tarefas](tarefas.md).
+
 ---
 
 ## Funcionalidades

@@ -33,7 +33,9 @@ as tarefas ligadas a eles.
 | Solicitar conclusão da tarefa | Sim (conclui diretamente) | Se for responsável ou estiver atribuído ao **projeto** | Se for responsável ou estiver atribuído à **tarefa** | Não |
 | Confirmar ou rejeitar pedido | Sim | Não | Não | Não |
 | Criar tarefa (simples: sem recorrência nem comprovante exigido) nos projetos atribuídos | Sim | **Sim** (3b-1) | Não | Não |
-| Duplicar tarefa | Não existe | **Sim**, nos projetos atribuídos (3b-1) | Não | Não |
+| Duplicar tarefa | **Sim**, em qualquer tarefa ativa (10/12/2026) | **Sim**, nos projetos atribuídos (3b-1) | Não | Não |
+| Vincular documento de apoio à tarefa | Sim | Não | Não | Não |
+| Ler documento de apoio da tarefa | Sim | Como os demais documentos do cliente (projeto atribuído) | Como os demais documentos do cliente (tarefa atribuída) | **Não** |
 | Criar subtarefa na tarefa | Sim | **Sim, em qualquer tarefa aberta dos projetos atribuídos**, escolhendo o responsável entre as pessoas do projeto (3b-1) | Se for o responsável **e** a Administradora tiver permitido | Não |
 | Desativar e reativar | Sim | Não | Não | Não |
 
@@ -158,9 +160,20 @@ A listagem administrativa de tarefas está em adaptação visual aos modelos da 
     "Responsável pode criar subtarefas"), "Quem acessa esta tarefa" (`listarQuemAcessaTarefa`) e
     Registro.
   Regras em `src/lib/tarefa-detalhe-regras.ts`; testes `tarefa-detalhe-regras.unit.test.ts`,
-  `tarefa-detalhe.integration.test.ts` e `acesso-projeto.*.test.ts`. "Documentos de apoio" e
-  "Duplicar tarefa" pela administração aguardam a análise
-  [tarefa-documentos-e-duplicar](../analises/tarefa-documentos-e-duplicar.md).
+  `tarefa-detalhe.integration.test.ts` e `acesso-projeto.*.test.ts`.
+- **Documentos de apoio (10/12/2026):** bloco na coluna lateral com "Adicionar" (nome e link `http`/`https`), ícone de
+  pasta ou arquivo e a origem ("Drive ↗"). O documento fica em `documentos.tarefaId`, com o cliente e o projeto da
+  tarefa; o servidor confere que a tarefa é do projeto informado. Não aparece no bloco "Documentos" do projeto nem no
+  portal: o CLIENTE não lê documento de tarefa (RLS `documentos_select`). O colaborador vê os documentos da tarefa em
+  `/minhas-tarefas/[id]`, só leitura. A próxima ocorrência da série recorrente leva os documentos ativos
+  (`concluir_tarefa`); a duplicação não leva.
+- **Duplicar tarefa pela administração (10/12/2026):** item "Duplicar tarefa" no menu "Mais ações", que abre
+  `/tarefas/[id]/duplicar` (nome, prazo e responsável). A função `duplicar_tarefa` copia o mesmo que a duplicação do
+  interno (descrição, comprovante exigido e subtarefas não canceladas como "A iniciar"; nunca recorrência, datas e
+  responsáveis das subtarefas, envios nem documentos) e grava `DUPLICADO` no histórico. O responsável segue a regra da
+  criação pela administração; o colaborador externo da original não vem sugerido, porque a tarefa nova passa pela
+  conferência da empresa dele. Análise: [tarefa-documentos-e-duplicar](../analises/tarefa-documentos-e-duplicar.md);
+  testes `tarefa-documentos-e-duplicar.integration.test.ts` e `tests/browser/tarefa-documentos-e-duplicar.spec.ts`.
 - **Status possíveis (RF-024):** A iniciar, Em andamento, Aguardando documento do cliente,
   Visita/reunião agendada, Protocolado, Sob análise do órgão ambiental, Com exigência a
   cumprir, Concluído e Cancelado.
@@ -533,6 +546,7 @@ registro de quem criou e quando.
 
 | Data | Commit | Alteração |
 |---|---|---|
+| 2026-12-10 | este commit | Documentos de apoio da tarefa (`documentos.tarefaId`, cliente sem leitura, levados à próxima ocorrência) e "Duplicar tarefa" pela administração (`duplicar_tarefa`), conforme a análise aprovada. |
 | 2026-12-10 | este commit | Lista de tarefas como no protótipo `03-listas-projetos-tarefas`: subtarefas concluídas e recorrência em toda linha, sem o seletor de tarefa, projeto com o cliente no seletor, ícone no "Exportar PDF" e conteúdo com 1216 px úteis. |
 | 2026-12-10 | este commit | Detalhe da tarefa como no protótipo `05-tarefa`: menu "Mais ações", faixa do pedido de conclusão, ícone e selos das subtarefas, ocorrências anteriores e "Quem acessa esta tarefa". |
 | 2026-12-03 | este commit | Fase 7: a subtarefa nasce "A iniciar" e o cancelamento em cascata, a cobrança e as pendências contam as duas situações abertas; a duplicação e a recorrência copiam as subtarefas como "A iniciar" (veja S0 em `subtarefas.md`) |

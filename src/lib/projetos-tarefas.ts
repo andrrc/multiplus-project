@@ -22,7 +22,7 @@ import { emConferenciaDesde, PEDIDO_PENDENTE_PARA_PRAZO, SEM_CONFERENCIA_EM_ANDA
 import { situacaoDaTarefaDoColaborador, situacaoDoEnvio } from "@/lib/comprovantes-arquivos";
 import { dispararNotificacaoAtribuicaoRecebida } from "@/lib/notificacoes";
 import { validarUrlHttp } from "@/lib/validacao-url";
-import { contaDaPessoaComAcesso, exigirResponsavelDoProjeto } from "@/lib/escrita-do-interno";
+import { contaDaPessoaComAcesso, exigirResponsavelDoProjeto, validarNomeDaTarefa, type DadosDuplicacao } from "@/lib/escrita-do-interno";
 import { MENSAGEM_OUTRA_EMPRESA, MENSAGEM_PRESTADOR_INATIVO, MENSAGEM_SEM_EMPRESA, situacaoDoExterno } from "@/lib/empresa-usuario";
 import { subtarefaAberta } from "@/lib/situacao-subtarefa";
 import { ErroUnidadeCliente, OPCOES_UNIDADE, unidadeParaProjeto } from "@/lib/unidades-cliente";
@@ -82,6 +82,8 @@ export type DadosSubtarefa = {
 export type DadosDocumentoProjeto = {
   clienteId: string;
   projetoId?: string | null;
+  /** Documento de apoio da tarefa (05-tarefa): exige o projeto da tarefa. */
+  tarefaId?: string | null;
   nome: string;
   link: string;
 };
@@ -542,7 +544,8 @@ export async function buscarProjeto(ctx: ContextoUsuario, projetoId: string, inc
           include: { responsavel: { select: { nome: true, temAcesso: true, cargo: true } }, responsavelUsuario: { select: { nome: true, perfil: true } }, solicitacoesConclusao: PEDIDO_PENDENTE_PARA_PRAZO, subtarefas: { where: incluirDesativados ? {} : { ativo: true }, include: { solicitacoesConclusao: PEDIDO_PENDENTE_PARA_PRAZO } } },
           orderBy: [{ prazo: "asc" }, { nome: "asc" }],
         },
-        documentos: { where: incluirDesativados ? {} : { ativo: true }, orderBy: { criadoEm: "desc" } },
+        // Os documentos de apoio de cada tarefa ficam no detalhe da tarefa (10/12/2026).
+        documentos: { where: { tarefaId: null, ...(incluirDesativados ? {} : { ativo: true }) }, orderBy: { criadoEm: "desc" } },
         valorContratado: { select: { valorContratado: true, quantidadeParcelas: true } },
         // "Criado por" do Registro: o evento de criação gravado pelo gatilho (projetos anteriores a 10/12/2026 não têm).
         historico: { where: { evento: { in: ["CRIADO", "DUPLICADO"] } }, orderBy: { criadoEm: "asc" }, take: 1, select: { autorNome: true } },
@@ -577,6 +580,7 @@ export async function buscarTarefa(ctx: ContextoUsuario, tarefaId: string, inclu
         responsavel: { select: { id: true, nome: true, temAcesso: true, cargo: true } },
         responsavelUsuario: { select: { id: true, nome: true, perfil: true } },
         solicitacoesConclusao: PEDIDO_PENDENTE_PARA_PRAZO,
+        documentos: { where: { ativo: true }, select: { id: true, nome: true, link: true }, orderBy: { criadoEm: "asc" } },
         subtarefas: {
           where: incluirDesativados ? {} : { ativo: true },
           include: {
@@ -814,6 +818,8 @@ export async function buscarTarefaParaColaborador(ctx: ContextoUsuario, tarefaId
         id: true, numeroLocal: true, projetoId: true, nome: true, descricao: true, prazo: true, status: true, periodicidade: true, responsavelId: true, responsavelUsuarioId: true, colaboradorPodeCriarSubtarefas: true, criadoEm: true, criadoPorNome: true,
         comprovanteExigido: true, comprovanteQuantidade: true, comprovanteInstrucoes: true, comprovanteExemploChave: true,
         projeto: { select: { id: true, nome: true, numeroLocal: true, cliente: { select: { razaoSocial: true, numeroIdentificacao: true } } } },
+        // Documentos de apoio da tarefa; a RLS de documentos decide o que o colaborador lê.
+        documentos: { where: { ativo: true }, select: { id: true, nome: true, link: true }, orderBy: { criadoEm: "asc" } },
         subtarefas: {
           where: { ativo: true },
           select: {
@@ -1452,7 +1458,7 @@ export async function atualizarResponsavelSubtarefa(ctx: ContextoUsuario, subtar
   return resultado.subtarefa;
 }
 
-/** Cadastra link externo HTTP/HTTPS no cliente ou em um projeto daquele mesmo cliente. */
+/** Cadastra link externo HTTP/HTTPS no cliente, em um projeto daquele mesmo cliente ou em uma tarefa desse projeto. */
 export async function criarDocumentoProjeto(ctx: ContextoUsuario, dados: DadosDocumentoProjeto) {
   exigirAdministrador(ctx);
   const nome = validarNome(dados.nome, "do documento");
@@ -1466,8 +1472,38 @@ export async function criarDocumentoProjeto(ctx: ContextoUsuario, dados: DadosDo
       const projeto = await tx.projeto.findUnique({ where: { id: dados.projetoId }, select: { clienteId: true } });
       if (!projeto || projeto.clienteId !== dados.clienteId) throw new Error("Projeto não encontrado para este cliente.");
     }
-    return tx.documento.create({ data: { clienteId: dados.clienteId, projetoId: dados.projetoId ?? null, nome, link } });
+    if (dados.tarefaId) {
+      // O documento da tarefa leva o cliente e o projeto dela, para as leituras por cliente e por projeto continuarem valendo.
+      const tarefa = dados.projetoId ? await tx.tarefa.findFirst({ where: { id: dados.tarefaId, projetoId: dados.projetoId, ativo: true }, select: { id: true } }) : null;
+      if (!tarefa) throw new Error("Tarefa não encontrada neste projeto.");
+    }
+    return tx.documento.create({ data: { clienteId: dados.clienteId, projetoId: dados.projetoId ?? null, tarefaId: dados.tarefaId ?? null, nome, link } });
   });
+}
+
+/**
+ * "Duplicar tarefa" pela administração (05-tarefa, 10/12/2026): a função do banco copia o mesmo que na duplicação do
+ * interno (descrição, comprovante exigido e subtarefas não canceladas como "A iniciar"), nunca recorrência, datas e
+ * responsáveis das subtarefas, envios nem documentos. O responsável segue a regra da criação pela administração.
+ */
+export async function duplicarTarefa(ctx: ContextoUsuario, tarefaId: string, dados: DadosDuplicacao) {
+  exigirAdministrador(ctx);
+  if (!dados.prazo || Number.isNaN(dados.prazo.getTime())) throw new Error("Informe um prazo válido.");
+  const nome = validarNomeDaTarefa(dados.nome);
+  const resultado = await comContextoDeUsuario(ctx, async (tx) => {
+    const origem = await tx.tarefa.findFirst({ where: { id: tarefaId, ativo: true }, select: { projetoId: true } });
+    if (!origem) throw new Error("Sem permissão para duplicar esta tarefa.");
+    await validarResponsavel(tx, origem.projetoId, dados.responsavelId, dados.responsavelUsuarioId);
+    const [{ id }] = await tx.$queryRaw<{ id: string }[]>`
+      SELECT duplicar_tarefa(${tarefaId}, ${nome}, ${dados.prazo}::timestamp, ${dados.responsavelUsuarioId || null}, ${dados.responsavelId || null}) AS id`;
+    const tarefa = await tx.tarefa.findUniqueOrThrow({ where: { id }, select: { id: true, projetoId: true, nome: true } });
+    const contas = await tx.$queryRaw<{ usuario_id: string }[]>`SELECT usuario_id FROM sincronizar_atribuicoes_da_tarefa(${id})`;
+    return { tarefa, contas: contas.map((conta) => conta.usuario_id) };
+  });
+  for (const usuarioId of new Set(resultado.contas)) {
+    if (usuarioId !== ctx.usuarioId) void dispararNotificacaoAtribuicaoRecebida(usuarioId, "TAREFA", resultado.tarefa.id);
+  }
+  return resultado.tarefa;
 }
 
 /** Aplica o soft delete ou a reativação com as regras de cascata compartilhadas. */

@@ -6,7 +6,7 @@
   permissão. Faltam dois itens do protótipo que pedem decisão antes do código:
   1. o bloco "Documentos de apoio" na coluna lateral da tarefa;
   2. "Duplicar tarefa" no menu "Mais ações" da administração.
-- **Status:** aguardando aprovação do André. Nada foi implementado.
+- **Status:** aprovada pelo André em 2026-12-10 ("Aprovo a análise de documentos e duplicar tarefa, pode implementar"), itens 1 a 3 com as propostas. Implementada em 2026-12-10 (migration `20261210180000_documentos_da_tarefa_e_duplicar_pela_administracao`). Ajuste na implementação: o ramo do CLIENTE em `documentos_select` passou a exigir `tarefaId` nulo, porque o portal lê os documentos pelo projeto e, sem isso, o documento da tarefa chegaria ao cliente, contra a tabela de permissões abaixo.
 
 ## 1. Documentos de apoio da tarefa
 

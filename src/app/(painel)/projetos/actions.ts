@@ -24,6 +24,7 @@ import {
   criarTarefa,
   desativarOuReativar,
   decidirSolicitacaoConclusao,
+  duplicarTarefa,
   solicitarConclusao,
 } from "@/lib/projetos-tarefas";
 import { criarComentario, destinatariosDoAvisoDeComentario, retirarComentarioDoPortal } from "@/lib/comentarios";
@@ -429,10 +430,12 @@ export async function criarDocumentoProjetoAction(formData: FormData) {
   const documento = await criarDocumentoProjeto(ctx, {
     clienteId: texto(formData, "clienteId"),
     projetoId: texto(formData, "projetoId") || null,
+    tarefaId: texto(formData, "tarefaId") || null,
     nome: texto(formData, "nome"),
     link: texto(formData, "link"),
   });
   revalidatePath(`/projetos/${documento.projetoId ?? ""}`);
+  if (documento.tarefaId) revalidatePath(`/tarefas/${documento.tarefaId}`);
   void documento;
 }
 
@@ -629,6 +632,20 @@ export async function definirAtivoTarefaAction(id: string, ativo: boolean) {
 
 export async function definirAtivoTarefaFormAction(id: string, ativo: boolean): Promise<void> {
   await definirAtivoTarefaAction(id, ativo);
+}
+
+/** "Duplicar tarefa" pela administração (05-tarefa): o formulário só envia nome, prazo e responsável. */
+export async function duplicarTarefaAction(tarefaId: string, formData: FormData): Promise<void> {
+  const ctx = await obterContexto();
+  const prazo = dataOpcional(texto(formData, "prazo"));
+  const tarefa = await duplicarTarefa(ctx, tarefaId, {
+    nome: texto(formData, "nome"),
+    prazo: prazo ?? new Date(NaN),
+    ...responsavel(texto(formData, "responsavelId")),
+  });
+  revalidatePath("/tarefas");
+  revalidatePath(`/projetos/${tarefa.projetoId}`);
+  redirect(`/tarefas/${tarefa.id}`);
 }
 
 /** RF-039 — exclusão lógica: preserva histórico, comentários e subtarefas. */

@@ -35,7 +35,7 @@ export default async function DuplicarTarefaPage({ params }: { params: Promise<{
         <Campo label="Responsável"><SelectResponsavel opcoes={opcoes} padrao={padrao} /></Campo>
         <p className="text-[13px] text-cinza">
           A cópia nasce &ldquo;A iniciar&rdquo; e leva a descrição, o comprovante exigido e as subtarefas não canceladas, sem datas, sem responsáveis e sem envios.
-          A recorrência não é copiada.
+          A recorrência e os documentos de apoio não são copiados.
         </p>
         <div className="flex flex-wrap justify-end gap-2">
           <Link href={`/minhas-tarefas/${tarefa.id}`} className={botaoSecundario}>Cancelar</Link>

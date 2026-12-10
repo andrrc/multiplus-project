@@ -17,6 +17,7 @@ import { codigoSubtarefa, codigoTarefa } from "@/lib/identificadores-hierarquico
 import { IndicadorSemaforoProjeto } from "@/ui/indicador-dias-restantes";
 import { botaoPerigo, botaoPerigoPequeno, botaoPrimario, botaoPrimarioPequeno, botaoSecundario, botaoSecundarioPequeno } from "@/ui/botoes";
 import { BlocoLateral, Cartao, CartaoLateral, CelulaResumo, FaixaResumo, Trilha } from "@/ui/cartao";
+import { DocumentosDoProjeto } from "@/app/(painel)/projetos/[id]/documentos-projeto";
 import { CelulaPrazo, StatusPonto } from "@/ui/lista";
 import { EnviosComprovantes } from "@/app/(painel)/projetos/envios-comprovantes";
 import { EnviarComprovante } from "./enviar-comprovante";
@@ -225,6 +226,13 @@ export default async function MinhaTarefaDetalhePage({ params, searchParams }: {
           <BlocoLateral titulo="Descrição">
             <p className="whitespace-pre-wrap break-words text-[13.5px] leading-6 text-cinza">{t.descricao}</p>
           </BlocoLateral>
+        </CartaoLateral>
+      )}
+
+      {/* Documentos de apoio que a administração vinculou à tarefa (só leitura; a RLS decide quem os vê). */}
+      {t.documentos.length > 0 && (
+        <CartaoLateral>
+          <DocumentosDoProjeto titulo="Documentos de apoio" documentos={t.documentos} clienteId="" projetoId={t.projetoId} somenteLeitura />
         </CartaoLateral>
       )}
     </div>

@@ -441,6 +441,9 @@ model Documento {
   cliente   Cliente  @relation(fields: [clienteId], references: [id], onDelete: Cascade)
   projetoId String?
   projeto   Projeto? @relation(fields: [projetoId], references: [id], onDelete: SetNull)
+  /// Documento de apoio da tarefa (05-tarefa, 10/12/2026). Mantém clienteId e projetoId da tarefa; o CLIENTE não o lê (RLS).
+  tarefaId  String?
+  tarefa    Tarefa?  @relation(fields: [tarefaId], references: [id], onDelete: SetNull)
 
   nome String
   link String
@@ -455,6 +458,7 @@ model Documento {
 
   @@index([ativo])
   @@index([projetoId])
+  @@index([tarefaId])
   @@map("documentos")
 }
 
@@ -585,6 +589,7 @@ model Tarefa {
   criadoPorNome        String?
 
   subtarefas            Subtarefa[]
+  documentos            Documento[]
   comentarios           Comentario[]
   solicitacoesConclusao SolicitacaoConclusao[]
   arquivosComprovante   ArquivoComprovante[]

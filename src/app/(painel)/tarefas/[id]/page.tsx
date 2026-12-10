@@ -37,7 +37,8 @@ import { IndicadorSemaforoProjeto } from "@/ui/indicador-dias-restantes";
 import { buscarLimitesSemaforo } from "@/lib/semaforo";
 import { codigoSubtarefa, codigoTarefa } from "@/lib/identificadores-hierarquicos";
 import { botaoDiscretoPequeno, botaoPrimarioPequeno, botaoSecundario } from "@/ui/botoes";
-import { MenuMaisAcoes } from "@/ui/menu-mais-acoes";
+import { ICONES_DO_MENU, MenuMaisAcoes } from "@/ui/menu-mais-acoes";
+import { DocumentosDoProjeto } from "@/app/(painel)/projetos/[id]/documentos-projeto";
 import { Avatar, BlocoLateral, Cartao, CartaoLateral, CelulaResumo, COR_DO_AVATAR_POR_PERFIL, corDoAvatarPorNome, FaixaResumo, ListaChaveValor, Trilha } from "@/ui/cartao";
 import { CelulaPrazo } from "@/ui/lista";
 import { papelDoResponsavel } from "@/lib/projeto-detalhe-regras";
@@ -148,7 +149,7 @@ export default async function TarefaDetalhePage({ params, searchParams }: { para
                 Editar
               </Link>
               <MenuMaisAcoes
-                itens={[]}
+                itens={[{ rotulo: "Duplicar tarefa", href: `/tarefas/${id}/duplicar`, icone: ICONES_DO_MENU.duplicar }]}
                 desativar={{
                   rotulo: "Desativar tarefa",
                   titulo: `Desativar a tarefa "${t.nome}"?`,
@@ -378,6 +379,7 @@ export default async function TarefaDetalhePage({ params, searchParams }: { para
               </ul>
             )}
           </BlocoLateral>
+          <DocumentosDoProjeto titulo="Documentos de apoio" documentos={t.documentos} clienteId={t.projeto.clienteId} projetoId={t.projetoId} tarefaId={t.id} />
           <BlocoLateral titulo="Registro">
             <ListaChaveValor
               itens={[

@@ -200,7 +200,8 @@ export async function buscarProjetoPortal(ctx: ContextoUsuario, projetoId: strin
       select: {
         id: true, numeroLocal: true, nome: true, status: true, dataInicio: true, dataPrevistaConclusao: true,
         unidade: { select: { nome: true } },
-        documentos: { where: { ativo: true }, select: { id: true, nome: true, link: true }, orderBy: { criadoEm: "desc" } },
+        // Documento de apoio de tarefa não vai ao cliente; a RLS também o esconde (10/12/2026).
+        documentos: { where: { ativo: true, tarefaId: null }, select: { id: true, nome: true, link: true }, orderBy: { criadoEm: "desc" } },
         cliente: { select: { numeroIdentificacao: true, documentos: { where: { ativo: true, projetoId: null }, select: { id: true, nome: true, link: true }, orderBy: { criadoEm: "desc" } } } },
         tarefas: {
           where: { ativo: true },

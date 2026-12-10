@@ -13,11 +13,17 @@ const ICONE = "h-4 w-4 shrink-0 fill-none stroke-current stroke-[1.8] text-faint
  * Bloco "Documentos" da coluna lateral, como no protótipo 04-projeto: "Adicionar" no cabeçalho abre o formulário,
  * cada documento tem o ícone de pasta ou de arquivo e a origem ("Drive ↗") à direita. A gravação continua na
  * server action `criarDocumentoProjetoAction`, que valida o link e a permissão.
+ *
+ * Com `tarefaId`, é o bloco "Documentos de apoio" da tarefa (05-tarefa). Com `somenteLeitura`, só lista (tela do
+ * colaborador, que não grava documentos).
  */
-export function DocumentosDoProjeto({ documentos, clienteId, projetoId }: {
+export function DocumentosDoProjeto({ documentos, clienteId, projetoId, tarefaId, titulo = "Documentos", somenteLeitura = false }: {
   documentos: Array<{ id: string; nome: string; link: string }>;
   clienteId: string;
   projetoId: string;
+  tarefaId?: string;
+  titulo?: string;
+  somenteLeitura?: boolean;
 }) {
   const [aberto, setAberto] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -40,8 +46,8 @@ export function DocumentosDoProjeto({ documentos, clienteId, projetoId }: {
 
   return (
     <BlocoLateral
-      titulo="Documentos"
-      acao={!aberto && (
+      titulo={titulo}
+      acao={!somenteLeitura && !aberto && (
         <button type="button" onClick={() => setAberto(true)} className="inline-flex min-h-11 items-center text-[13px] font-medium text-azul-esc hover:underline md:min-h-0">
           Adicionar
         </button>
@@ -70,6 +76,7 @@ export function DocumentosDoProjeto({ documentos, clienteId, projetoId }: {
         <form ref={formulario} action={salvar} className="mt-2.5 grid gap-2">
           <input type="hidden" name="clienteId" value={clienteId} />
           <input type="hidden" name="projetoId" value={projetoId} />
+          {tarefaId && <input type="hidden" name="tarefaId" value={tarefaId} />}
           <input name="nome" aria-label="Nome do documento" required placeholder="Nome do documento" className={inputClass} autoFocus />
           <input name="link" aria-label="Link do Google Drive" type="url" required placeholder="Link do Google Drive" className={inputClass} />
           {erro && <p role="alert" className="text-[13px] text-critico">{erro}</p>}
