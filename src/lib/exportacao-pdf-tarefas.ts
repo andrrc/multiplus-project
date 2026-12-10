@@ -18,7 +18,7 @@ import {
 } from "@/lib/projetos-tarefas";
 import { buscarLimitesSemaforo } from "@/lib/semaforo";
 import { codigoProjeto, codigoTarefa } from "@/lib/identificadores-hierarquicos";
-import { prepararListaProjetos } from "@/lib/lista-projetos";
+import { CHAVES_ORDEM_PROJETOS, ORDEM_PADRAO_PROJETOS, prepararListaProjetos } from "@/lib/lista-projetos";
 import { calcularPercentualConclusao } from "@/lib/regras-projetos-tarefas";
 import { intervaloDoMes } from "@/lib/agenda-periodo";
 import { interpretarSituacao, rotulosSituacao, type FiltroSituacao } from "@/lib/situacao-prazo";
@@ -418,23 +418,26 @@ export function valorUnico(params: URLSearchParams, nome: string): string | unde
   return valores[0]?.trim() || undefined;
 }
 
-/** Lista de Projetos em PDF, com os mesmos filtros da tela (cliente, busca, situação do prazo e desativados). */
+/** Lista de Projetos em PDF, com os mesmos filtros e a mesma ordem da tela (cliente, busca, situação do prazo, concluídos e cancelados, desativados). */
 async function gerarExportacaoProjetosPdf(ctx: ContextoUsuario, params: URLSearchParams) {
   const clienteId = validarIdParametro(params, "cliente");
   const busca = valorUnico(params, "busca");
   if (busca && busca.length > 120) throw new Error("O filtro busca é inválido.");
   const desativados = valorUnico(params, "desativados") === "1";
+  const mostrarFechados = valorUnico(params, "todos") === "1";
+  const ordem = interpretarOrdem(valorUnico(params, "ordem"), CHAVES_ORDEM_PROJETOS);
   const [projetos, clientes, limites] = await Promise.all([
     listarProjetos(ctx, desativados, busca, clienteId),
     listarClientesParaProjeto(ctx),
     buscarLimitesSemaforo(ctx),
   ]);
-  const { situacaoFiltro, visiveis } = prepararListaProjetos(projetos, limites, valorUnico(params, "situacao"));
+  const { situacaoFiltro, visiveis } = prepararListaProjetos(projetos, limites, valorUnico(params, "situacao"), { mostrarFechados, ordem: ordem ?? ORDEM_PADRAO_PROJETOS });
   const rotuloSituacao = rotulosSituacao(limites.diasAmareloAte).find(([valor]) => valor === situacaoFiltro)?.[1] ?? "Todos";
   const resumo = [
     `Cliente: ${labelFiltro(clienteId, clientes.map(item => ({ id: item.id, nome: item.razaoSocial })), "Todos")}`,
     `Busca: ${busca ? `"${busca}"` : "Nenhuma"}`,
     `Situação do prazo: ${rotuloSituacao}`,
+    `Concluídos e cancelados: ${mostrarFechados ? "Incluídos" : "Não incluídos"}`,
     `Desativados: ${desativados ? "Incluídos" : "Não incluídos"}`,
   ].join("  ·  ");
 

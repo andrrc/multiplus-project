@@ -133,7 +133,7 @@ export default async function SubtarefasPage({ searchParams }: { searchParams: P
       key={`${responsavelInicial}|${filtros.cliente ?? ""}|${filtros.projeto ?? ""}|${filtros.tarefa ?? ""}|${filtros.todos ?? ""}|${situacaoFiltro}`}
       rota="/subtarefas"
       clientes={clientes}
-      projetos={projetos.map(({ id, nome, cliente }) => ({ id, nome, cliente: { id: cliente.id } }))}
+      projetos={projetos.map(({ id, nome, cliente }) => ({ id, nome, cliente: { id: cliente.id, razaoSocial: cliente.razaoSocial } }))}
       tarefas={tarefasFiltro}
       responsaveis={responsaveis}
       responsavelInicial={responsavelInicial}

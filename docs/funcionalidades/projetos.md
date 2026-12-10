@@ -86,8 +86,10 @@ A listagem administrativa de projetos está em adaptação visual aos modelos da
 - **Tabela larga:** se todas as colunas não couberem na largura disponível, aparece a orientação “Deslize para ver as demais colunas”, que permanece visível durante a rolagem, em texto cinza com uma seta discreta.
 - **Busca:** por projeto, cliente ou proposta.
 - **Cliente:** o seletor "Todos os clientes" limita a lista a um cliente (13/11/2026).
-- **Exportar PDF:** o botão exporta a lista com os filtros aplicados (cliente, busca, situação do prazo e desativados), em A4 paisagem, com o mesmo padrão visual do PDF de tarefas. Não leva o valor contratado.
-- **Desativados:** "Mostrar desativados" inclui os projetos desativados.
+- **Exportar PDF:** o botão exporta a lista com os filtros e a ordem aplicados (cliente, busca, situação do prazo, concluídos e cancelados, desativados), em A4 paisagem, com o mesmo padrão visual do PDF de tarefas. Não leva o valor contratado.
+- **Concluídos e cancelados:** ficam fora por padrão; "Mostrar concluídos e cancelados" (`todos=1`) os inclui, depois dos abertos, como no protótipo `03-listas-projetos-tarefas` (10/12/2026). As contagens da situação do prazo seguem a lista sem eles.
+- **Desativados:** "Mostrar desativados" inclui os projetos desativados (caixa ao lado da anterior).
+- **Ordenação:** prazo mais próximo primeiro, sem prazo e fechados no fim; os cabeçalhos "Projeto" e "Prazo" alternam a ordem (`ordem=projeto`, `-prazo`). O PDF segue a mesma ordem (10/12/2026).
 - **Linhas:** linhas brancas, que passam a cinza-papel (`bg-papel`) ao passar o mouse. Não há cor de fundo por
   situação: o projeto desativado aparece identificado pelo texto "Desativado" no semáforo.
 
@@ -224,6 +226,7 @@ O detalhe do projeto (`/projetos/[id]` e `/meus-projetos/[id]`) tem o cartão **
 
 | Data | Commit | Alteração |
 |---|---|---|
+| 2026-12-10 | este commit | Lista de projetos como no protótipo `03-listas-projetos-tarefas`: concluídos e cancelados ocultos por padrão, ordem por prazo e cabeçalhos ordenáveis, larguras das colunas e ícones nos botões. |
 | 2026-12-10 | este commit | Parcelas do valor contratado e "Criado por" (evento de criação no histórico, por gatilho). |
 | 2026-12-09 | este commit | Detalhe do projeto como no protótipo `04-projeto`: abas de tarefas, colunas de responsável/status/prazo, documentos com "Adicionar", caixa de comentário compacta, histórico em linha e avatares por perfil. |
 | 2026-12-09 | este commit | Cabeçalho do projeto como no protótipo `04-projeto`: "Exportar PDF do projeto", "Duplicar projeto" e "Desativar projeto" (com a mesma confirmação) passam para o menu "Mais ações" (três pontos), e "Editar" ganha o ícone de lápis. Projeto desativado continua com "Editar" e "Reativar" à vista. |

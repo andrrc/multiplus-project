@@ -103,7 +103,8 @@ export function CascaPainel({
         </header>
 
         <main className="min-w-0 flex-1 overflow-x-hidden bg-papel px-4 pt-5 pb-12 sm:px-8 lg:pt-8 lg:pb-16">
-          <div className="max-w-[1280px]">{children}</div>
+          {/* Protótipos: `.content` tem 1280 px contando 32 px de margem de cada lado, ou seja, 1216 px úteis. */}
+          <div className="max-w-[1216px]">{children}</div>
         </main>
       </div>
     </div>

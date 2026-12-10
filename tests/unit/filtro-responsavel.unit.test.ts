@@ -69,23 +69,22 @@ it("preserva a seleção ausente nas opções para permitir limpar o filtro", as
 });
 
 
-describe("progresso ao filtrar responsável (RF-008/RF-039)", () => {
-  it.each(["pessoa:p1", "usuario:u1", "sem"])("mostra 2/6 na linha da tarefa ao selecionar %s", async responsavel => {
+describe("subtarefas concluídas na linha da tarefa (protótipo 03, 10/12/2026)", () => {
+  it.each([undefined, "", "pessoa:p1", "usuario:u1", "sem", "invalido", ["sem", "usuario:u1"]])("mostra 2/6 subtarefas com qualquer filtro de responsável (%j)", async responsavel => {
     const { default: Page } = await import("@/app/(painel)/tarefas/page");
     const html = renderToStaticMarkup(await Page({ searchParams: Promise.resolve({ responsavel }) }));
     const { listarPrazos } = await import("@/lib/projetos-tarefas");
     expect(listarPrazos).toHaveBeenLastCalledWith({ usuarioId: "admin", perfil: "ADMIN" }, expect.objectContaining({ responsavel }), true);
-    expect(html.match(/Subtarefas: /g)).toHaveLength(1);
     expect(html.match(/aria-label="2 de 6 subtarefas concluídas"/g)).toHaveLength(1);
-    expect(html.match(/2[/]6/g)).toHaveLength(1);
-    expect(html).toContain("concluídas");
+    expect(html).toContain("2/6 subtarefas");
   });
-  it.each([undefined, "", "invalido", ["sem", "usuario:u1"]])("oculta progresso sem seleção válida (%j)", async responsavel => {
-    const { default: Page } = await import("@/app/(painel)/tarefas/page");
-    const html = renderToStaticMarkup(await Page({ searchParams: Promise.resolve({ responsavel }) }));
+  it("mostra a recorrência e omite a contagem quando a tarefa não tem subtarefas", async () => {
     const { listarPrazos } = await import("@/lib/projetos-tarefas");
-    expect(listarPrazos).toHaveBeenLastCalledWith({ usuarioId: "admin", perfil: "ADMIN" }, expect.objectContaining({ responsavel }), false);
-    expect(html).not.toContain("Subtarefas: ");
-    expect(html).not.toContain("2 de 6 subtarefas concluídas");
+    const [base] = await (listarPrazos as unknown as () => Promise<Array<Record<string, unknown>>>)();
+    vi.mocked(listarPrazos).mockResolvedValueOnce([{ ...base, periodicidade: "MENSAL", progressoSubtarefas: { concluidas: 0, total: 0 } }] as never);
+    const { default: Page } = await import("@/app/(painel)/tarefas/page");
+    const html = renderToStaticMarkup(await Page({ searchParams: Promise.resolve({}) }));
+    expect(html).toContain("Recorrente: mensal");
+    expect(html).not.toContain("0/0");
   });
 });

@@ -30,7 +30,7 @@ export function TabelaLista({
       aria-label={rotulo}
       className="overflow-hidden rounded-cartao border border-linha bg-branco max-md:overflow-visible max-md:border-0 max-md:bg-transparent"
     >
-      <table className={`w-full table-fixed border-collapse text-left text-sm ${FONTE} max-md:block`}>
+      <table className={`w-full table-fixed border-collapse text-left text-sm leading-normal ${FONTE} max-md:block`}>
         <colgroup className="max-md:hidden">
           {colunas.map((coluna) => <col key={coluna.titulo} style={{ width: coluna.largura }} />)}
         </colgroup>

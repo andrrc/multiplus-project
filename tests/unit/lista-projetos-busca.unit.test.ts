@@ -35,6 +35,26 @@ describe("lista de projetos", () => {
     expect(contagens.todos).toBe(5);
   });
 
+  it("esconde concluídos e cancelados quando pedido, e as contagens seguem a lista sem eles", () => {
+    const comCancelado = [...lista, projeto("Cancelado", { status: "CANCELADO" })];
+    const { contagens, visiveis } = prepararListaProjetos(comCancelado, limites, undefined, { mostrarFechados: false });
+    expect(visiveis.map((item) => item.projeto.nome)).toEqual(["Atrasado", "No prazo", "Sem prazo", "Desativado"]);
+    expect(contagens.todos).toBe(4);
+  });
+
+  it("ordena pelo prazo ou pelo nome, com os sem prazo e os fechados no fim", () => {
+    const abertos = [
+      projeto("Bravo", { dataPrevistaConclusao: new Date("2999-03-01T00:00:00Z") }),
+      projeto("Alfa"),
+      projeto("Charlie", { dataPrevistaConclusao: new Date("2999-01-01T00:00:00Z") }),
+      projeto("Delta", { status: "CONCLUIDO", dataPrevistaConclusao: new Date("2000-01-01T00:00:00Z") }),
+    ];
+    const nomes = (ordem: Parameters<typeof prepararListaProjetos>[3]) => prepararListaProjetos(abertos, limites, undefined, ordem).visiveis.map((item) => item.projeto.nome);
+    expect(nomes({ ordem: { chave: "prazo", direcao: "asc" } })).toEqual(["Charlie", "Bravo", "Alfa", "Delta"]);
+    expect(nomes({ ordem: { chave: "prazo", direcao: "desc" } })).toEqual(["Bravo", "Charlie", "Alfa", "Delta"]);
+    expect(nomes({ ordem: { chave: "projeto", direcao: "asc" } })).toEqual(["Alfa", "Bravo", "Charlie", "Delta"]);
+  });
+
   it("trata situação repetida ou desconhecida como todos", () => {
     expect(prepararListaProjetos(lista, limites, ["atrasado", "prazo"]).situacaoFiltro).toBe("todos");
     expect(prepararListaProjetos(lista, limites, "qualquer").situacaoFiltro).toBe("todos");

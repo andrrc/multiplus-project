@@ -4,7 +4,7 @@
 import { interpretarResponsavel, urlExportacaoPdf } from "@/lib/filtro-responsavel";
 import Link from "next/link";
 import { exigirAcessoARota } from "@/server/auth/contexto";
-import { listarClientesParaProjeto, listarProjetos, listarPrazos, listarTarefasParaFiltro, listarResponsaveisParaFiltro } from "@/lib/projetos-tarefas";
+import { listarClientesParaProjeto, listarProjetos, listarPrazos, listarResponsaveisParaFiltro } from "@/lib/projetos-tarefas";
 import { FiltrosListagens } from "../filtros-listagens";
 import { interpretarBuscaLista } from "@/lib/busca-lista";
 import { papelDoResponsavel } from "@/lib/papel-responsavel";
@@ -14,6 +14,7 @@ import { buscarLimitesSemaforo } from "@/lib/semaforo";
 import { calcularDiasRestantes } from "@/lib/datas";
 import { contarSituacoes, interpretarSituacao, rotulosSituacao, situacaoDoPrazo } from "@/lib/situacao-prazo";
 import { codigoTarefa } from "@/lib/identificadores-hierarquicos";
+import { ROTULO_PERIODICIDADE } from "@/lib/projeto-detalhe-regras";
 import { botaoSecundario } from "@/ui/botoes";
 import { CelulaLista, CelulaPrazo, LinhaLista, LinkSecundario, StatusPonto, TabelaLista, TextoPrincipal, TextoSecundario, TituloLinha, Vazio } from "@/ui/lista";
 
@@ -29,18 +30,25 @@ const COLUNAS = [
   { titulo: "Status", largura: "18%" },
 ];
 
-function ProgressoSubtarefas({ progresso }: { progresso?: { concluidas: number; total: number } }) {
-  // Esta variante de tabela só é renderizada quando a consulta também pediu a agregação.
-  if (!progresso) throw new Error("Contagem de subtarefas não disponível.");
-  return <span className="font-[family-name:var(--font-interface)] tabular-nums" role="img" aria-label={`${progresso.concluidas} de ${progresso.total} subtarefas concluídas`}>{progresso.concluidas}/{progresso.total}</span>;
+const ICONE_EXPORTAR = <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12M7 10l5 5 5-5" /><path d="M5 21h14" /></svg>;
+
+/** Linha abaixo do nome, como no protótipo: "TAR-… · 1/3 subtarefas · Recorrente: mensal". */
+function ResumoTarefa({ codigo, progresso, periodicidade }: { codigo: string; progresso?: { concluidas: number; total: number }; periodicidade: keyof typeof ROTULO_PERIODICIDADE | null }) {
+  return <TextoSecundario>
+    <span className="tabular-nums text-faint">{codigo}</span>
+    {progresso && progresso.total > 0 && <> · <span className="tabular-nums" aria-label={`${progresso.concluidas} de ${progresso.total} subtarefas concluídas`}>{progresso.concluidas}/{progresso.total} subtarefas</span></>}
+    {periodicidade && <> · Recorrente: {ROTULO_PERIODICIDADE[periodicidade].toLowerCase()}</>}
+  </TextoSecundario>;
 }
 
-export default async function TarefasPage({ searchParams }: { searchParams: Promise<{ responsavel?: string | string[]; cliente?: string; projeto?: string; tarefa?: string; situacao?: string | string[]; busca?: string | string[]; ordem?: string | string[]; todos?: string }> }) {
+export default async function TarefasPage({ searchParams }: { searchParams: Promise<{ responsavel?: string | string[]; cliente?: string; projeto?: string; situacao?: string | string[]; busca?: string | string[]; ordem?: string | string[]; todos?: string }> }) {
   // A página é administrativa; a action de domínio também verifica ADMIN antes de ler dados.
   const ctx = await exigirAcessoARota("/tarefas");
   const filtros = await searchParams;
   // A situação do prazo é aplicada nesta página, fora da consulta; a exportação em PDF a recebe junto dos demais filtros.
+  // O seletor de tarefa saiu desta lista (protótipo, 10/12/2026); um `tarefa` antigo na URL é ignorado.
   const { situacao: situacaoParametro, ...filtrosDaConsulta } = filtros;
+  delete (filtrosDaConsulta as { tarefa?: string }).tarefa;
   const hrefExportacao = urlExportacaoPdf("/api/exportacao-pdf/tarefas", { ...filtrosDaConsulta, situacao: typeof situacaoParametro === "string" ? situacaoParametro : undefined });
   const colunas = COLUNAS.map((coluna) => {
     const chave = coluna.titulo === "Tarefa" ? "tarefa" : coluna.titulo === "Prazo" ? "prazo" : null;
@@ -48,23 +56,20 @@ export default async function TarefasPage({ searchParams }: { searchParams: Prom
     const ordemAtiva = interpretarOrdem(filtros.ordem, CHAVES_ORDEM_TAREFAS);
     return { ...coluna, ordenacao: { href: hrefDeOrdenacao("/tarefas", filtros, ordemAtiva, chave), direcao: ordemAtiva?.chave === chave ? ordemAtiva.direcao : null } };
   });
-  // Determina se a coluna agregada deve ser solicitada ao backend para este filtro.
-  const tipoResponsavel = interpretarResponsavel(filtros.responsavel).tipo;
-  const responsavelInvalido = tipoResponsavel === "invalido";
-  const mostrarProgresso = tipoResponsavel !== "todos" && !responsavelInvalido;
+  // As subtarefas concluídas aparecem em toda linha, como no protótipo (10/12/2026; antes, só com filtro de responsável).
+  const responsavelInvalido = interpretarResponsavel(filtros.responsavel).tipo === "invalido";
   const responsavelInicial = typeof filtros.responsavel === "string" ? filtros.responsavel : filtros.responsavel ? "invalido" : "";
   // Por padrão, concluídas e canceladas ficam fora; `todos=1` solicita a lista completa.
   const pendentes = filtros.todos !== "1";
   const busca = interpretarBuscaLista(filtros.busca);
   const ordem = interpretarOrdem(filtros.ordem, CHAVES_ORDEM_TAREFAS);
   // Busca lista, filtros e limites em paralelo, mantendo a consulta principal restrita no servidor.
-  const [tarefasConsulta, projetos, clientes, tarefasFiltro, limites, responsaveis] = await Promise.all([
-    listarPrazos(ctx, { clienteId: filtros.cliente, projetoId: filtros.projeto, tarefaId: filtros.tarefa, responsavel: filtros.responsavel, pendentes }, mostrarProgresso),
+  const [tarefasConsulta, projetos, clientes, limites, responsaveis] = await Promise.all([
+    listarPrazos(ctx, { clienteId: filtros.cliente, projetoId: filtros.projeto, responsavel: filtros.responsavel, pendentes }, true),
     listarProjetos(ctx),
     listarClientesParaProjeto(ctx),
-    listarTarefasParaFiltro(ctx),
     buscarLimitesSemaforo(ctx),
-    listarResponsaveisParaFiltro(ctx, "tarefas", { clienteId: filtros.cliente, projetoId: filtros.projeto, tarefaId: filtros.tarefa, pendentes }),
+    listarResponsaveisParaFiltro(ctx, "tarefas", { clienteId: filtros.cliente, projetoId: filtros.projeto, pendentes }),
   ]);
 
   // Cada tarefa recebe sua situação de prazo; as contagens dos botões usam a lista antes desse filtro.
@@ -83,26 +88,26 @@ export default async function TarefasPage({ searchParams }: { searchParams: Prom
 
   return <div className="w-full max-w-[1280px]">
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <h1 className="text-2xl">Tarefas</h1>
-      <Link href={hrefExportacao} className={botaoSecundario} title="Exporta a lista com os filtros aplicados">Exportar PDF</Link>
+      <h1 className="text-2xl leading-[1.2]">Tarefas</h1>
+      <Link href={hrefExportacao} className={botaoSecundario} title="Exporta a lista com os filtros aplicados">{ICONE_EXPORTAR}Exportar PDF</Link>
     </div>
     <FiltrosListagens
-      key={`${responsavelInicial}|${filtros.cliente ?? ""}|${filtros.projeto ?? ""}|${filtros.tarefa ?? ""}|${situacaoFiltro}`}
+      key={`${responsavelInicial}|${filtros.cliente ?? ""}|${filtros.projeto ?? ""}|${situacaoFiltro}`}
       rota="/tarefas"
       clientes={clientes}
-      projetos={projetos.map(({ id, nome, cliente }) => ({ id, nome, cliente: { id: cliente.id } }))}
-      tarefas={tarefasFiltro}
+      projetos={projetos.map(({ id, nome, cliente }) => ({ id, nome, cliente: { id: cliente.id, razaoSocial: cliente.razaoSocial } }))}
+      tarefas={[]}
       responsaveis={responsaveis}
       responsavelInicial={responsavelInicial}
       clienteInicial={filtros.cliente}
       projetoInicial={filtros.projeto}
-      tarefaInicial={filtros.tarefa}
       situacaoInicial={situacaoFiltro}
       buscaInicial={busca}
       ordemAtual={filtros.ordem && typeof filtros.ordem === "string" ? filtros.ordem : ""}
       placeholderBusca="Buscar por tarefa, projeto, cliente ou ID"
       mostrarConcluidasInicial={!pendentes}
       incluirFiltroConcluidas
+      ocultarTarefa
       rotulosSituacao={rotulosSituacao(limites.diasAmareloAte)}
       contagens={contagens}
       total={visiveis.length}
@@ -117,10 +122,7 @@ export default async function TarefasPage({ searchParams }: { searchParams: Prom
           return <LinhaLista key={tarefa.id}>
             <CelulaLista larga>
               <TituloLinha href={`/tarefas/${tarefa.id}`}>{tarefa.nome}</TituloLinha>
-              <TextoSecundario>
-                <span className="tabular-nums text-faint">{codigoTarefa(tarefa.projeto.cliente.numeroIdentificacao, tarefa.projeto.numeroLocal, tarefa.numeroLocal)}</span>
-                {mostrarProgresso && <> · Subtarefas: <ProgressoSubtarefas progresso={tarefa.progressoSubtarefas} /> concluídas</>}
-              </TextoSecundario>
+              <ResumoTarefa codigo={codigoTarefa(tarefa.projeto.cliente.numeroIdentificacao, tarefa.projeto.numeroLocal, tarefa.numeroLocal)} progresso={tarefa.progressoSubtarefas} periodicidade={tarefa.periodicidade} />
               {tarefa._count.subtarefas > 0 && <span className="mt-px block text-[12.5px] text-ambar">{tarefa._count.subtarefas} {tarefa._count.subtarefas === 1 ? "subtarefa aguarda" : "subtarefas aguardam"} atribuição</span>}
             </CelulaLista>
             <CelulaLista larga>

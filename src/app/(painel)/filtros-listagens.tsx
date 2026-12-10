@@ -15,7 +15,8 @@ import { CampoBuscaLista } from "@/ui/campo-busca-lista";
 import { ROTULOS_TIPO_LISTA, type TipoLista } from "@/lib/minhas-tarefas-lista";
 
 type ClienteFiltro = { id: string; razaoSocial: string };
-type ProjetoFiltro = { id: string; nome: string; cliente: { id: string } };
+/** Com `razaoSocial`, a opção mostra "Projeto · Cliente", como no protótipo. */
+type ProjetoFiltro = { id: string; nome: string; cliente: { id: string; razaoSocial?: string } };
 type TarefaFiltro = { id: string; nome: string; projetoId: string; projeto: { nome: string; clienteId: string } };
 
 const campoClasse =
@@ -163,21 +164,21 @@ export function FiltrosListagens({
         </label>
         <label className="w-full min-w-0 md:w-auto">
           <span className="sr-only">Projeto</span>
-          <select name="projeto" value={projeto} disabled={pendente} onChange={(event) => alterarProjeto(event.target.value)} className={`${campoClasse} md:max-w-[240px]`}>
+          <select name="projeto" value={projeto} disabled={pendente} onChange={(event) => alterarProjeto(event.target.value)} className={`${campoClasse} md:max-w-[220px]`}>
             <option value="">Todos os projetos</option>
-            {projetosVisiveis.map((item) => <option key={item.id} value={item.id}>{item.nome}</option>)}
+            {projetosVisiveis.map((item) => <option key={item.id} value={item.id}>{item.cliente.razaoSocial ? `${item.nome} · ${item.cliente.razaoSocial}` : item.nome}</option>)}
           </select>
         </label>
         {!ocultarTarefa && <label className="w-full min-w-0 md:w-auto">
           <span className="sr-only">Tarefa</span>
-          <select name="tarefa" value={tarefa} disabled={pendente} onChange={(event) => alterarTarefa(event.target.value)} className={`${campoClasse} md:max-w-[260px]`}>
+          <select name="tarefa" value={tarefa} disabled={pendente} onChange={(event) => alterarTarefa(event.target.value)} className={`${campoClasse} md:max-w-[220px]`}>
             <option value="">Todas as tarefas</option>
             {tarefasVisiveis.map((item) => <option key={item.id} value={item.id}>{item.projeto.nome} · {item.nome}</option>)}
           </select>
         </label>}
         {!ocultarResponsavel && <label className="w-full min-w-0 md:w-auto">
           <span className="sr-only">Responsável</span>
-          <select name="responsavel" value={responsavel} disabled={pendente} onChange={(event) => alterarResponsavel(event.target.value)} className={`${campoClasse} md:max-w-[240px]`}>
+          <select name="responsavel" value={responsavel} disabled={pendente} onChange={(event) => alterarResponsavel(event.target.value)} className={`${campoClasse} md:max-w-[220px]`}>
             <option value="">Todos os responsáveis</option>
             <option value="sem">Sem responsável</option>
             {responsavel && responsavel !== "sem" && !responsaveis.some(item => item.valor === responsavel) && <option value={responsavel}>Sem resultados nesta seleção</option>}

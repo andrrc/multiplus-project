@@ -83,16 +83,16 @@ A listagem administrativa de tarefas está em adaptação visual aos modelos da 
 **Como funciona.**
 - **Conteúdo:** todas as tarefas ativas de projetos ativos, com cliente, projeto, prazo,
   status e responsável.
-- **Filtros:** por cliente, projeto, tarefa e responsável. O responsável pode ser pessoa envolvida ou integrante da equipe; "Sem responsável" encontra registros sem nenhum dos dois vínculos. A seleção é aplicada automaticamente e permanece na URL. O filtro considera o responsável direto da tarefa. Ao trocar outro filtro, o responsável é preservado; uma combinação incompatível mostra lista vazia e pode ser limpa em "Todos os responsáveis". Escolher um cliente limita os projetos oferecidos. Os títulos dos seletores ficam disponíveis para leitores de tela; visualmente, a opção selecionada identifica cada campo.
+- **Filtros:** por cliente, projeto e responsável, como no protótipo `03-listas-projetos-tarefas` (o seletor de tarefa saiu desta lista em 10/12/2026; continua em Subtarefas). O projeto aparece como "Projeto · Cliente". O responsável pode ser pessoa envolvida ou integrante da equipe; "Sem responsável" encontra registros sem nenhum dos dois vínculos. A seleção é aplicada automaticamente e permanece na URL. O filtro considera o responsável direto da tarefa. Ao trocar outro filtro, o responsável é preservado; uma combinação incompatível mostra lista vazia e pode ser limpa em "Todos os responsáveis". Escolher um cliente limita os projetos oferecidos. Os títulos dos seletores ficam disponíveis para leitores de tela; visualmente, a opção selecionada identifica cada campo.
 - **Busca:** o campo "Buscar por tarefa, projeto, cliente ou ID" procura sem diferenciar maiúsculas e acentos; todas as palavras digitadas precisam aparecer (nome da tarefa, projeto, cliente ou código `TAR-…`) (16/11/2026).
 - **Ordenação:** os cabeçalhos "Tarefa" e "Prazo" alternam a ordem crescente e decrescente; tarefa sem prazo fica no fim.
 - **Concluídas:** por padrão, concluídas e canceladas ficam fora; "Mostrar concluídas e canceladas" (`todos=1`) traz a lista completa, com as fechadas depois das abertas.
 - **Destaque:** um indicador mostra quantas subtarefas estão sem responsável.
-- **Progresso das subtarefas:** ao filtrar por responsável (inclusive "Sem responsável"),
-  a coluna "Subtarefas" mostra concluídas/total, como `2/6`. Considera todas as subtarefas
-  ativas da tarefa, mesmo atribuídas a outras pessoas; canceladas e desativadas ficam
-  fora. Sem subtarefas elegíveis, mostra `0/0`. Ao voltar a "Todos os responsáveis", a
-  coluna desaparece. No celular, o cartão mostra "Subtarefas: 2/6 concluídas".
+- **Progresso das subtarefas e recorrência:** abaixo do nome, toda linha mostra o código, as
+  subtarefas concluídas sobre o total (`2/6 subtarefas`) e, na tarefa recorrente, "Recorrente: mensal",
+  como no protótipo (10/12/2026; antes a contagem só aparecia com filtro de responsável). Considera
+  todas as subtarefas ativas da tarefa, mesmo atribuídas a outras pessoas; canceladas e desativadas
+  ficam fora. Sem subtarefas elegíveis, a contagem não aparece.
 - **Responsável:** fica em coluna própria, entre Cliente e Prazo, e mostra "—" quando a
   tarefa não tem responsável. O nome é exibido tanto para pessoa envolvida quanto para usuário da equipe. No celular, o cartão traz a linha "Responsável:" (ou "Sem
   responsável").
@@ -533,6 +533,7 @@ registro de quem criou e quando.
 
 | Data | Commit | Alteração |
 |---|---|---|
+| 2026-12-10 | este commit | Lista de tarefas como no protótipo `03-listas-projetos-tarefas`: subtarefas concluídas e recorrência em toda linha, sem o seletor de tarefa, projeto com o cliente no seletor, ícone no "Exportar PDF" e conteúdo com 1216 px úteis. |
 | 2026-12-10 | este commit | Detalhe da tarefa como no protótipo `05-tarefa`: menu "Mais ações", faixa do pedido de conclusão, ícone e selos das subtarefas, ocorrências anteriores e "Quem acessa esta tarefa". |
 | 2026-12-03 | este commit | Fase 7: a subtarefa nasce "A iniciar" e o cancelamento em cascata, a cobrança e as pendências contam as duas situações abertas; a duplicação e a recorrência copiam as subtarefas como "A iniciar" (veja S0 em `subtarefas.md`) |
 | 2026-12-02 | este commit | Fase 4b-1: "Cobrar responsável" na tarefa, na subtarefa e na aba "Da equipe", com limite de uma cobrança por item a cada 24 horas, evento `COBRANCA` no histórico e aviso ao cobrado ([análise](../analises/fase4-cobrar-responsavel.md)) |
