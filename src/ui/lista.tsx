@@ -41,7 +41,7 @@ export function TabelaLista({
                 key={coluna.titulo}
                 scope="col"
                 aria-sort={coluna.ordenacao ? (coluna.ordenacao.direcao === "asc" ? "ascending" : coluna.ordenacao.direcao === "desc" ? "descending" : "none") : undefined}
-                className="whitespace-nowrap border-b border-linha bg-cabecalho px-4 py-[11px] text-xs font-semibold text-cinza"
+                className="whitespace-nowrap border-b border-linha bg-cabecalho px-4 py-[11px] text-xs leading-normal font-semibold text-cinza"
               >
                 {coluna.ordenacao ? (
                   <Link href={coluna.ordenacao.href} scroll={false} className="inline-flex items-center gap-1 hover:text-ink">
