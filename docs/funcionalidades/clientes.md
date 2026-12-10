@@ -97,7 +97,7 @@ A listagem administrativa e os cabeçalhos das fichas de clientes para administr
 - **Busca por texto:** sem dígitos, CNPJ e CPF não entram na busca (antes, um texto qualquer também casava com todos os clientes que têm documento).
 - **Com pendências (antes "Com atraso", 16/11/2026; renomeado e movido para a 3ª posição em 10/12/2026):** o botão traz os clientes com ao menos uma tarefa ou subtarefa ativa, ainda aberta, com prazo anterior a hoje (dia civil de Brasília, a mesma conta do semáforo). Concluídas, canceladas, desativadas e itens em conferência não contam. Vai na URL como `?situacao=pendencias`. A regra está em `atrasosPorCliente` (`src/lib/clientes.ts`) e roda no contexto de quem pergunta: o colaborador interno só vê o atraso do que a RLS já mostra a ele. A lista do interno (`/meus-clientes`) mantém o botão com o nome "Com atraso".
 - **Cadastro incompleto (18/11/2026):** o botão traz os clientes **sem segmento ou sem cidade** (texto vazio ou só com espaços conta como ausente), a mesma marca "Não informado" da lista. Vai na URL como `?situacao=incompleto` e a contagem acompanha a busca e os filtros de segmento, cidade e laudo. A regra está em `clienteIncompleto` (`src/lib/clientes-cadastro.ts`); não há campo novo nem mudança de permissão. Só a lista da administração tem o botão.
-- **Ficou de fora:** o estado "Bloqueado" do portal, que depende da opção de bloquear o portal ao desativar o cliente (muda permissão; precisa de análise).
+- **Portal "Bloqueado" (10/12/2026):** com acesso criado e nenhum usuário Cliente ativo, a coluna mostra "Bloqueado" com o ponto vermelho, seja o bloqueio feito à mão na ficha ou junto com a desativação (C8). Antes aparecia "Sem acesso", que agora é só para quem nunca teve acesso criado.
 - **Desativados:** "Mostrar desativados" inclui os clientes desativados.
 
 **Detalhes técnicos.**
@@ -238,18 +238,31 @@ A ficha administrativa lista os CNPJs, nomes, situação e quantidade de projeto
 **Como funciona.**
 - **Desativar o cadastro:** a empresa sai das listagens ativas e fica somente para consulta.
   Pessoas, documentos, projetos, tarefas e subtarefas vinculados ficam indisponíveis até a
-  reativação; o histórico é preservado. Isso **não bloqueia o login do portal**: para impedir
-  a entrada do cliente, é preciso bloquear a conta em C7, “Login do cliente no portal”.
+  reativação; o histórico é preservado.
+- **Bloquear os acessos junto (10/12/2026, [análise](../analises/desativar-cliente-bloquear-acessos.md)):** a
+  confirmação traz, já marcada, “Bloquear também o portal do cliente e os acessos das pessoas da empresa”, com a
+  contagem. Bloqueia, na mesma transação, o usuário do perfil Cliente e os colaboradores externos cuja pessoa
+  envolvida é do cliente, se estiverem ativos. A equipe da Múltiplus e os prestadores de serviço não são tocados, e
+  quem já estava bloqueado continua igual. Cada bloqueado recebe a marca `usuarios.bloqueadoComCliente` e uma
+  versão de sessão nova (a sessão aberta cai e não volta a valer). Desmarcada a caixa, nenhum acesso muda.
+- **Reativar com acessos marcados:** a confirmação traz, já marcada, “Desbloquear também os acessos bloqueados junto
+  com a desativação”. Ela devolve só os marcados; quem estava bloqueado antes continua bloqueado. Desmarcada, os
+  acessos continuam bloqueados e a marca some. Sem acesso marcado, reativar não pede confirmação.
+- **Com o cliente desativado:** bloquear um acesso é permitido; desbloquear é recusado no servidor (“Reative o
+  cadastro do cliente antes de desbloquear o acesso.”), na ficha e no “Reativar” de Usuários. Bloquear ou reativar à
+  mão tira a marca. Clientes desativados antes desta mudança ficaram com os acessos como estavam.
 - **Ação na ficha:** um único botão “Desativar cliente”/“Reativar cliente” fica no topo da
   página de detalhes. A listagem não oferece desativação/reativação; o botão de login do
   portal continua separado.
 - **Filtro de registros vinculados:** antes da seção de projetos, a Administradora pode
   mostrar ou ocultar projetos, pessoas envolvidas e links do Drive desativados. O texto de
   apoio informa o escopo desse filtro.
-- **Reativar:** devolve tudo como estava.
+- **Reativar:** devolve tudo como estava (os acessos, conforme a caixa acima).
 
 **Detalhes técnicos.**
-- **Função:** `definirAtivo`.
+- **Função:** `definirAtivo`, com a opção `acessosDaEmpresa` para o cliente; contagens da confirmação em
+  `contarAcessosDaEmpresa` (`src/lib/desativacao.ts`). O bloqueio da ficha é `definirAcessoClienteAtivo`.
+- **Teste:** `desativar-cliente-bloquear-acessos.integration.test.ts` e o spec de navegador de mesmo nome.
 - **Herança sem marcar os filhos:** os filhos não são marcados. A herança é feita pelo RLS
   e por funções `SECURITY DEFINER`.
 - **Escrita bloqueada:** escrever em filhos de cliente desativado é recusado no banco,
@@ -308,14 +321,15 @@ de cadastro. A situação do cliente continua controlada pelo filtro de clientes
 | L2 | A migração assistida de dados (RF-044) e a exclusão por solicitação LGPD (RF-045) não foram implementadas. | — |
 | L5 | A policy RLS de `pessoas_envolvidas` ainda permite consulta contextual por colaboradores vinculados, embora as telas atuais não leiam essa tabela. | Uma consulta direta por função do servidor pode expor os campos permitidos pela policy; rever a policy em análise própria. |
 | L4 | Pasta vazia ``src/app/(painel)/meus-clientes/`[id`]``, resíduo de um comando do PowerShell. | Fora do git e sem efeito. Pode ser apagada. |
-| L6 | A lista segue o protótipo `06-clientes` (colunas, filtros e situações conferidos em 10/12/2026), menos a opção de bloquear o portal junto com a desativação. | Não existe o estado "Bloqueado" do portal nem o bloqueio dos acessos ao desativar o cliente: muda permissão e depende de análise em `docs/analises/`. |
+| L6 | Resolvida em 10/12/2026: a lista e a desativação seguem o protótipo `06-clientes`, com o portal "Bloqueado" e o bloqueio dos acessos ao desativar ([análise](../analises/desativar-cliente-bloquear-acessos.md)). | — |
 
 ## Histórico de alterações
 
 | Data | Commit | Alteração |
 |---|---|---|
 | 2026-12-08 | este commit | A lista de estados passa a vir da página no servidor, por streaming, e não mais por server action: o "Salvar" do cadastro e da edição não espera mais o IBGE. Resolve a limitação L7 e tira da `jornada-perfis` a espera pela lista. |
-| 2026-12-10 | este commit | Lista de clientes alinhada ao protótipo `06-clientes`: coluna "Pendências" com a contagem de atrasados, botão "Com pendências", "CNPJ"/"CPF" no documento, "Cidade/UF", "Nenhum" em projetos ativos, desativado esmaecido no lugar da coluna Situação, ícone no "Novo cliente" e cartão de celular mais compacto. |
+| 2026-12-10 | este commit | Desativar o cliente com a opção de bloquear o portal e os acessos da empresa; reativação devolve só os bloqueados junto; portal "Bloqueado" na lista; bloquear troca a versão da sessão ([análise](../analises/desativar-cliente-bloquear-acessos.md)). |
+| 2026-12-10 | f03dafe | Lista de clientes alinhada ao protótipo `06-clientes`: coluna "Pendências" com a contagem de atrasados, botão "Com pendências", "CNPJ"/"CPF" no documento, "Cidade/UF", "Nenhum" em projetos ativos, desativado esmaecido no lugar da coluna Situação, ícone no "Novo cliente" e cartão de celular mais compacto. |
 | 2026-12-08 | 75b2926 | Registrada a limitação L7 (o "Salvar" espera a lista de estados do IBGE); a jornada `jornada-perfis` passa a esperar a lista antes de salvar. |
 | 2026-12-05 | este commit | Fase 5.2b: pasta do Drive própria por unidade, na seção de unidades da ficha. |
 | 2026-12-04 | 4accd09 | Fase 5.5: "Ver como o cliente" na ficha, com a prévia somente leitura do portal e o registro de cada visualização. |

@@ -376,41 +376,67 @@ export function BotaoAlternarAcesso({
   ativo: boolean;
 }) {
   const [pendente, startTransition] = useTransition();
+  const [erro, setErro] = useState<string | null>(null);
 
   return (
-    <button
-      type="button"
-      disabled={pendente}
-      onClick={() => startTransition(() => definirAcessoAtivoAction(clienteId, usuarioId, !ativo))}
-      className="text-[14px] font-medium text-azul-esc hover:underline disabled:opacity-60"
-    >
-      {ativo ? "Bloquear acesso ao portal" : "Desbloquear acesso ao portal"}
-    </button>
+    <>
+      <button
+        type="button"
+        disabled={pendente}
+        onClick={() => {
+          setErro(null);
+          startTransition(async () => {
+            const resultado = await definirAcessoAtivoAction(clienteId, usuarioId, !ativo);
+            if (resultado.erro) setErro(resultado.erro);
+          });
+        }}
+        className="text-[14px] font-medium text-azul-esc hover:underline disabled:opacity-60"
+      >
+        {ativo ? "Bloquear acesso ao portal" : "Desbloquear acesso ao portal"}
+      </button>
+      {erro && <p role="alert" className="w-full text-[13px] text-critico">{erro}</p>}
+    </>
   );
 }
 
-/** Desativação do cadastro do cliente, claramente separada do acesso ao portal. */
+const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+
+/**
+ * Desativação do cadastro do cliente, claramente separada do acesso ao portal. Como no protótipo 06-clientes, a
+ * confirmação oferece, já marcada, bloquear também o portal e os acessos das pessoas da empresa; a reativação oferece
+ * devolver só os acessos bloqueados junto (docs/analises/desativar-cliente-bloquear-acessos.md).
+ */
 export function BotaoDesativarCliente({
   clienteId,
   nome,
   ativo,
   instancia,
+  acessosAtivos = 0,
+  acessosBloqueadosComCliente = 0,
 }: {
   clienteId: string;
   nome: string;
   ativo: boolean;
   instancia: string;
+  /** Acessos da empresa que a desativação bloquearia. */
+  acessosAtivos?: number;
+  /** Acessos bloqueados junto com a desativação, que a reativação pode devolver. */
+  acessosBloqueadosComCliente?: number;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [pendente, startTransition] = useTransition();
   const [erro, setErro] = useState<string | null>(null);
+  const [comAcessos, setComAcessos] = useState(true);
   const dialogId = `desativar-cliente-${instancia}-${clienteId}`;
   const compacto = instancia.startsWith("lista-");
+  const acessosDaAcao = ativo ? acessosAtivos : acessosBloqueadosComCliente;
+  // Reativar sem acesso marcado não precisa de confirmação, como antes.
+  const pedeConfirmacao = ativo || acessosBloqueadosComCliente > 0;
 
   function alterarAtivo(novoEstado: boolean) {
     setErro(null);
     startTransition(async () => {
-      const resultado = await definirAtivoAction(clienteId, "cliente", clienteId, novoEstado);
+      const resultado = await definirAtivoAction(clienteId, "cliente", clienteId, novoEstado, acessosDaAcao > 0 && comAcessos);
       if (resultado.erro) {
         setErro(resultado.erro);
         return;
@@ -427,7 +453,8 @@ export function BotaoDesativarCliente({
         aria-label={`${ativo ? "Desativar" : "Reativar"} cliente ${nome}`}
         onClick={() => {
           setErro(null);
-          if (ativo) dialogRef.current?.showModal();
+          setComAcessos(true);
+          if (pedeConfirmacao) dialogRef.current?.showModal();
           else alterarAtivo(true);
         }}
         className={`inline-flex items-center justify-center whitespace-nowrap rounded-controle border font-[family-name:var(--font-interface)] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-azul-esc disabled:opacity-60 ${compacto ? "min-h-8 w-fit px-2.5 py-1 text-[12px]" : "min-h-9 px-3 py-1.5 text-[13px]"} ${
@@ -445,52 +472,70 @@ export function BotaoDesativarCliente({
             : ativo ? "Desativar cliente" : "Reativar cliente"}
       </button>
 
-      <dialog
-        ref={dialogRef}
-        aria-labelledby={`${dialogId}-titulo`}
-        aria-describedby={`${dialogId}-efeito ${dialogId}-acesso`}
-        onClick={(event) => {
-          if (event.target === dialogRef.current && !pendente) dialogRef.current?.close();
-        }}
-        className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[480px] overflow-y-auto border-0 bg-transparent p-0 text-tinta backdrop:bg-tinta/60"
-      >
-        <div className="overflow-hidden rounded-controle border border-linha bg-branco shadow-2xl">
-          <div className="border-b border-linha bg-papel px-5 py-5 sm:px-6">
-            <p className="text-[12px] font-semibold text-critico">Cadastro do cliente</p>
-            <h2 id={`${dialogId}-titulo`} className="mt-1 text-[20px] font-semibold text-tinta">
-              Desativar {nome}?
-            </h2>
-          </div>
-          <div className="px-5 py-5 sm:px-6">
-            <p id={`${dialogId}-efeito`} className="text-[14px] leading-6 text-tinta">
-              O cadastro sairá das listas de clientes ativos e ficará somente para consulta. Os projetos e registros vinculados deixarão de ficar disponíveis enquanto ele estiver desativado. O histórico será preservado e você poderá reativá-lo depois.
-            </p>
-            <p id={`${dialogId}-acesso`} className="mt-3 text-[13px] leading-5 text-cinza">
-              Esta ação não bloqueia o login do cliente. Para impedir a entrada no portal, bloqueie a conta na seção “Login do cliente no portal”.
-            </p>
-            {erro && <p role="alert" className="mt-4 text-[13px] text-critico">{erro}</p>}
-            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <button
-                type="button"
-                autoFocus
-                disabled={pendente}
-                onClick={() => dialogRef.current?.close()}
-                className="min-h-10 rounded-controle border border-linha px-4 py-2 font-[family-name:var(--font-interface)] text-[14px] font-medium text-tinta hover:bg-papel disabled:opacity-60"
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                disabled={pendente}
-                onClick={() => alterarAtivo(false)}
-                className="min-h-10 rounded-controle bg-critico px-4 py-2 font-[family-name:var(--font-interface)] text-[14px] font-semibold text-branco hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-critico disabled:opacity-60"
-              >
-                {pendente ? "Desativando…" : "Desativar cadastro"}
-              </button>
+      {pedeConfirmacao && (
+        <dialog
+          ref={dialogRef}
+          aria-labelledby={`${dialogId}-titulo`}
+          aria-describedby={`${dialogId}-efeito`}
+          onClick={(event) => {
+            if (event.target === dialogRef.current && !pendente) dialogRef.current?.close();
+          }}
+          className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[480px] overflow-y-auto border-0 bg-transparent p-0 text-tinta backdrop:bg-tinta/60"
+        >
+          <div className="overflow-hidden rounded-controle border border-linha bg-branco shadow-2xl">
+            <div className="border-b border-linha bg-papel px-5 py-5 sm:px-6">
+              <p className={`text-[12px] font-semibold ${ativo ? "text-critico" : "text-azul-esc"}`}>Cadastro do cliente</p>
+              <h2 id={`${dialogId}-titulo`} className="mt-1 text-[20px] font-semibold text-tinta">
+                {ativo ? "Desativar" : "Reativar"} {nome}?
+              </h2>
+            </div>
+            <div className="px-5 py-5 sm:px-6">
+              <p id={`${dialogId}-efeito`} className="text-[14px] leading-6 text-tinta">
+                {ativo
+                  ? "O cadastro sairá das listas de clientes ativos e ficará somente para consulta. Os projetos e registros vinculados deixarão de ficar disponíveis enquanto ele estiver desativado. O histórico será preservado e você poderá reativá-lo depois."
+                  : "O cadastro, os projetos e os registros vinculados voltam a ficar disponíveis."}
+              </p>
+              {acessosDaAcao > 0 && (
+                <label className="mt-4 flex cursor-pointer items-start gap-2.5 text-[14px] leading-5 text-tinta">
+                  <input
+                    type="checkbox"
+                    checked={comAcessos}
+                    disabled={pendente}
+                    onChange={(evento) => setComAcessos(evento.target.checked)}
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-tinta"
+                  />
+                  <span>
+                    {ativo
+                      ? "Bloquear também o portal do cliente e os acessos das pessoas da empresa"
+                      : "Desbloquear também os acessos bloqueados junto com a desativação"}
+                    <span className="block text-[13px] text-cinza">{plural(acessosDaAcao, "acesso", "acessos")}</span>
+                  </span>
+                </label>
+              )}
+              {erro && <p role="alert" className="mt-4 text-[13px] text-critico">{erro}</p>}
+              <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  autoFocus
+                  disabled={pendente}
+                  onClick={() => dialogRef.current?.close()}
+                  className="min-h-10 rounded-controle border border-linha px-4 py-2 font-[family-name:var(--font-interface)] text-[14px] font-medium text-tinta hover:bg-papel disabled:opacity-60"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  disabled={pendente}
+                  onClick={() => alterarAtivo(!ativo)}
+                  className={`min-h-10 rounded-controle px-4 py-2 font-[family-name:var(--font-interface)] text-[14px] font-semibold text-branco hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60 ${ativo ? "bg-critico focus-visible:outline-critico" : "bg-azul-esc focus-visible:outline-azul-esc"}`}
+                >
+                  {ativo ? (pendente ? "Desativando…" : "Desativar cadastro") : (pendente ? "Reativando…" : "Reativar cadastro")}
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      </dialog>
+        </dialog>
+      )}
     </>
   );
 }

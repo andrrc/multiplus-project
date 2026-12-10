@@ -5,7 +5,11 @@
   Os itens 1 a 9 foram feitos no mesmo dia (`f03dafe`). O item 10, o estado "Bloqueado" do portal e a opção de bloquear
   os acessos ao desativar o cliente, muda permissão e ficou para esta análise ("pode escrever a análise com as
   recomendações").
-- **Status:** aguardando aprovação do André. Nenhum código escrito.
+- **Status:** aprovada pelo André em 2026-12-10 ("Aprovo os cinco pontos, pode implementar"), com as cinco
+  recomendações. Implementada no mesmo dia (migration `20261210200000_usuarios_bloqueado_com_cliente`). Acréscimo na
+  implementação: todo bloqueio (pela desativação do cliente, na ficha ou em Usuários) troca a `versaoSessao` do
+  usuário. O teste de navegador mostrou que, sem isso, o cookie de antes do bloqueio voltava a valer quando o acesso
+  era reativado, e a pessoa entrava sem digitar a senha.
 
 ## 1. O que o protótipo pede
 

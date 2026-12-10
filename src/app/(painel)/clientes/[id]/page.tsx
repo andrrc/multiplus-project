@@ -6,6 +6,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { exigirAcessoARota } from "@/server/auth/contexto";
 import { buscarClienteDetalheSeguro } from "@/lib/clientes";
+import { contarAcessosDaEmpresa } from "@/lib/desativacao";
 import { listarUnidadesAdministracao } from "@/lib/unidades-cliente";
 import { UnidadesCliente } from "./unidades-cliente";
 import { buscarPastaDrive } from "@/lib/pasta-drive";
@@ -80,12 +81,13 @@ export default async function DetalheClientePage({
 
   const { cliente, responsavelLegal, pontoContato, pessoasEnvolvidas, documentos, projetos, usuarioAcesso, valorTotalProjetos } = detalhe;
   const souAdmin = ctx.perfil === "ADMIN";
-  const [unidades, pastaDrive, podeVerComoCliente, ultimaVisao] = await Promise.all([
+  const [unidades, pastaDrive, podeVerComoCliente, ultimaVisao, acessosDaEmpresa] = await Promise.all([
     souAdmin && cliente.tipo === "PESSOA_JURIDICA" ? listarUnidadesAdministracao(ctx, id) : null,
     buscarPastaDrive(ctx, id),
     // Fase 5.5 — "Ver como o cliente", só da administração.
     souAdmin ? visaoDisponivel(ctx, id) : false,
     souAdmin ? ultimaVisualizacao(ctx, id) : null,
+    souAdmin ? contarAcessosDaEmpresa(ctx, id) : { ativos: 0, bloqueadosComCliente: 0 },
   ]);
 
   const statusChave = !usuarioAcesso
@@ -131,7 +133,7 @@ export default async function DetalheClientePage({
               {mostrarDesativados ? "Ocultar desativados" : "Mostrar desativados"}
             </Link>
             {cliente.ativo && <Link href={`/clientes/${id}/editar`} className={botaoSecundario}>Editar</Link>}
-            <BotaoDesativarCliente clienteId={id} nome={cliente.razaoSocial} ativo={cliente.ativo} instancia="detalhe-topo" />
+            <BotaoDesativarCliente clienteId={id} nome={cliente.razaoSocial} ativo={cliente.ativo} instancia="detalhe-topo" acessosAtivos={acessosDaEmpresa.ativos} acessosBloqueadosComCliente={acessosDaEmpresa.bloqueadosComCliente} />
           </div>
         )}
       </div>
@@ -338,7 +340,10 @@ export default async function DetalheClientePage({
                   <span className={`text-[13.5px] font-medium ${STATUS_ACESSO[statusChave].cor}`}>
                     {STATUS_ACESSO[statusChave].texto}
                   </span>
-                  <BotaoAlternarAcesso clienteId={id} usuarioId={usuarioAcesso.id} ativo={usuarioAcesso.ativo} />
+                  {/* Com o cliente desativado, desbloquear é recusado no servidor; a ficha nem oferece. */}
+                  {usuarioAcesso.ativo || cliente.ativo
+                    ? <BotaoAlternarAcesso clienteId={id} usuarioId={usuarioAcesso.id} ativo={usuarioAcesso.ativo} />
+                    : <span className="text-[13px] text-cinza">Reative o cadastro do cliente para desbloquear o acesso.</span>}
                 </div>
               )}
               {statusChave === "pendente" && cliente.ativo && usuarioAcesso?.email && (

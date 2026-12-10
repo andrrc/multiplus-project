@@ -159,10 +159,19 @@ export async function definirAcessoAtivoAction(
   clienteId: string,
   usuarioId: string,
   ativo: boolean,
-): Promise<void> {
+): Promise<{ erro?: string }> {
   await exigirAdmin();
-  await definirAcessoClienteAtivo(usuarioId, ativo);
+  const resultado = await definirAcessoClienteAtivo(clienteId, usuarioId, ativo);
+  if (!resultado.sucesso) {
+    return {
+      erro: resultado.motivo === "cliente_desativado"
+        ? "Reative o cadastro do cliente antes de desbloquear o acesso."
+        : "Acesso não encontrado.",
+    };
+  }
   revalidatePath(`/clientes/${clienteId}`);
+  revalidatePath("/clientes");
+  return {};
 }
 
 /**
@@ -175,15 +184,18 @@ export async function definirAtivoAction(
   entidade: EntidadeDesativavel,
   id: string,
   ativo: boolean,
+  /** Só para o cliente: bloquear (ao desativar) ou devolver (ao reativar) os acessos da empresa. */
+  acessosDaEmpresa = false,
 ): Promise<EstadoCriarAcesso> {
   const ctx = await exigirAdmin();
 
-  const resultado = await definirAtivo(ctx, entidade, id, ativo);
+  const resultado = await definirAtivo(ctx, entidade, id, ativo, { acessosDaEmpresa: entidade === "cliente" && acessosDaEmpresa });
   if (!resultado.sucesso) {
     const mensagens: Record<typeof resultado.motivo, string> = {
       sem_permissao: "Ação restrita ao Administrador.",
       auto_desativacao: "Você não pode desativar o próprio acesso.",
       nao_encontrado: "Registro não encontrado.",
+      cliente_desativado: "Reative o cadastro do cliente antes de desbloquear o acesso.",
     };
     return { erro: mensagens[resultado.motivo] };
   }

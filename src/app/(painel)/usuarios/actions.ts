@@ -25,6 +25,7 @@ export async function definirUsuarioAtivoAction(
       sem_permissao: "Ação restrita ao Administrador.",
       auto_desativacao: "Você não pode desativar o próprio acesso.",
       nao_encontrado: "Usuário não encontrado.",
+      cliente_desativado: "O cliente da empresa deste usuário está desativado. Reative o cliente antes de reativar o acesso.",
     };
     return { erro: mensagens[resultado.motivo] };
   }

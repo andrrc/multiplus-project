@@ -652,7 +652,26 @@ export async function reenviarConviteAcessoCliente(
   return { sucesso: true, convite, link, destinatario: usuario.email };
 }
 
-/** RF-029 — bloqueio/desbloqueio de acesso do cliente reaproveita `usuarios.ativo`. */
-export async function definirAcessoClienteAtivo(usuarioId: string, ativo: boolean) {
-  return prisma.usuario.update({ where: { id: usuarioId }, data: { ativo } });
+/**
+ * RF-029 — bloqueio/desbloqueio de acesso do cliente reaproveita `usuarios.ativo`. Roda na role dona, então o vínculo
+ * com o cliente e a situação dele são conferidos aqui: desbloquear com o cliente desativado é recusado, e bloquear ou
+ * desbloquear à mão tira a marca da desativação (docs/analises/desativar-cliente-bloquear-acessos.md, decisão 3).
+ */
+export async function definirAcessoClienteAtivo(
+  clienteId: string,
+  usuarioId: string,
+  ativo: boolean,
+): Promise<{ sucesso: true } | { sucesso: false; motivo: "acesso_nao_encontrado" | "cliente_desativado" }> {
+  const usuario = await prisma.usuario.findFirst({
+    where: { id: usuarioId, clienteId, perfil: "CLIENTE" },
+    select: { cliente: { select: { ativo: true } } },
+  });
+  if (!usuario) return { sucesso: false, motivo: "acesso_nao_encontrado" };
+  if (ativo && usuario.cliente?.ativo === false) return { sucesso: false, motivo: "cliente_desativado" };
+  // Bloquear troca a versão da sessão: o cookie antigo não volta a valer quando o acesso é desbloqueado.
+  await prisma.usuario.update({
+    where: { id: usuarioId },
+    data: { ativo, bloqueadoComCliente: false, ...(ativo ? {} : { versaoSessao: { increment: 1 } }) },
+  });
+  return { sucesso: true };
 }

@@ -22,7 +22,7 @@ const COLUNAS = [
   { titulo: "Pendências", largura: "11%" },
   { titulo: "Portal do cliente", largura: "14%" },
 ];
-const STATUS_DO_PORTAL = { ATIVO: "ATIVO", PENDENTE: "PENDENTE", SEM_ACESSO: "SEM_ACESSO" } as const;
+const STATUS_DO_PORTAL = { ATIVO: "ATIVO", PENDENTE: "PENDENTE", BLOQUEADO: "BLOQUEADO", SEM_ACESSO: "SEM_ACESSO" } as const;
 const ICONE_NOVO = <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14" /></svg>;
 
 export default async function ClientesPage({

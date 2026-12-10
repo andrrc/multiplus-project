@@ -15,8 +15,12 @@ describe("situação do portal do cliente", () => {
     expect(statusPortalDoCliente([{ ativo: true, senhaHash: null }, { ativo: true, senhaHash: "x" }])).toBe("ATIVO");
   });
 
-  it("usuário desativado não conta como acesso", () => {
-    expect(statusPortalDoCliente([{ ativo: false, senhaHash: "x" }])).toBe("SEM_ACESSO");
+  it("acesso existente e todo inativo é bloqueado (decisão 4 da análise desativar-cliente-bloquear-acessos)", () => {
+    expect(statusPortalDoCliente([{ ativo: false, senhaHash: "x" }])).toBe("BLOQUEADO");
+    expect(statusPortalDoCliente([{ ativo: false, senhaHash: null }, { ativo: false, senhaHash: "x" }])).toBe("BLOQUEADO");
+  });
+
+  it("usuário inativo não conta quando há outro ativo", () => {
     expect(statusPortalDoCliente([{ ativo: false, senhaHash: "x" }, { ativo: true, senhaHash: null }])).toBe("PENDENTE");
   });
 });

@@ -134,6 +134,12 @@ A listagem administrativa apresenta uma tabela no desktop e cartões no celular,
   mantido.
 - **Sessão aberta:** a desativação bloqueia o próximo request autenticado e leva a pessoa
   de volta ao login. Se o perfil mudar, o novo perfil vale no request seguinte.
+- **Sessão antiga (10/12/2026):** desativar troca a versão da sessão (`versaoSessao`). Ao reativar, a pessoa precisa
+  entrar de novo com a senha; antes, o cookie de antes do bloqueio voltava a valer.
+- **Cliente desativado (10/12/2026):** reativar o usuário Cliente ou o externo de uma empresa cujo cliente está
+  desativado é recusado ("Reative o cliente antes de reativar o acesso."). Desativar continua permitido. Os acessos
+  bloqueados junto com a desativação do cliente voltam pela reativação dele, na ficha
+  ([análise](../analises/desativar-cliente-bloquear-acessos.md)).
 - **Proteção:** a Administradora não pode desativar a si mesma.
 
 **Detalhes técnicos.**
