@@ -264,11 +264,24 @@ padrão. No mesmo dia, com a [análise aprovada](../analises/painel-janela-venci
 de ser 7 fixo e passou a ser o amarelo do semáforo de Configurações ("Vencem em 5 dias", de hoje até daqui a 5 dias), a mesma
 regra do filtro "Vencem em até N dias" e do selo. No painel do interno, a faixa da semana continua com 7 dias.
 
+Ainda em 11/12/2026, o Painel do colaborador interno foi conferido com o protótipo `colaborador-interno/01-painel` (primeira entrega,
+itens 1 a 6). A faixa da semana tem uma barrinha por entrega, na cor do prazo, o dia de hoje em destaque e, no celular, rola de lado;
+clicar num dia filtra "Fazer agora" pelos itens que vencem nele. Os quatro cartões (Atrasados comigo, Vencem em N dias, Aguardando
+outras pessoas e Meus projetos) têm ícone, borda colorida e levam ao bloco correspondente. "Fazer agora" passa a juntar tarefas e
+subtarefas dele, em ordem de prazo, sem o que aguarda outras pessoas nem o que já tem pedido de conclusão pendente. Tem as abas Todos,
+Atrasados, Hoje e amanhã e Próximos N dias (com contagem, na URL), mostra até 10 itens e, em cada linha, o tipo junto do título, o
+círculo na cor do prazo, a data sobre o selo, o atalho Comentar (abre o item) e Concluir, que envia o pedido como em Minhas tarefas
+(com comprovante exigido, "Enviar comprovante" leva ao item). "Meus projetos" mostra o anel de progresso na cor do prazo, o selo e
+"N itens seus abertos". A saudação diz quantos itens estão atrasados. Ficam para a segunda entrega os blocos "Comprovantes para
+conferir", "Aguardando outras pessoas" com Cobrar e "Menções e comentários".
+
 **Detalhes técnicos.** `painel/page.tsx` (administradora), `painel/painel-interno.tsx`, `portal/page.tsx` e `configuracoes/page.tsx`, com
-`src/lib/painel.ts` (separação de atrasados e vencimentos, com teste) e `TELA_INICIAL` e `MENU` em `src/lib/navegacao.ts`. Os painéis
+`src/lib/painel.ts` (separação de atrasados e vencimentos, com teste), `src/lib/painel-interno.ts` (lista "Fazer agora", filtros,
+semana e contagens do interno, com teste em `tests/unit/painel-interno.unit.test.ts`) e `TELA_INICIAL` e `MENU` em `src/lib/navegacao.ts`. Os painéis
 reaproveitam as consultas e permissões anteriores. A aba de Instruções tem consultas e permissões [próprias](instrucoes.md).
 As expectativas de tela inicial dos testes de navegador, de integração e de smoke foram
-atualizadas de propósito. `tests/browser/colaborador.spec.ts` cobre o painel do interno e o do cliente, e `tests/browser/painel-administracao.spec.ts` o da
+atualizadas de propósito. `tests/browser/colaborador.spec.ts` cobre o painel do interno e o do cliente, `tests/browser/painel-colaborador-interno.spec.ts` os
+filtros, o dia da semana e o Concluir do interno, e `tests/browser/painel-administracao.spec.ts` o da
 administradora (motivo ao rejeitar, "até dd/mm" e o celular). `painel/decisao-conclusao.tsx` tem o Rejeitar com a janela.
 
 **Pendências desta área.** *Relatórios* do cliente, com geração de PDF e histórico, segue pendente. Também ficaram de fora:

@@ -509,6 +509,7 @@ async function concluirTarefaComObservacao(tarefaId: string, observacao: string 
   revalidatePath(`/minhas-tarefas/${tarefaId}`);
   revalidatePath("/notificacoes");
   revalidatePath("/subtarefas");
+  revalidatePath("/painel");
 }
 
 export async function concluirTarefaFormAction(tarefaId: string, formData?: FormData): Promise<void> {
@@ -527,6 +528,7 @@ async function concluirSubtarefaComObservacao(subtarefaId: string, observacao: s
   revalidatePath(`/minhas-tarefas/${resultado.tarefaId}`);
   revalidatePath("/notificacoes");
   revalidatePath("/subtarefas");
+  revalidatePath("/painel");
 }
 
 export async function atualizarStatusSubtarefaAction(subtarefaId: string, formData: FormData) {

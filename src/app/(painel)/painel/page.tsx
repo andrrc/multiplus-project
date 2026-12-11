@@ -64,12 +64,12 @@ function LinhaItem({ item, limites, comStatus = true }: { item: ItemPainelComDia
   );
 }
 
-export default async function PainelPage() {
+export default async function PainelPage({ searchParams }: { searchParams: Promise<{ filtro?: string | string[]; dia?: string | string[] }> }) {
   const ctx = await exigirAcessoARota("/painel");
   // O colaborador interno tem um painel próprio, com o que está atribuído a ele.
   if (ctx.perfil === "ADMIN_INTERNO") {
     const sessao = await auth();
-    return <PainelInterno ctx={ctx} nome={sessao?.user?.name ?? ""} />;
+    return <PainelInterno ctx={ctx} nome={sessao?.user?.name ?? ""} parametros={await searchParams} />;
   }
   const agora = new Date();
   const [tarefas, subtarefas, solicitacoes, projetos, limites, pedidosPrazo] = await Promise.all([
