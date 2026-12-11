@@ -1,4 +1,7 @@
-/** Painel do colaborador interno: "Fazer agora" com tarefas e subtarefas, filtros, dia da semana, Concluir e celular. */
+/**
+ * Painel do colaborador interno: "Fazer agora" com tarefas e subtarefas, filtros, dia da semana e Concluir; comprovantes para
+ * conferir, "Aguardando outras pessoas" com Cobrar, menções e o celular.
+ */
 import { test, expect } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { createHash, randomBytes } from "node:crypto";
@@ -23,6 +26,7 @@ const nomes = {
   distante: `Distante ${sufixo}`,
   subtarefa: `Subtarefa amanhã ${sufixo}`,
   aguardando: `Aguarda colega ${sufixo}`,
+  doExterno: `Fotos do externo ${sufixo}`,
 };
 
 /** Link do título na linha de "Fazer agora" (o tipo vem antes do nome; o link Comentar fica de fora). */
@@ -49,10 +53,25 @@ test.beforeAll(async () => {
   // Tarefa dele que depende de uma subtarefa da colega: vai para "Aguardando outras pessoas", não para "Fazer agora".
   const aguardando = await tarefa(nomes.aguardando, 3);
   await db.subtarefa.create({ data: { tarefaId: aguardando.id, titulo: `Parte da colega ${sufixo}`, prazo: diaDaqui(2), atribuidoAUsuarioId: colega.id } });
+  // Um colaborador externo do projeto enviou comprovantes: ela confere pelo Painel.
+  const externo = await db.usuario.create({ data: { nome: "Carlos Externo", email: `externo-${sufixo}@teste.local`, perfil: "ADMIN_EXTERNO" } });
+  const doExterno = await db.tarefa.create({ data: { projetoId: projeto.id, nome: nomes.doExterno, prazo: diaDaqui(4), responsavelUsuarioId: externo.id, status: "EM_ANDAMENTO" } });
+  await db.atribuicao.create({ data: { usuarioId: externo.id, entidadeTipo: "TAREFA", entidadeId: doExterno.id } });
+  const pedido = await db.solicitacaoConclusao.create({ data: { tarefaId: doExterno.id, solicitadoPorId: externo.id, solicitadoPorNome: externo.nome, statusAnterior: "EM_ANDAMENTO" } });
+  await db.arquivoComprovante.create({ data: {
+    tarefaId: doExterno.id, solicitacaoId: pedido.id, chave: `comprovantes/painel-${sufixo}.jpg`, nomeOriginal: "foto.jpg", tipo: "image/jpeg",
+    tamanhoBytes: 2048, enviadoPorId: externo.id, enviadoPorNome: externo.nome,
+  } });
+  // Uma menção ainda não lida.
+  await db.notificacao.create({ data: {
+    usuarioId: usuario.id, evento: "NOVO_COMENTARIO", titulo: "Você foi mencionado em um comentário",
+    mensagem: `Colega ${sufixo} mencionou você em um comentário.`, url: `/minhas-tarefas/${distante.id}`, alvoTipo: "TAREFA", alvoId: distante.id,
+  } });
 });
 
 test.afterAll(async () => {
   // O histórico de pedidos é imutável (inclusive pela chave estrangeira do autor): pedidos e tarefas saem antes dos usuários.
+  await db.arquivoComprovante.deleteMany({ where: { chave: { contains: sufixo } } });
   await db.solicitacaoConclusao.deleteMany({ where: { tarefa: { projetoId } } });
   await db.tarefa.deleteMany({ where: { projetoId } });
   await db.usuario.deleteMany({ where: { email: { contains: sufixo } } });
@@ -60,14 +79,14 @@ test.afterAll(async () => {
   await db.$disconnect();
 });
 
-test("Fazer agora junta tarefas e subtarefas, filtra por prazo e por dia e conclui na linha", async ({ page }) => {
+test("o interno confere, cobra, vê as menções e trabalha Fazer agora por prazo e por dia", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/definir-senha?token=${token}`);
   await page.getByLabel("Nova senha").fill("SenhaForte123!");
   await page.getByLabel("Confirmar senha").fill("SenhaForte123!");
   await page.getByRole("button", { name: "Definir senha e entrar" }).click();
   await expect(page.getByRole("heading", { name: /^(Bom dia|Boa tarde|Boa noite), Paula$/, level: 1 })).toBeVisible();
-  await expect(page.getByText("1 item atrasado.")).toBeVisible();
+  await expect(page.getByText(/1 item atrasado e 1 comprovante para conferir\./)).toBeVisible();
 
   const fazerAgora = page.locator("#fazer-agora");
   for (const nome of [nomes.atrasada, nomes.hoje, nomes.distante, nomes.subtarefa]) {
@@ -76,6 +95,25 @@ test("Fazer agora junta tarefas e subtarefas, filtra por prazo e por dia e concl
   await expect(fazerAgora.getByRole("link", { name: item(nomes.aguardando) })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Aguardando outras pessoas/ })).toContainText("1");
   await expect(page.getByText("4 itens seus abertos")).toBeVisible();
+
+  // Aguardando outras pessoas: a subtarefa da colega, com o nome dela e Cobrar.
+  const aguardando = page.locator("#aguardando");
+  await expect(aguardando.getByRole("link", { name: new RegExp(`Parte da colega ${sufixo}`) })).toBeVisible();
+  await expect(aguardando).toContainText("Colega de teste");
+  await aguardando.getByRole("button", { name: "Cobrar" }).click();
+  await expect(aguardando.getByRole("button", { name: "Cobrança enviada" })).toBeVisible();
+
+  // Menções e comentários: a menção não lida leva ao item.
+  const mencoes = page.getByRole("region", { name: /Menções e comentários/ });
+  await expect(mencoes.getByRole("link", { name: `Colega ${sufixo} mencionou você em um comentário.` })).toBeVisible();
+
+  // Comprovantes para conferir: o envio do externo, confirmado no próprio Painel.
+  const conferir = page.locator("#conferir");
+  await expect(conferir.getByRole("link", { name: item(nomes.doExterno) })).toBeVisible();
+  await expect(conferir).toContainText("Enviado por Carlos Externo hoje,");
+  await conferir.getByRole("button", { name: "Confirmar" }).click();
+  await expect(page.locator("#conferir")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Para conferir/ })).toContainText("0");
 
   // Filtro por prazo: só o atrasado.
   await fazerAgora.getByRole("link", { name: /^Atrasados/ }).click();

@@ -5,8 +5,9 @@ import { botaoDiscretoPequeno, botaoPerigo, botaoPrimarioPequeno, botaoSecundari
 import { inputClass } from "@/ui/campo";
 
 /**
- * "Rejeitar" e "Confirmar" de uma conclusão sem comprovantes no Painel. Rejeitar abre a mesma janela da página da
- * tarefa (`faixa-pedido-conclusao.tsx`), com o motivo obrigatório, que volta para quem pediu.
+ * "Rejeitar" e "Confirmar" de uma conclusão no Painel: na administração, a conclusão sem comprovantes; no colaborador interno,
+ * os comprovantes que ele confere (ao lado de "Ver"). Rejeitar abre a mesma janela da página da tarefa
+ * (`faixa-pedido-conclusao.tsx`), com o motivo obrigatório, que volta para quem pediu.
  */
 export function DecisaoConclusaoPainel({ titulo, decidir }: { titulo: string; decidir: (dados: FormData) => Promise<void> }) {
   const janela = useRef<HTMLDialogElement>(null);

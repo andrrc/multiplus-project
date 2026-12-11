@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import {
   contarFiltros, corDoPrazo, interpretarDiaDaSemana, interpretarFiltroFazerAgora, itensAbertosPorProjeto, itensFazerAgora,
-  noFiltro, rotulosFiltros, semanaDoPainel,
+  itensAguardando, noFiltro, rotulosFiltros, semanaDoPainel,
 } from "@/lib/painel-interno";
 import type { SubtarefaMinha, TarefaMinha } from "@/lib/minhas-tarefas-selecao";
 
@@ -127,5 +127,55 @@ describe("itensAbertosPorProjeto", () => {
     expect(contagem.get("p1")).toBe(2);
     expect(contagem.get("p2")).toBe(1);
     expect(contagem.get("p3")).toBeUndefined();
+  });
+});
+
+describe("itensAguardando", () => {
+  const pendente = (id: string, iso: string) => [{ id, status: "PENDENTE", solicitadoEm: new Date(iso) }];
+  const sub = (sobre: Record<string, unknown>) => ({
+    id: "s1", titulo: "Coleta", prazo: dia("2026-12-14"), status: "EM_ANDAMENTO", ativo: true, atribuidoAId: null,
+    atribuidoAUsuarioId: "colega", minha: false, solicitacoesConclusao: [], ...sobre,
+  });
+
+  it("mostra a subtarefa com outra pessoa, com o nome e Cobrar quando ela tem conta", () => {
+    const itens = itensAguardando(
+      [tarefa({ aguardandoOutras: true, subtarefas: [sub({}), sub({ id: "s2", titulo: "Sem conta", atribuidoAUsuarioId: null, atribuidoAId: "pessoa" })] })],
+      new Map([["s1", { nome: "Carlos", externo: true }]]),
+      new Set(),
+    );
+    expect(itens).toHaveLength(2);
+    expect(itens[0]).toMatchObject({ chave: "subtarefa:s1", quem: "Carlos", papel: "Colaborador externo", cobrar: { tarefaId: "t1", itemId: "s1" } });
+    expect(itens[0].href).toBe("/minhas-tarefas/t1?subtarefa=s1#subtarefa-s1");
+    expect(itens[1]).toMatchObject({ chave: "subtarefa:s2", quem: "Outra pessoa", cobrar: null });
+  });
+
+  it("põe o pedido de conclusão com a administração, sem Cobrar, depois dos itens com prazo", () => {
+    const itens = itensAguardando(
+      [
+        tarefa({ id: "tp", aguardandoOutras: true, solicitacoesConclusao: pendente("p1", "2026-12-10T13:00:00Z") }),
+        tarefa({ id: "ts", aguardandoOutras: true, subtarefas: [sub({})] }),
+      ],
+      new Map([["s1", { nome: "Ana", externo: false }]]),
+      new Set(),
+    );
+    expect(itens.map((i) => i.chave)).toEqual(["subtarefa:s1", "tarefa:tp"]);
+    expect(itens[0].papel).toBe("Equipe Múltiplus");
+    expect(itens[1]).toMatchObject({ quem: "Administração", papel: "Confirmação da conclusão", cobrar: null });
+  });
+
+  it("deixa de fora o que ele mesmo confere, a subtarefa dele, a fechada e a tarefa que não aguarda ninguém", () => {
+    const itens = itensAguardando(
+      [
+        tarefa({ aguardandoOutras: true, subtarefas: [
+          sub({ id: "conf", solicitacoesConclusao: pendente("p9", "2026-12-10T13:00:00Z") }),
+          sub({ id: "minha", minha: true, atribuidoAUsuarioId: "eu" }),
+          sub({ id: "feita", status: "CONCLUIDO" }),
+        ] }),
+        tarefa({ id: "livre", aguardandoOutras: false, subtarefas: [sub({ id: "x" })] }),
+      ],
+      new Map(),
+      new Set(["p9"]),
+    );
+    expect(itens).toEqual([]);
   });
 });

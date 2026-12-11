@@ -6,6 +6,7 @@
 import { calcularDiasRestantes, dataDeHojeEmSaoPaulo } from "@/lib/datas";
 import { acaoDaLinha, type AcaoDaLinha } from "@/lib/minhas-tarefas-lista";
 import type { SubtarefaMinha, TarefaMinha } from "@/lib/minhas-tarefas-selecao";
+import { subtarefaAberta } from "@/lib/situacao-subtarefa";
 
 export type ItemFazerAgora = {
   chave: string;
@@ -132,4 +133,72 @@ export function itensAbertosPorProjeto(itens: readonly Pick<ItemFazerAgora, "pro
   const contagem = new Map<string, number>();
   for (const item of itens) contagem.set(item.projetoId, (contagem.get(item.projetoId) ?? 0) + 1);
   return contagem;
+}
+
+export type ItemAguardando = {
+  chave: string;
+  tipo: "Tarefa" | "Subtarefa";
+  titulo: string;
+  href: string;
+  contexto: string;
+  /** Com quem o item está: o nome do responsável ou "Administração" (confirmação da conclusão). */
+  quem: string;
+  papel: string;
+  prazo: Date | null;
+  /** Quando o pedido de conclusão foi enviado, se o item espera a confirmação. */
+  enviadoEm: Date | null;
+  /** Item que pode ser cobrado (subtarefa com outra pessoa, que tem conta); a função do banco confere de novo. */
+  cobrar: { tarefaId: string; itemId: string } | null;
+};
+
+export type ResponsavelDaSubtarefa = { nome: string; externo: boolean };
+
+/**
+ * "Aguardando outras pessoas": nas tarefas dele que não andam só por ele (a mesma regra do cartão e de Minhas tarefas), o que
+ * está com outra pessoa. O pedido de conclusão pendente fica com a administração; a subtarefa aberta de outra pessoa fica com
+ * ela, com "Cobrar" quando ela tem conta. O pedido que ele mesmo confere não entra: já está em "Comprovantes para conferir".
+ */
+export function itensAguardando(
+  tarefas: readonly TarefaMinha[],
+  responsaveis: ReadonlyMap<string, ResponsavelDaSubtarefa>,
+  pedidosQueEuConfiro: ReadonlySet<string>,
+): ItemAguardando[] {
+  const itens: ItemAguardando[] = [];
+  for (const t of tarefas) {
+    if (!t.aguardandoOutras || !t.ativo || t.status === "CONCLUIDO" || t.status === "CANCELADO") continue;
+    const contexto = `${t.projeto.cliente.razaoSocial} · ${t.projeto.nome}`;
+    const pedidoDaTarefa = t.solicitacoesConclusao[0];
+    if (pedidoDaTarefa && !pedidosQueEuConfiro.has(pedidoDaTarefa.id)) {
+      itens.push({
+        chave: `tarefa:${t.id}`, tipo: "Tarefa", titulo: t.nome, href: `/minhas-tarefas/${t.id}`, contexto,
+        quem: "Administração", papel: "Confirmação da conclusão", prazo: null, enviadoEm: pedidoDaTarefa.solicitadoEm, cobrar: null,
+      });
+    }
+    for (const s of t.subtarefas) {
+      if (!s.ativo) continue;
+      const base = { chave: `subtarefa:${s.id}`, tipo: "Subtarefa" as const, titulo: s.titulo, href: `/minhas-tarefas/${t.id}?subtarefa=${s.id}#subtarefa-${s.id}`, contexto: `${t.projeto.cliente.razaoSocial} · ${t.nome}` };
+      const pedido = s.solicitacoesConclusao[0];
+      if (pedido) {
+        if (pedidosQueEuConfiro.has(pedido.id)) continue;
+        itens.push({ ...base, quem: "Administração", papel: "Confirmação da conclusão", prazo: null, enviadoEm: pedido.solicitadoEm, cobrar: null });
+        continue;
+      }
+      const comOutraPessoa = !s.minha && (s.atribuidoAUsuarioId !== null || s.atribuidoAId !== null);
+      if (!comOutraPessoa || !subtarefaAberta(s.status)) continue;
+      const responsavel = responsaveis.get(s.id);
+      itens.push({
+        ...base,
+        quem: responsavel?.nome ?? "Outra pessoa",
+        papel: responsavel ? (responsavel.externo ? "Colaborador externo" : "Equipe Múltiplus") : "Responsável pela subtarefa",
+        prazo: s.prazo, enviadoEm: null,
+        cobrar: responsavel ? { tarefaId: t.id, itemId: s.id } : null,
+      });
+    }
+  }
+  // Primeiro o que tem prazo, do mais antigo; depois as confirmações, da mais antiga.
+  return itens.sort((a, b) => {
+    if (a.prazo && b.prazo) return a.prazo.getTime() - b.prazo.getTime();
+    if (a.prazo || b.prazo) return a.prazo ? -1 : 1;
+    return (a.enviadoEm?.getTime() ?? 0) - (b.enviadoEm?.getTime() ?? 0);
+  });
 }

@@ -726,6 +726,9 @@ export async function listarTarefasAtribuidas(ctx: ContextoUsuario) {
         subtarefas: {
           where: { ativo: true },
           select: {
+            id: true,
+            titulo: true,
+            prazo: true,
             status: true,
             ativo: true,
             atribuidoAId: true,
@@ -742,7 +745,12 @@ export async function listarTarefasAtribuidas(ctx: ContextoUsuario) {
     return tarefas.map((tarefa) => {
       const pendentes = <T extends { status: string }>(lista: T[]) => lista.filter((pedido) => pedido.status === StatusSolicitacaoConclusao.PENDENTE);
       // Pedido pendente com comprovante = em conferência: o prazo do item não conta (etapa 2).
-      const subtarefas = tarefa.subtarefas.map((sub) => ({ ...sub, emConferenciaDesde: emConferenciaDesde(sub.solicitacoesConclusao), solicitacoesConclusao: pendentes(sub.solicitacoesConclusao) }));
+      const subtarefas = tarefa.subtarefas.map((sub) => ({
+        ...sub,
+        emConferenciaDesde: emConferenciaDesde(sub.solicitacoesConclusao),
+        solicitacoesConclusao: pendentes(sub.solicitacoesConclusao),
+        minha: sub.atribuidoAUsuarioId === ctx.usuarioId || (!!eu.pessoaEnvolvidaId && sub.atribuidoAId === eu.pessoaEnvolvidaId),
+      }));
       const doColaborador = { ...tarefa, emConferenciaDesde: emConferenciaDesde(tarefa.solicitacoesConclusao), solicitacoesConclusao: pendentes(tarefa.solicitacoesConclusao), subtarefas };
       const meu = atribuidasATarefa.has(tarefa.id) || tarefa.responsavelUsuarioId === ctx.usuarioId || (!!eu.pessoaEnvolvidaId && tarefa.responsavelId === eu.pessoaEnvolvidaId);
       const { situacao, motivoDevolucao } = situacaoDaTarefaDoColaborador(
@@ -1554,4 +1562,45 @@ export async function atualizarStatusSubtarefa(ctx: ContextoUsuario, subtarefaId
   if (status === StatusSubtarefa.CONCLUIDO) exigirColaboradorOuAdministrador(ctx);
   else exigirAdministrador(ctx);
   return comContextoDeUsuario(ctx, (tx) => tx.subtarefa.update({ where: { id: subtarefaId }, data: { status } }));
+}
+
+/**
+ * "Comprovantes para conferir" do Painel do colaborador interno: os pedidos de conclusão pendentes que ele mesmo pode decidir.
+ * A RLS limita aos pedidos dos projetos dele, e `pode_decidir_solicitacao_delegada` (a mesma checagem da página do item e da
+ * decisão no banco) deixa só os de colaborador externo em projeto ao qual ele está atribuído.
+ */
+export async function listarConferenciasDoInterno(ctx: ContextoUsuario) {
+  if (ctx.perfil !== "ADMIN_INTERNO") return [];
+  return comContextoDeUsuario(ctx, async (tx) => {
+    const projeto = { select: { id: true, nome: true, cliente: { select: { razaoSocial: true } } } } as const;
+    const pendentes = await tx.solicitacaoConclusao.findMany({
+      where: { status: StatusSolicitacaoConclusao.PENDENTE },
+      orderBy: { solicitadoEm: "asc" },
+      select: {
+        id: true, solicitadoPorNome: true, solicitadoEm: true, quantidadeArquivos: true, subtarefaId: true,
+        tarefa: { select: { id: true, nome: true, projeto } },
+        subtarefa: { select: { id: true, titulo: true, tarefa: { select: { id: true, projeto } } } },
+      },
+    });
+    if (pendentes.length === 0) return [];
+    const decidiveis = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM unnest(${pendentes.map((p) => p.id)}::text[]) AS id WHERE pode_decidir_solicitacao_delegada(id)`;
+    const ids = new Set(decidiveis.map((d) => d.id));
+    return pendentes.filter((p) => ids.has(p.id));
+  });
+}
+
+/**
+ * Nome de quem responde por cada subtarefa das tarefas informadas, só com conta ativa, pela função `responsaveis_da_equipe`
+ * (a mesma da aba "Da equipe" e da cobrança): o interno recebe nomes apenas nos projetos em que está atribuído.
+ */
+export async function responsaveisDasSubtarefas(ctx: ContextoUsuario, tarefaIds: string[]) {
+  const mapa = new Map<string, { usuarioId: string; nome: string; externo: boolean }>();
+  if (tarefaIds.length === 0 || ctx.perfil !== "ADMIN_INTERNO") return mapa;
+  const linhas = await comContextoDeUsuario(ctx, (tx) => tx.$queryRaw<{ tipo: string; item_id: string; usuario_id: string; nome: string; externo: boolean }[]>`
+    SELECT tipo, item_id, usuario_id, nome, externo FROM responsaveis_da_equipe(${tarefaIds}::text[])`);
+  for (const linha of linhas) {
+    if (linha.tipo === "SUBTAREFA" && !mapa.has(linha.item_id)) mapa.set(linha.item_id, { usuarioId: linha.usuario_id, nome: linha.nome, externo: linha.externo });
+  }
+  return mapa;
 }

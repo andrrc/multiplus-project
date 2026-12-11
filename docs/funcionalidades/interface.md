@@ -272,8 +272,18 @@ subtarefas dele, em ordem de prazo, sem o que aguarda outras pessoas nem o que j
 Atrasados, Hoje e amanhã e Próximos N dias (com contagem, na URL), mostra até 10 itens e, em cada linha, o tipo junto do título, o
 círculo na cor do prazo, a data sobre o selo, o atalho Comentar (abre o item) e Concluir, que envia o pedido como em Minhas tarefas
 (com comprovante exigido, "Enviar comprovante" leva ao item). "Meus projetos" mostra o anel de progresso na cor do prazo, o selo e
-"N itens seus abertos". A saudação diz quantos itens estão atrasados. Ficam para a segunda entrega os blocos "Comprovantes para
-conferir", "Aguardando outras pessoas" com Cobrar e "Menções e comentários".
+"N itens seus abertos". A saudação diz quantos itens estão atrasados.
+
+Na segunda entrega (itens 7 a 9), o cartão "Para conferir" entrou no lugar de "Meus projetos", e a saudação passou a dizer também
+quantos comprovantes ele tem para conferir. **Comprovantes para conferir** lista os pedidos de conclusão que ele mesmo pode decidir
+(de colaborador externo, em projeto ao qual ele está atribuído, pela mesma função `pode_decidir_solicitacao_delegada` da página do
+item), com a quantidade de arquivos, quem enviou e quando, e Ver, Rejeitar (com o motivo obrigatório) e Confirmar; o bloco some
+quando não há nada. **Aguardando outras pessoas** segue a regra de sempre (pedido de conclusão pendente ou subtarefa aberta de outra
+pessoa) e mostra cada item com quem está: o nome e o papel do responsável, pela função `responsaveis_da_equipe`, com o selo do prazo e
+"Cobrar" quando ele tem conta, ou "Administração · Confirmação da conclusão" com "Aguardando" e a hora do envio. O pedido que ele
+mesmo confere não se repete ali. O cartão leva ao bloco. **Menções e comentários** mostra até 3 avisos de comentário ainda não lidos
+(sem a confirmação que o autor recebe ao mencionar), com o trecho e o contexto, o total e o link "Avisos". Item que espera documento
+do cliente ou o órgão ambiental continua fora de "Aguardando outras pessoas": ampliar a regra pede análise própria.
 
 **Detalhes técnicos.** `painel/page.tsx` (administradora), `painel/painel-interno.tsx`, `portal/page.tsx` e `configuracoes/page.tsx`, com
 `src/lib/painel.ts` (separação de atrasados e vencimentos, com teste), `src/lib/painel-interno.ts` (lista "Fazer agora", filtros,
@@ -281,7 +291,7 @@ semana e contagens do interno, com teste em `tests/unit/painel-interno.unit.test
 reaproveitam as consultas e permissões anteriores. A aba de Instruções tem consultas e permissões [próprias](instrucoes.md).
 As expectativas de tela inicial dos testes de navegador, de integração e de smoke foram
 atualizadas de propósito. `tests/browser/colaborador.spec.ts` cobre o painel do interno e o do cliente, `tests/browser/painel-colaborador-interno.spec.ts` os
-filtros, o dia da semana e o Concluir do interno, e `tests/browser/painel-administracao.spec.ts` o da
+filtros, o dia da semana, o Concluir, a conferência, o Cobrar e as menções do interno, e `tests/browser/painel-administracao.spec.ts` o da
 administradora (motivo ao rejeitar, "até dd/mm" e o celular). `painel/decisao-conclusao.tsx` tem o Rejeitar com a janela.
 
 **Pendências desta área.** *Relatórios* do cliente, com geração de PDF e histórico, segue pendente. Também ficaram de fora:

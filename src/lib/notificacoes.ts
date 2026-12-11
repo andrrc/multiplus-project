@@ -697,3 +697,21 @@ export async function atualizarConfiguracaoDaRegua(ctx: ContextoUsuario, dados: 
     },
   }));
 }
+
+/**
+ * "Menções e comentários" do Painel do colaborador interno: os avisos de comentário (menção ou comentário novo) ainda não lidos,
+ * do mais novo para o mais antigo, sem a confirmação que o próprio autor recebe ao mencionar alguém.
+ */
+export async function listarComentariosNaoLidos(ctx: ContextoUsuario, limite = 3, agora: Date = new Date()) {
+  return comContextoDeUsuario(ctx, async (tx) => {
+    const filtro = {
+      usuarioId: ctx.usuarioId, lida: false, evento: EventoNotificacao.NOVO_COMENTARIO,
+      criadaEm: { gte: inicioDaJanelaDosAvisos(agora) }, NOT: { titulo: "Menção enviada em comentário" },
+    };
+    const [brutos, total] = await Promise.all([
+      tx.notificacao.findMany({ where: filtro, orderBy: { criadaEm: "desc" }, take: limite }),
+      tx.notificacao.count({ where: filtro }),
+    ]);
+    return { itens: await anexarContexto(tx, ctx.perfil, brutos), total };
+  });
+}

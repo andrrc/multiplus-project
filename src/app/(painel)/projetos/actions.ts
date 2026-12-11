@@ -593,6 +593,7 @@ export async function decidirSolicitacaoConclusaoFormAction(solicitacaoId: strin
   revalidatePath(`/minhas-tarefas/${decisao.tarefaId}`);
   revalidatePath("/tarefas");
   revalidatePath(`/projetos/${decisao.projetoId}`);
+  revalidatePath("/painel");
 }
 
 export async function cancelarSolicitacaoConclusaoFormAction(solicitacaoId: string): Promise<void> {
