@@ -254,11 +254,21 @@ progresso, prazo e última atualização. **Configurações** (`/configuracoes`,
 (com a escala visual) e o envio diário, as notificações por perfil, o atalho para Etiquetas e a aba **Instruções do externo**. A caixa de avisos ficou só com os avisos e um
 link "Preferências".
 
+Em 11/12/2026 o Painel da administradora foi conferido com o protótipo `02-painel`. O indicador "Vencem em 7 dias" mostra até que dia vai a
+janela ("até 18/12"). As linhas trazem o tipo junto do título e, abaixo, cliente e projeto e o responsável com o ícone de pessoa. A
+conclusão aguardando confirmação mostra quem enviou e quando ("Enviado por Carlos hoje, 14:20"), e o Rejeitar abre a mesma janela da
+página da tarefa, com o motivo obrigatório. "Vencem nos próximos 7 dias" mostra os 10 primeiros, sem repetir o status, com o dia escrito
+"Quinta, 05/11" e "Ver todos os N na agenda" quando há mais. Os indicadores ficam dois por linha abaixo de 900 px e a coluna de projetos
+fica ao lado a partir de 1100 px. As linhas de "Aguardando sua decisão" (pedidos de prazo, também no painel do interno) seguem o mesmo
+padrão. Os "7 dias" ainda são fixos; usar o número do semáforo, como pede a especificação, depende da
+[análise](../analises/painel-janela-vencimentos.md).
+
 **Detalhes técnicos.** `painel/page.tsx` (administradora), `painel/painel-interno.tsx`, `portal/page.tsx` e `configuracoes/page.tsx`, com
 `src/lib/painel.ts` (separação de atrasados e vencimentos, com teste) e `TELA_INICIAL` e `MENU` em `src/lib/navegacao.ts`. Os painéis
 reaproveitam as consultas e permissões anteriores. A aba de Instruções tem consultas e permissões [próprias](instrucoes.md).
 As expectativas de tela inicial dos testes de navegador, de integração e de smoke foram
-atualizadas de propósito. `tests/browser/colaborador.spec.ts` cobre o painel do interno e o do cliente.
+atualizadas de propósito. `tests/browser/colaborador.spec.ts` cobre o painel do interno e o do cliente, e `tests/browser/painel-administracao.spec.ts` o da
+administradora (motivo ao rejeitar, "até dd/mm" e o celular). `painel/decisao-conclusao.tsx` tem o Rejeitar com a janela.
 
 **Pendências desta área.** *Relatórios* do cliente, com geração de PDF e histórico, segue pendente. Também ficaram de fora:
 "Novo" com mais opções para o colaborador interno, comprovantes para conferir,

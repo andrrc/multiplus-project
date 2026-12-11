@@ -2,7 +2,7 @@
  * Painel (protótipo 02-painel): separação de atrasados e vencimentos dos próximos dias, em dias corridos de Brasília.
  */
 import { describe, expect, it } from "vitest";
-import { agruparPorDia, percentualEmDia, separarItensPainel, type ItemPainel } from "@/lib/painel";
+import { agruparPorDia, percentualEmDia, quandoEnviado, rotuloDiaPainel, separarItensPainel, ultimoDiaDaJanela, type ItemPainel } from "@/lib/painel";
 
 // 12/11/2026, 15h em Brasília.
 const AGORA = new Date("2026-11-12T18:00:00.000Z");
@@ -56,5 +56,24 @@ describe("agruparPorDia", () => {
       { id: "c", prazo: dia("2026-11-14") },
     ]);
     expect(grupos.map((g) => g.itens.map((i) => i.id))).toEqual([["a", "b"], ["c"]]);
+  });
+});
+
+describe("textos do painel", () => {
+  it("mostra o último dia da janela de vencimentos, contado em Brasília", () => {
+    expect(ultimoDiaDaJanela(7, AGORA).toISOString().slice(0, 10)).toBe("2026-11-19");
+    // 23h30 de 12/11 em Brasília já é dia 13 em UTC: a janela continua contando a partir de 12/11.
+    expect(ultimoDiaDaJanela(7, new Date("2026-11-13T02:30:00.000Z")).toISOString().slice(0, 10)).toBe("2026-11-19");
+  });
+
+  it("escreve o dia como no protótipo, sem o \"-feira\"", () => {
+    expect(rotuloDiaPainel(dia("2026-11-12"))).toBe("Quinta, 12/11");
+    expect(rotuloDiaPainel(dia("2026-11-14"))).toBe("Sábado, 14/11");
+  });
+
+  it("diz quando a conclusão foi enviada: hoje, ontem ou a data, com a hora de Brasília", () => {
+    expect(quandoEnviado(new Date("2026-11-12T17:20:00.000Z"), AGORA)).toBe("hoje, 14:20");
+    expect(quandoEnviado(new Date("2026-11-11T20:05:00.000Z"), AGORA)).toBe("ontem, 17:05");
+    expect(quandoEnviado(new Date("2026-11-05T12:30:00.000Z"), AGORA)).toBe("05/11, 09:30");
   });
 });

@@ -1,4 +1,4 @@
-import { calcularDiasRestantes } from "@/lib/datas";
+import { calcularDiasRestantes, dataDeHojeEmSaoPaulo } from "@/lib/datas";
 
 /**
  * Itens do painel (tarefas e subtarefas em aberto) e a separação em atrasados e vencimentos dos
@@ -48,4 +48,28 @@ export function agruparPorDia<T extends { prazo: Date }>(itens: T[]): Array<{ di
     else grupos.push({ dia: item.prazo, itens: [item] });
   }
   return grupos;
+}
+
+const DIA_MS = 24 * 60 * 60 * 1000;
+
+/** Último dia da janela de "Vencem nos próximos N dias", como meia-noite UTC (para mostrar "até dd/mm"). */
+export function ultimoDiaDaJanela(dias: number, agora: Date = new Date()) {
+  return new Date(dataDeHojeEmSaoPaulo(agora) + dias * DIA_MS);
+}
+
+/** Título de cada dia da lista de vencimentos, como no protótipo: "Quinta, 05/11" (sem o "-feira"). */
+export function rotuloDiaPainel(dia: Date) {
+  const semana = new Intl.DateTimeFormat("pt-BR", { weekday: "long", timeZone: "UTC" }).format(dia).replace("-feira", "");
+  const data = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "UTC" }).format(dia);
+  return `${semana.charAt(0).toUpperCase()}${semana.slice(1)}, ${data}`;
+}
+
+/** Quando a conclusão foi enviada, em Brasília: "hoje, 14:20", "ontem, 17:05" ou "05/11, 09:30". */
+export function quandoEnviado(instante: Date, agora: Date = new Date()) {
+  const hora = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" }).format(instante);
+  const diferenca = Math.round((dataDeHojeEmSaoPaulo(agora) - dataDeHojeEmSaoPaulo(instante)) / DIA_MS);
+  if (diferenca === 0) return `hoje, ${hora}`;
+  if (diferenca === 1) return `ontem, ${hora}`;
+  const data = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" }).format(instante);
+  return `${data}, ${hora}`;
 }

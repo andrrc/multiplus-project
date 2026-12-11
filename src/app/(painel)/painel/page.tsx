@@ -12,10 +12,11 @@ import { listarPedidosPrazoPendentes } from "@/lib/pedidos-prazo";
 import { listarPrazos, listarProjetos, listarSolicitacoesConclusaoPendentes, listarSubtarefasPrazos } from "@/lib/projetos-tarefas";
 import { buscarLimitesSemaforo, type LimitesSemaforo } from "@/lib/semaforo";
 import { calcularPercentualConclusao } from "@/lib/regras-projetos-tarefas";
-import { agruparPorDia, percentualEmDia, separarItensPainel, type ItemPainel, type ItemPainelComDias } from "@/lib/painel";
+import { agruparPorDia, percentualEmDia, quandoEnviado, rotuloDiaPainel, separarItensPainel, ultimoDiaDaJanela, type ItemPainel, type ItemPainelComDias } from "@/lib/painel";
 import { decidirSolicitacaoConclusaoFormAction } from "@/app/(painel)/projetos/actions";
 import { IndicadorSemaforoProjeto } from "@/ui/indicador-dias-restantes";
-import { botaoDiscretoPequeno, botaoPrimarioPequeno } from "@/ui/botoes";
+import { botaoPrimarioPequeno } from "@/ui/botoes";
+import { DecisaoConclusaoPainel } from "./decisao-conclusao";
 import { Cartao } from "@/ui/cartao";
 import { ROTULO_SITUACAO_SUBTAREFA } from "@/lib/situacao-subtarefa";
 
@@ -26,21 +27,38 @@ const dataLonga = (agora: Date) => {
   const texto = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "America/Sao_Paulo" }).format(agora);
   return texto.charAt(0).toUpperCase() + texto.slice(1);
 };
-const diaCurto = (d: Date) => new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "2-digit", month: "2-digit", timeZone: "UTC" }).format(d);
 const dataBr = (d: Date) => new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" }).format(d);
+const diaMes = (d: Date) => new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "UTC" }).format(d);
 
-function LinhaItem({ item, limites }: { item: ItemPainelComDias; limites: LimitesSemaforo }) {
+/** Quantos vencimentos o cartão mostra; o resto fica na agenda ("Ver todos na agenda"). */
+const LIMITE_PROXIMOS = 10;
+const linkCartao = "text-[13px] font-medium text-azul-esc hover:underline";
+
+function IconePessoa() {
   return (
-    <li className="relative grid gap-1.5 border-t border-linha px-5 py-3.5 first:border-t-0 hover:bg-cabecalho sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-5">
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="size-3.5 shrink-0 text-faint">
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21a8 8 0 0 1 16 0" />
+    </svg>
+  );
+}
+
+/** Linha dos cartões, como no protótipo: tipo e título no mesmo link, e abaixo o contexto e o responsável. */
+function LinhaItem({ item, limites, comStatus = true }: { item: ItemPainelComDias; limites: LimitesSemaforo; comStatus?: boolean }) {
+  return (
+    <li className="relative grid gap-2 border-t border-linha px-5 py-3.5 first:border-t-0 hover:bg-cabecalho md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:gap-4">
       <div className="min-w-0">
-        <p className="flex min-w-0 items-baseline gap-2">
-          <span className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.04em] text-faint">{item.visita ? "Visita" : item.tipo}</span>
-          <Link href={item.href} className="truncate font-medium text-ink before:absolute before:inset-0 before:content-[''] hover:text-azul-esc">{item.titulo}</Link>
+        <Link href={item.href} className="block font-medium text-ink before:absolute before:inset-0 before:content-[''] hover:text-azul-esc">
+          <span className="mr-1.5 text-[11px] font-semibold uppercase tracking-[0.04em] text-faint">{item.visita ? "Visita" : item.tipo}</span>
+          {item.titulo}
+        </Link>
+        <p className="mt-0.5 flex flex-wrap gap-x-3.5 gap-y-1 text-[13px] text-cinza">
+          <span className="min-w-0">{item.contexto}</span>
+          {item.responsavel && <span className="inline-flex items-center gap-1.5"><IconePessoa />{item.responsavel}</span>}
         </p>
-        <p className="mt-px truncate text-[12.5px] text-cinza">{item.contexto}{item.responsavel ? ` · ${item.responsavel}` : ""}</p>
       </div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:justify-end">
-        <span className="text-xs text-cinza">{item.statusRotulo}</span>
+      <div className="flex flex-wrap items-center gap-2">
+        {comStatus && <span className="text-xs whitespace-nowrap text-cinza">{item.statusRotulo}</span>}
         <IndicadorSemaforoProjeto prazo={item.prazo} status="EM_ANDAMENTO" limites={limites} />
       </div>
     </li>
@@ -80,12 +98,13 @@ export default async function PainelPage() {
   ];
   const { atrasados, proximos } = separarItensPainel(itens, DIAS_ADIANTE, agora);
   const emDia = percentualEmDia(itens.length, atrasados.length);
-  const gruposProximos = agruparPorDia(proximos as Array<ItemPainelComDias & { prazo: Date }>);
+  // O cartão mostra os primeiros vencimentos; o total continua no indicador e no selo do título.
+  const gruposProximos = agruparPorDia(proximos.slice(0, LIMITE_PROXIMOS) as Array<ItemPainelComDias & { prazo: Date }>);
   const emAndamento = projetos.filter((p) => p.ativo && p.status === "EM_ANDAMENTO");
 
   const indicadores = [
     { rotulo: "Atrasados", valor: String(atrasados.length), cor: atrasados.length > 0 ? "text-critico" : "text-ink", detalhe: "tarefas e subtarefas vencidas", href: "/tarefas?situacao=atrasado" },
-    { rotulo: `Vencem em ${DIAS_ADIANTE} dias`, valor: String(proximos.length), cor: proximos.length > 0 ? "text-ambar" : "text-ink", detalhe: "veja na agenda", href: "/agenda" },
+    { rotulo: `Vencem em ${DIAS_ADIANTE} dias`, valor: String(proximos.length), cor: proximos.length > 0 ? "text-ambar" : "text-ink", detalhe: `até ${diaMes(ultimoDiaDaJanela(DIAS_ADIANTE, agora))}`, href: "/agenda" },
     { rotulo: "Aguardando sua confirmação", valor: String(solicitacoes.length), cor: "text-ink", detalhe: "conclusões enviadas", href: "#confirmacoes" },
     { rotulo: "Itens em dia", valor: emDia === null ? "—" : `${emDia}%`, cor: "text-ink", detalhe: `${itens.length - atrasados.length} de ${itens.length} itens abertos`, href: "/subtarefas" },
   ];
@@ -97,9 +116,10 @@ export default async function PainelPage() {
         <p className="mt-1 text-sm text-cinza">{dataLonga(agora)}</p>
       </div>
 
-      <section aria-label="Indicadores" className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {/* Como no protótipo: quatro indicadores lado a lado a partir de 900px e dois por linha abaixo disso. */}
+      <section aria-label="Indicadores" className="mb-6 grid grid-cols-2 gap-3 min-[900px]:grid-cols-4 min-[900px]:gap-4">
         {indicadores.map((indicador) => (
-          <Link key={indicador.rotulo} href={indicador.href} className="block rounded-cartao border border-linha bg-branco px-5 py-[18px] hover:border-linha-forte hover:shadow-sm">
+          <Link key={indicador.rotulo} href={indicador.href} className="block min-w-0 rounded-cartao border border-linha bg-branco px-4 py-4 hover:border-linha-forte hover:shadow-sm sm:px-5 sm:py-[18px]">
             <p className="text-[13px] font-medium text-cinza">{indicador.rotulo}</p>
             <p className={`mt-2 text-[30px] font-semibold leading-tight tabular-nums ${indicador.cor}`}>{indicador.valor}</p>
             <p className="mt-1 text-[13px] text-cinza">{indicador.detalhe}</p>
@@ -107,7 +127,7 @@ export default async function PainelPage() {
         ))}
       </section>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
+      <div className="grid gap-6 min-[1100px]:grid-cols-[minmax(0,1fr)_360px] min-[1100px]:items-start">
         <div className="flex min-w-0 flex-col gap-6">
           <PedidosPrazoPendentes pedidos={pedidosPrazo} perfil="ADMIN" />
           {solicitacoes.length > 0 && (
@@ -120,21 +140,20 @@ export default async function PainelPage() {
                   const projeto = pedido.tarefa?.projeto ?? pedido.subtarefa?.tarefa.projeto;
                   const href = tarefaId ? `/tarefas/${tarefaId}${ehTarefa ? "" : `?subtarefa=${pedido.subtarefaId}`}` : "/subtarefas";
                   return (
-                    <li key={pedido.id} className="grid gap-3 border-t border-linha px-5 py-3.5 first:border-t-0 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-5">
+                    <li key={pedido.id} className="grid gap-3 border-t border-linha px-5 py-3.5 first:border-t-0 hover:bg-cabecalho md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:gap-4">
                       <div className="min-w-0">
-                        <p className="flex min-w-0 items-baseline gap-2">
-                          <span className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.04em] text-faint">{ehTarefa ? "Tarefa" : "Subtarefa"}</span>
-                          <Link href={href} className="truncate font-medium text-ink hover:text-azul-esc">{titulo}</Link>
+                        <Link href={href} className="block font-medium text-ink hover:text-azul-esc">
+                          <span className="mr-1.5 text-[11px] font-semibold uppercase tracking-[0.04em] text-faint">{ehTarefa ? "Tarefa" : "Subtarefa"}</span>
+                          {titulo}
+                        </Link>
+                        <p className="mt-0.5 flex flex-wrap gap-x-3.5 gap-y-1 text-[13px] text-cinza">
+                          <span className="min-w-0">{projeto?.cliente.razaoSocial} · {projeto?.nome}</span>
+                          <span>Enviado por {pedido.solicitadoPor?.nome ?? pedido.solicitadoPorNome} {quandoEnviado(pedido.solicitadoEm, agora)}</span>
                         </p>
-                        <p className="mt-px truncate text-[12.5px] text-cinza">{projeto?.cliente.razaoSocial} · {projeto?.nome}</p>
-                        <p className="mt-0.5 text-xs text-cinza">Enviado por {pedido.solicitadoPor?.nome ?? pedido.solicitadoPorNome}</p>
                       </div>
                       {pedido._count.arquivos > 0
                         ? <Link href={href} className={botaoPrimarioPequeno}>Conferir {pedido._count.arquivos} {pedido._count.arquivos === 1 ? "comprovante" : "comprovantes"}</Link>
-                        : <form action={decidirSolicitacaoConclusaoFormAction.bind(null, pedido.id)} className="flex flex-wrap items-center gap-1.5">
-                            <button name="decisao" value="REJEITAR" className={botaoDiscretoPequeno}>Rejeitar</button>
-                            <button name="decisao" value="APROVAR" className={botaoPrimarioPequeno}>Confirmar</button>
-                          </form>}
+                        : <DecisaoConclusaoPainel titulo={titulo} decidir={decidirSolicitacaoConclusaoFormAction.bind(null, pedido.id)} />}
                     </li>
                   );
                 })}
@@ -153,14 +172,22 @@ export default async function PainelPage() {
           <Cartao
             titulo={<>Vencem nos próximos {DIAS_ADIANTE} dias <span className="rounded-full bg-ambar-cl px-2 py-px text-xs font-semibold tabular-nums text-ambar">{proximos.length}</span></>}
             semMargem
-            acao={<Link href="/agenda" className="text-[13px] font-medium text-azul-esc hover:underline">Abrir agenda</Link>}
+            acao={<Link href="/agenda" className={linkCartao}>Abrir agenda</Link>}
           >
-            {proximos.length === 0 ? <p className="px-5 py-8 text-center text-sm text-cinza">Nada vence nos próximos {DIAS_ADIANTE} dias.</p> : gruposProximos.map((grupo) => (
-              <section key={grupo.dia.toISOString()} aria-label={diaCurto(grupo.dia)}>
-                <h3 className="border-t border-linha bg-cabecalho px-5 py-2 text-xs font-semibold uppercase tracking-[0.04em] text-faint first:border-t-0">{diaCurto(grupo.dia)}</h3>
-                <ul>{grupo.itens.map((item) => <LinhaItem key={`${item.tipo}-${item.id}`} item={item} limites={limites} />)}</ul>
-              </section>
-            ))}
+            {proximos.length === 0 ? <p className="px-5 py-8 text-center text-sm text-cinza">Nada vence nos próximos {DIAS_ADIANTE} dias.</p> : <>
+              {gruposProximos.map((grupo) => (
+                <section key={grupo.dia.toISOString()} aria-label={rotuloDiaPainel(grupo.dia)} className="border-t border-linha first:border-t-0">
+                  <h3 className="bg-cabecalho px-5 pt-2.5 pb-1 text-xs font-semibold uppercase tracking-[0.04em] text-faint">{rotuloDiaPainel(grupo.dia)}</h3>
+                  {/* O status já aparece na tarefa; aqui basta o selo de dias, como no protótipo. */}
+                  <ul>{grupo.itens.map((item) => <LinhaItem key={`${item.tipo}-${item.id}`} item={item} limites={limites} comStatus={false} />)}</ul>
+                </section>
+              ))}
+              {proximos.length > LIMITE_PROXIMOS && (
+                <p className="border-t border-linha px-5 py-3 text-center">
+                  <Link href="/agenda" className={linkCartao}>Ver todos os {proximos.length} na agenda</Link>
+                </p>
+              )}
+            </>}
           </Cartao>
         </div>
 
