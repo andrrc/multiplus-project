@@ -247,3 +247,41 @@ export function textosDaSituacao(situacao: SituacaoGeral): { titulo: string; fra
 export function descreverResponsavel(pendencia: Pick<Pendencia, "responsavel" | "cargo" | "unidade">, mostrarUnidade: boolean): string {
   return [pendencia.responsavel, pendencia.cargo, mostrarUnidade ? pendencia.unidade : null].filter(Boolean).join(" · ");
 }
+
+const horaBrasilia = (instante: Date) =>
+  new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" }).format(instante);
+
+/** "hoje às 14:20", "ontem às 17:05" ou "em 05/11/2026 às 09:30", no horário de Brasília (protótipo cliente/01-painel). */
+export function atualizadoQuando(instante: Date, agora: Date = new Date()): string {
+  const dias = Math.round((dataDeHojeEmSaoPaulo(agora) - dataDeHojeEmSaoPaulo(instante)) / DIA_MS);
+  if (dias === 0) return `hoje às ${horaBrasilia(instante)}`;
+  if (dias === 1) return `ontem às ${horaBrasilia(instante)}`;
+  const data = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "America/Sao_Paulo" }).format(instante);
+  return `em ${data} às ${horaBrasilia(instante)}`;
+}
+
+/**
+ * Subtítulo do Painel, como no protótipo: "Gestão ambiental da Indústria Alfa Ltda · todas as unidades · atualizado hoje
+ * às 14:20". A parte da unidade só aparece quando a empresa tem unidades cadastradas.
+ */
+export function subtituloDoPainel(dados: {
+  empresa: string | null; unidade: string | null; temUnidades: boolean; atualizacao: Date | null; agora?: Date;
+}): string {
+  const partes = [dados.empresa ? `Gestão ambiental da ${dados.empresa}` : "Gestão ambiental da sua empresa"];
+  if (dados.temUnidades) partes.push(dados.unidade ? (/^unidade\b/i.test(dados.unidade.trim()) ? dados.unidade : `Unidade ${dados.unidade}`) : "todas as unidades");
+  if (dados.atualizacao) partes.push(`atualizado ${atualizadoQuando(dados.atualizacao, dados.agora)}`);
+  return partes.join(" · ");
+}
+
+const COM_QUEM_NA_LINHA_DO_TEMPO: Record<Selo, string> = { EMPRESA: "Sua empresa", MULTIPLUS: "Múltiplus", ORGAO: "Órgão ambiental" };
+
+/** Linha abaixo do item em "Próximos 90 dias": com quem está, o projeto e, quando cabe, a unidade. */
+export function metaDoVencimento(linha: Pick<LinhaVencimento, "comQuem" | "projeto" | "unidade">, mostrarUnidade: boolean): string {
+  return [linha.comQuem ? COM_QUEM_NA_LINHA_DO_TEMPO[linha.comQuem] : null, linha.projeto, mostrarUnidade ? linha.unidade : null]
+    .filter(Boolean).join(" · ");
+}
+
+/** Linha abaixo do item em "Precisa de vocês": responsável, setor, unidade (quando cabe) e o projeto. */
+export function metaDaPendencia(pendencia: Pick<Pendencia, "responsavel" | "cargo" | "unidade" | "projeto">, mostrarUnidade: boolean): string {
+  return [descreverResponsavel(pendencia, mostrarUnidade), pendencia.projeto].filter(Boolean).join(" · ");
+}

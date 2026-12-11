@@ -71,6 +71,8 @@ for (const [indice, largura] of [375, 1280].entries()) {
     await page.setViewportSize({ width: largura, height: 900 });
     await entrar(page, tokens[indice]);
 
+    // Subtítulo como no protótipo cliente/01-painel: a empresa e quando foi a última atualização.
+    await expect(page.getByText(new RegExp(`^Gestão ambiental da Empresa Painel ${sufixo}`))).toBeVisible();
     const situacao = page.getByRole("region", { name: "Situação geral" });
     await expect(situacao.getByText("2 de 3 obrigações em dia")).toBeVisible();
     await expect(situacao.getByText("1 atrasada. Veja abaixo com quem está cada uma.")).toBeVisible();

@@ -109,6 +109,7 @@ Regras que valem para todas as fases (AGENTS.md): trabalhar na `staging`, um com
 | Unidades do cliente e seletor de unidade | B/D | [Implementação da 5.1](fase5-1-unidades-do-cliente.md#8-implementação-de-03122026). Unidade é um CNPJ do cliente, vinculado ao projeto. O preenchimento do legado depende do mapa da Talita. |
 | Drive do cliente | **Feito em 04/12/2026** | [5.2](fase5-2-pasta-do-drive.md): link da pasta por empresa, sem integração com a API do Google. |
 | Relatórios e "Gerar relatório" (PDF, histórico) | B/C | Dependem de unidades e do que o cliente pode ver. Nunca expor comentário interno nem valor. |
+| Painel do cliente conferido com `cliente/01-painel` (subtítulo, situação geral em faixa, duas colunas, "Precisa de vocês", linhas do tempo, consultores) | **Feito em 11/12/2026** | Só visual e textos com dados que o portal já entrega. Escolhas aprovadas: subtítulo do protótipo; o projeto continua em "Precisa de vocês", no fim da linha do responsável; em "Próximos 90 dias", "com quem · projeto · unidade" no lugar do selo. As correções de regra do cartão do projeto (etapa atual, "A iniciar" com etapas concluídas) seguem em aberto. |
 | "Ver como cliente" | C | Representação de usuário: risco de segurança alto; precisa de análise própria e registro. |
 
 ### Todos os perfis

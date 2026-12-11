@@ -164,7 +164,9 @@ export async function carregarPainelPortal(ctx: ContextoUsuario, unidade?: strin
   return comContextoDeUsuario(ctx, async (tx) => {
     const { temEmpresa, ...base } = await projetosDaSessao(tx, ctx, unidade);
     const blocos = temEmpresa ? await blocosDoPainel(tx, base.unidadeId ?? null, base.projetos, agora) : null;
-    return { ...base, blocos };
+    // Nome da empresa para o subtítulo do Painel, como na página Projetos; a sessão só lê o próprio cadastro.
+    const usuario = await tx.usuario.findUnique({ where: { id: ctx.usuarioId }, select: { cliente: { select: { razaoSocial: true } } } });
+    return { ...base, blocos, empresa: usuario?.cliente?.razaoSocial ?? null };
   });
 }
 

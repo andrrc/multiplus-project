@@ -2,7 +2,8 @@
 import { describe, expect, it } from "vitest";
 import { montarTrilha, type EtapaEntrada, type StatusEtapa } from "@/lib/etapas-portal-regras";
 import {
-  classificarObrigacao, comQuemEsta, descreverResponsavel, feitoRecentemente, limitarLinhaDoTempo, pendenciasDaEmpresa,
+  atualizadoQuando, classificarObrigacao, comQuemEsta, descreverResponsavel, feitoRecentemente, limitarLinhaDoTempo, metaDaPendencia,
+  metaDoVencimento, pendenciasDaEmpresa, subtituloDoPainel,
   proximosNoventaDias, responsaveisPorProjeto, rotuloDaPendencia, situacaoGeral, textosDaSituacao, type ObrigacaoEntrada,
 } from "@/lib/painel-cliente-regras";
 import type { ProjetoDoRelatorio } from "@/lib/relatorio-cliente-regras";
@@ -156,5 +157,34 @@ describe("consultores", () => {
       { geral: true, nome: "Múltiplus", cargo: null, email: null, telefone: null, projetoIds: [] },
     ]);
     expect(Object.fromEntries(mapa)).toEqual({ p1: ["André Vieira", "Beatriz"], p2: ["André Vieira"] });
+  });
+});
+
+describe("textos do Painel como no protótipo (11/12/2026)", () => {
+  it("diz quando houve a última atualização: hoje, ontem ou a data, no horário de Brasília", () => {
+    expect(atualizadoQuando(new Date("2026-12-04T12:20:00.000Z"), AGORA)).toBe("hoje às 09:20");
+    expect(atualizadoQuando(new Date("2026-12-03T23:05:00.000Z"), AGORA)).toBe("ontem às 20:05");
+    expect(atualizadoQuando(new Date("2026-11-05T12:30:00.000Z"), AGORA)).toBe("em 05/11/2026 às 09:30");
+  });
+
+  it("monta o subtítulo com a empresa, a unidade só quando há unidades e a atualização", () => {
+    const atualizacao = new Date("2026-12-04T12:20:00.000Z");
+    expect(subtituloDoPainel({ empresa: "Indústria Alfa Ltda", unidade: null, temUnidades: true, atualizacao, agora: AGORA }))
+      .toBe("Gestão ambiental da Indústria Alfa Ltda · todas as unidades · atualizado hoje às 09:20");
+    expect(subtituloDoPainel({ empresa: "Indústria Alfa Ltda", unidade: "Tatuí", temUnidades: true, atualizacao: null, agora: AGORA }))
+      .toBe("Gestão ambiental da Indústria Alfa Ltda · Unidade Tatuí");
+    expect(subtituloDoPainel({ empresa: null, unidade: null, temUnidades: false, atualizacao: null })).toBe("Gestão ambiental da sua empresa");
+  });
+
+  it("escreve com quem está, o projeto e a unidade abaixo de cada vencimento", () => {
+    expect(metaDoVencimento({ comQuem: "MULTIPLUS", projeto: "Gestão ambiental 2026", unidade: "Itapetininga" }, true))
+      .toBe("Múltiplus · Gestão ambiental 2026 · Itapetininga");
+    expect(metaDoVencimento({ comQuem: "EMPRESA", projeto: "LO", unidade: "Tatuí" }, false)).toBe("Sua empresa · LO");
+    expect(metaDoVencimento({ comQuem: null, projeto: "LO", unidade: null }, true)).toBe("LO");
+  });
+
+  it("junta o projeto à linha do responsável em \"Precisa de vocês\"", () => {
+    expect(metaDaPendencia({ responsavel: "Carlos Souza", cargo: "Manutenção", unidade: "Tatuí", projeto: "LO" }, true))
+      .toBe("Carlos Souza · Manutenção · Tatuí · LO");
   });
 });
