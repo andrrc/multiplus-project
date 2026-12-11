@@ -1,6 +1,6 @@
 # Painel: quantos dias contam como "vencem nos próximos"
 
-**Status:** aguardando aprovação do André (11/12/2026). Nada foi mudado no código por esta análise.
+**Status:** opção A aprovada pelo André e implementada em 11/12/2026 (seção 5).
 
 **Origem:** comparação do Painel com o protótipo `02-painel`, item 5. O resto da comparação (visual, limite de 10 itens,
 motivo ao rejeitar) foi feito em 11/12/2026, sem mudar regra.
@@ -62,4 +62,14 @@ administradora.
 
 ## 4. Pergunta
 
-1. Seguir a opção A (número do semáforo nos dois painéis)? **Recomendação: sim.**
+1. Seguir a opção A (número do semáforo nos dois painéis)? **Recomendação: sim.** **Aprovada em 11/12/2026.**
+
+## 5. Implementação (11/12/2026)
+
+- `textosJanelaVencimentos(N)` em `src/lib/painel.ts` escreve "Vencem em N dias" / "Vencem nos próximos N dias", com
+  "1 dia" / "até amanhã" e "hoje" para 1 e 0.
+- Painel da administradora: indicador, título do cartão, texto de vazio e "até dd/mm" usam o número do semáforo.
+- Painel do interno: o indicador conta de hoje até o N-ésimo dia, inclusive, e mostra "Tarefas com prazo até dd/mm"; a
+  faixa da semana continua com 7 dias.
+- Teste: o teste de navegador do Painel lê o número configurado e confere os textos, em vez de mudar a configuração
+  (ela é global e mudaria as outras jornadas que rodam em paralelo); os casos 0, 1 e N ficam no teste unitário.

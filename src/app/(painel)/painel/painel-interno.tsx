@@ -5,6 +5,7 @@
  */
 import Link from "next/link";
 import { calcularDiasRestantes } from "@/lib/datas";
+import { textosJanelaVencimentos, ultimoDiaDaJanela } from "@/lib/painel";
 import { listarProjetosAtribuidos, listarTarefasAtribuidas } from "@/lib/projetos-tarefas";
 import { buscarLimitesSemaforo } from "@/lib/semaforo";
 import { calcularPercentualConclusao } from "@/lib/regras-projetos-tarefas";
@@ -16,7 +17,8 @@ import { StatusPonto } from "@/ui/status-ponto";
 import { PedidosPrazoPendentes } from "./pedidos-prazo-pendentes";
 import { listarPedidosPrazoPendentes } from "@/lib/pedidos-prazo";
 
-const DIAS_ADIANTE = 7;
+/** A faixa da semana mostra sempre 7 dias; a contagem de "Vencem" usa o amarelo do semáforo. */
+const DIAS_DA_SEMANA = 7;
 const STATUS_TAREFA: Record<string, string> = { A_INICIAR: "A iniciar", EM_ANDAMENTO: "Em andamento", AGUARDANDO_DOCUMENTO_CLIENTE: "Aguardando documento", VISITA_REUNIAO_AGENDADA: "Visita/reunião agendada", PROTOCOLADO: "Protocolado", SOB_ANALISE_ORGAO_AMBIENTAL: "Sob análise do órgão", COM_EXIGENCIA_A_CUMPRIR: "Com exigência" };
 
 const saudacao = (agora: Date) => {
@@ -27,6 +29,7 @@ const dataLonga = (agora: Date) => {
   const texto = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Sao_Paulo" }).format(agora);
   return texto.charAt(0).toUpperCase() + texto.slice(1);
 };
+const diaMes = (d: Date) => new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "UTC" }).format(d);
 const diaDaSemana = (indice: number, agora: Date) => {
   const base = new Date(Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth(), agora.getUTCDate() + indice));
   return { texto: new Intl.DateTimeFormat("pt-BR", { weekday: "short", timeZone: "UTC" }).format(base).replace(".", ""), numero: base.getUTCDate() };
@@ -41,15 +44,15 @@ export async function PainelInterno({ ctx, nome }: { ctx: ContextoUsuario; nome:
   // Item aguardando conferência de um envio com comprovante não conta atraso nem entrega da semana (etapa 2).
   const dias = (t: { prazo: Date | null; emConferenciaDesde?: Date | null }) => (t.prazo && !t.emConferenciaDesde ? calcularDiasRestantes(t.prazo, agora) : null);
   const atrasadas = abertas.filter((t) => (dias(t) ?? 0) < 0);
-  const vencem = abertas.filter((t) => { const d = dias(t); return d !== null && d >= 0 && d < DIAS_ADIANTE; });
+  const vencem = abertas.filter((t) => { const d = dias(t); return d !== null && d >= 0 && d <= limites.diasAmareloAte; });
   const aguardando = abertas.filter((t) => t.aguardandoOutras);
   const primeiroNome = nome.trim().split(/\s+/)[0] || "colaborador";
-  const semana = Array.from({ length: DIAS_ADIANTE }, (_, i) => ({ ...diaDaSemana(i, agora), total: abertas.filter((t) => dias(t) === i).length }));
+  const semana = Array.from({ length: DIAS_DA_SEMANA }, (_, i) => ({ ...diaDaSemana(i, agora), total: abertas.filter((t) => dias(t) === i).length }));
   const fazerAgora = abertas.slice(0, 8);
 
   const indicadores = [
     { rotulo: "Atrasadas comigo", valor: atrasadas.length, cor: atrasadas.length > 0 ? "text-critico" : "text-ink", detalhe: "Resolver primeiro", href: "/minhas-tarefas?situacao=atrasado" },
-    { rotulo: `Vencem em ${DIAS_ADIANTE} dias`, valor: vencem.length, cor: vencem.length > 0 ? "text-ambar" : "text-ink", detalhe: "Tarefas com prazo na semana", href: "/minhas-tarefas?situacao=proximo" },
+    { rotulo: textosJanelaVencimentos(limites.diasAmareloAte).indicador, valor: vencem.length, cor: vencem.length > 0 ? "text-ambar" : "text-ink", detalhe: `Tarefas com prazo até ${diaMes(ultimoDiaDaJanela(limites.diasAmareloAte, agora))}`, href: "/minhas-tarefas?situacao=proximo" },
     { rotulo: "Aguardando outras pessoas", valor: aguardando.length, cor: "text-ink", detalhe: "Dependem de subtarefas de outros ou de confirmação", href: "/minhas-tarefas?aguardando=1" },
     { rotulo: "Meus projetos", valor: projetos.length, cor: "text-ink", detalhe: "Com tarefa atribuída a você", href: "/meus-projetos" },
   ];

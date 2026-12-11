@@ -57,6 +57,16 @@ export function ultimoDiaDaJanela(dias: number, agora: Date = new Date()) {
   return new Date(dataDeHojeEmSaoPaulo(agora) + dias * DIA_MS);
 }
 
+/**
+ * Textos da janela de vencimentos dos painéis. A janela é o número do amarelo do semáforo (Configurações), como pede a
+ * especificação (§4.3): de hoje até daqui a N dias, inclusive, a mesma regra do filtro "Vencem em até N dias".
+ */
+export function textosJanelaVencimentos(dias: number) {
+  if (dias === 0) return { indicador: "Vencem hoje", cartao: "Vencem hoje", vazio: "Nada vence hoje." };
+  if (dias === 1) return { indicador: "Vencem em 1 dia", cartao: "Vencem até amanhã", vazio: "Nada vence até amanhã." };
+  return { indicador: `Vencem em ${dias} dias`, cartao: `Vencem nos próximos ${dias} dias`, vazio: `Nada vence nos próximos ${dias} dias.` };
+}
+
 /** Título de cada dia da lista de vencimentos, como no protótipo: "Quinta, 05/11" (sem o "-feira"). */
 export function rotuloDiaPainel(dia: Date) {
   const semana = new Intl.DateTimeFormat("pt-BR", { weekday: "long", timeZone: "UTC" }).format(dia).replace("-feira", "");

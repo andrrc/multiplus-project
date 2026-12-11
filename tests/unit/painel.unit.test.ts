@@ -2,7 +2,7 @@
  * Painel (protótipo 02-painel): separação de atrasados e vencimentos dos próximos dias, em dias corridos de Brasília.
  */
 import { describe, expect, it } from "vitest";
-import { agruparPorDia, percentualEmDia, quandoEnviado, rotuloDiaPainel, separarItensPainel, ultimoDiaDaJanela, type ItemPainel } from "@/lib/painel";
+import { agruparPorDia, percentualEmDia, quandoEnviado, rotuloDiaPainel, separarItensPainel, textosJanelaVencimentos, ultimoDiaDaJanela, type ItemPainel } from "@/lib/painel";
 
 // 12/11/2026, 15h em Brasília.
 const AGORA = new Date("2026-11-12T18:00:00.000Z");
@@ -60,6 +60,13 @@ describe("agruparPorDia", () => {
 });
 
 describe("textos do painel", () => {
+  it("escreve a janela de vencimentos com o número do semáforo", () => {
+    expect(textosJanelaVencimentos(5)).toEqual({ indicador: "Vencem em 5 dias", cartao: "Vencem nos próximos 5 dias", vazio: "Nada vence nos próximos 5 dias." });
+    expect(textosJanelaVencimentos(1)).toEqual({ indicador: "Vencem em 1 dia", cartao: "Vencem até amanhã", vazio: "Nada vence até amanhã." });
+    expect(textosJanelaVencimentos(0)).toEqual({ indicador: "Vencem hoje", cartao: "Vencem hoje", vazio: "Nada vence hoje." });
+  });
+
+
   it("mostra o último dia da janela de vencimentos, contado em Brasília", () => {
     expect(ultimoDiaDaJanela(7, AGORA).toISOString().slice(0, 10)).toBe("2026-11-19");
     // 23h30 de 12/11 em Brasília já é dia 13 em UTC: a janela continua contando a partir de 12/11.

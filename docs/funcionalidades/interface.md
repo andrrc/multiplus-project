@@ -260,8 +260,9 @@ conclusão aguardando confirmação mostra quem enviou e quando ("Enviado por Ca
 página da tarefa, com o motivo obrigatório. "Vencem nos próximos 7 dias" mostra os 10 primeiros, sem repetir o status, com o dia escrito
 "Quinta, 05/11" e "Ver todos os N na agenda" quando há mais. Os indicadores ficam dois por linha abaixo de 900 px e a coluna de projetos
 fica ao lado a partir de 1100 px. As linhas de "Aguardando sua decisão" (pedidos de prazo, também no painel do interno) seguem o mesmo
-padrão. Os "7 dias" ainda são fixos; usar o número do semáforo, como pede a especificação, depende da
-[análise](../analises/painel-janela-vencimentos.md).
+padrão. No mesmo dia, com a [análise aprovada](../analises/painel-janela-vencimentos.md), a janela de vencimentos dos dois painéis deixou
+de ser 7 fixo e passou a ser o amarelo do semáforo de Configurações ("Vencem em 5 dias", de hoje até daqui a 5 dias), a mesma
+regra do filtro "Vencem em até N dias" e do selo. No painel do interno, a faixa da semana continua com 7 dias.
 
 **Detalhes técnicos.** `painel/page.tsx` (administradora), `painel/painel-interno.tsx`, `portal/page.tsx` e `configuracoes/page.tsx`, com
 `src/lib/painel.ts` (separação de atrasados e vencimentos, com teste) e `TELA_INICIAL` e `MENU` em `src/lib/navegacao.ts`. Os painéis

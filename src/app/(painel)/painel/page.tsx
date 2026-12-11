@@ -12,7 +12,7 @@ import { listarPedidosPrazoPendentes } from "@/lib/pedidos-prazo";
 import { listarPrazos, listarProjetos, listarSolicitacoesConclusaoPendentes, listarSubtarefasPrazos } from "@/lib/projetos-tarefas";
 import { buscarLimitesSemaforo, type LimitesSemaforo } from "@/lib/semaforo";
 import { calcularPercentualConclusao } from "@/lib/regras-projetos-tarefas";
-import { agruparPorDia, percentualEmDia, quandoEnviado, rotuloDiaPainel, separarItensPainel, ultimoDiaDaJanela, type ItemPainel, type ItemPainelComDias } from "@/lib/painel";
+import { agruparPorDia, percentualEmDia, quandoEnviado, rotuloDiaPainel, separarItensPainel, textosJanelaVencimentos, ultimoDiaDaJanela, type ItemPainel, type ItemPainelComDias } from "@/lib/painel";
 import { decidirSolicitacaoConclusaoFormAction } from "@/app/(painel)/projetos/actions";
 import { IndicadorSemaforoProjeto } from "@/ui/indicador-dias-restantes";
 import { botaoPrimarioPequeno } from "@/ui/botoes";
@@ -20,7 +20,6 @@ import { DecisaoConclusaoPainel } from "./decisao-conclusao";
 import { Cartao } from "@/ui/cartao";
 import { ROTULO_SITUACAO_SUBTAREFA } from "@/lib/situacao-subtarefa";
 
-const DIAS_ADIANTE = 7;
 const STATUS_TAREFA: Record<string, string> = { A_INICIAR: "A iniciar", EM_ANDAMENTO: "Em andamento", AGUARDANDO_DOCUMENTO_CLIENTE: "Aguardando documento do cliente", VISITA_REUNIAO_AGENDADA: "Visita/reunião agendada", PROTOCOLADO: "Protocolado", SOB_ANALISE_ORGAO_AMBIENTAL: "Sob análise do órgão", COM_EXIGENCIA_A_CUMPRIR: "Com exigência a cumprir" };
 
 const dataLonga = (agora: Date) => {
@@ -96,7 +95,10 @@ export default async function PainelPage() {
       prazo: s.prazo, statusRotulo: ROTULO_SITUACAO_SUBTAREFA[s.status], visita: false, emConferenciaDesde: s.emConferenciaDesde,
     })),
   ];
-  const { atrasados, proximos } = separarItensPainel(itens, DIAS_ADIANTE, agora);
+  // A janela de vencimentos é o amarelo do semáforo (Configurações): o selo e o cartão dizem a mesma coisa.
+  const janela = limites.diasAmareloAte;
+  const textosJanela = textosJanelaVencimentos(janela);
+  const { atrasados, proximos } = separarItensPainel(itens, janela, agora);
   const emDia = percentualEmDia(itens.length, atrasados.length);
   // O cartão mostra os primeiros vencimentos; o total continua no indicador e no selo do título.
   const gruposProximos = agruparPorDia(proximos.slice(0, LIMITE_PROXIMOS) as Array<ItemPainelComDias & { prazo: Date }>);
@@ -104,7 +106,7 @@ export default async function PainelPage() {
 
   const indicadores = [
     { rotulo: "Atrasados", valor: String(atrasados.length), cor: atrasados.length > 0 ? "text-critico" : "text-ink", detalhe: "tarefas e subtarefas vencidas", href: "/tarefas?situacao=atrasado" },
-    { rotulo: `Vencem em ${DIAS_ADIANTE} dias`, valor: String(proximos.length), cor: proximos.length > 0 ? "text-ambar" : "text-ink", detalhe: `até ${diaMes(ultimoDiaDaJanela(DIAS_ADIANTE, agora))}`, href: "/agenda" },
+    { rotulo: textosJanela.indicador, valor: String(proximos.length), cor: proximos.length > 0 ? "text-ambar" : "text-ink", detalhe: `até ${diaMes(ultimoDiaDaJanela(janela, agora))}`, href: "/agenda" },
     { rotulo: "Aguardando sua confirmação", valor: String(solicitacoes.length), cor: "text-ink", detalhe: "conclusões enviadas", href: "#confirmacoes" },
     { rotulo: "Itens em dia", valor: emDia === null ? "—" : `${emDia}%`, cor: "text-ink", detalhe: `${itens.length - atrasados.length} de ${itens.length} itens abertos`, href: "/subtarefas" },
   ];
@@ -170,11 +172,11 @@ export default async function PainelPage() {
           </Cartao>
 
           <Cartao
-            titulo={<>Vencem nos próximos {DIAS_ADIANTE} dias <span className="rounded-full bg-ambar-cl px-2 py-px text-xs font-semibold tabular-nums text-ambar">{proximos.length}</span></>}
+            titulo={<>{textosJanela.cartao} <span className="rounded-full bg-ambar-cl px-2 py-px text-xs font-semibold tabular-nums text-ambar">{proximos.length}</span></>}
             semMargem
             acao={<Link href="/agenda" className={linkCartao}>Abrir agenda</Link>}
           >
-            {proximos.length === 0 ? <p className="px-5 py-8 text-center text-sm text-cinza">Nada vence nos próximos {DIAS_ADIANTE} dias.</p> : <>
+            {proximos.length === 0 ? <p className="px-5 py-8 text-center text-sm text-cinza">{textosJanela.vazio}</p> : <>
               {gruposProximos.map((grupo) => (
                 <section key={grupo.dia.toISOString()} aria-label={rotuloDiaPainel(grupo.dia)} className="border-t border-linha first:border-t-0">
                   <h3 className="bg-cabecalho px-5 pt-2.5 pb-1 text-xs font-semibold uppercase tracking-[0.04em] text-faint">{rotuloDiaPainel(grupo.dia)}</h3>

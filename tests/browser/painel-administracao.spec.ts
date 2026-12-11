@@ -1,12 +1,13 @@
 /**
- * Painel da administração alinhado ao protótipo 02-painel: o indicador "Vencem em 7 dias" mostra até que dia vai a
- * janela, a conclusão sem comprovante só é rejeitada com motivo (a mesma janela da página da tarefa) e, no celular,
+ * Painel da administração alinhado ao protótipo 02-painel: o indicador "Vencem em N dias" usa o amarelo do semáforo
+ * (docs/analises/painel-janela-vencimentos.md) e mostra até que dia vai a janela, a conclusão sem comprovante só é rejeitada com motivo (a mesma janela da página da tarefa) e, no celular,
  * os indicadores ficam dois por linha, sem rolagem lateral.
  */
 import { expect, test, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { createHash, randomBytes } from "node:crypto";
 import { validarDestinosDeTeste } from "../integration/setup/banco-teste-seguro";
+import { textosJanelaVencimentos } from "../../src/lib/painel";
 import { aguardarHidratacao } from "./hidratacao";
 
 validarDestinosDeTeste(process.env.TEST_DATABASE_URL, process.env.TEST_APP_DATABASE_URL);
@@ -43,10 +44,10 @@ test.afterAll(async () => {
   await db.$disconnect();
 });
 
-/** Último dia da janela de 7 dias, contada a partir de hoje em Brasília, como "dd/mm". */
-function ultimoDiaEsperado() {
+/** Último dia da janela de N dias, contada a partir de hoje em Brasília, como "dd/mm". */
+function ultimoDiaEsperado(dias: number) {
   const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
-  const fim = new Date(Date.parse(`${hoje}T00:00:00.000Z`) + 7 * 24 * 60 * 60 * 1000);
+  const fim = new Date(Date.parse(`${hoje}T00:00:00.000Z`) + dias * 24 * 60 * 60 * 1000);
   return new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "UTC" }).format(fim);
 }
 
@@ -61,7 +62,11 @@ test("o painel pede o motivo ao rejeitar e cabe no celular", async ({ page }) =>
 
   await page.goto("/painel");
   const indicadores = page.getByRole("region", { name: "Indicadores" });
-  await expect(indicadores.getByRole("link", { name: /Vencem em 7 dias/ })).toContainText(`até ${ultimoDiaEsperado()}`);
+  // O número vem de Configurações; o teste lê o configurado em vez de mudá-lo, para não afetar as outras jornadas.
+  const dias = (await db.configuracaoSemaforo.findUnique({ where: { id: 1 } }))?.diasAmareloAte ?? 5;
+  const textos = textosJanelaVencimentos(dias);
+  await expect(indicadores.getByRole("link", { name: new RegExp(`^${textos.indicador}`) })).toContainText(`até ${ultimoDiaEsperado(dias)}`);
+  await expect(page.getByRole("heading", { name: new RegExp(`^${textos.cartao}`) })).toBeVisible();
 
   // A linha da conclusão mostra quem enviou e quando; "Rejeitar" abre a janela com o motivo obrigatório.
   const linha = page.getByRole("listitem").filter({ hasText: tituloPedido });
