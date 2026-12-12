@@ -15,7 +15,7 @@ import { comContextoDeUsuario, type ContextoUsuario } from "@/lib/prisma-app";
 import { salvarEtiquetasSubtarefa, type EtiquetaSelecionada } from "@/lib/etiquetas";
 import { contarAtrasadosAnteriores } from "@/lib/agenda-itens";
 import { contarMinhasPendencias } from "@/lib/lista-meus-projetos";
-import { calcularProximaOcorrencia, calcularPercentualEmDia, dataDaSerieDaOcorrencia, projetarOcorrenciasFuturas, type TarefaParaProjecao } from "@/lib/regras-projetos-tarefas";
+import { calcularProximaOcorrencia, calcularPercentualConclusaoPorContagem, calcularPercentualEmDia, dataDaSerieDaOcorrencia, projetarOcorrenciasFuturas, type ContagemParaConclusao, type IndicadorConclusao, type TarefaParaProjecao } from "@/lib/regras-projetos-tarefas";
 import { definirAtivo } from "@/lib/desativacao";
 import { aguardaOutrasPessoas } from "@/lib/aguardando-outras-pessoas";
 import { emConferenciaDesde, PEDIDO_PENDENTE_PARA_PRAZO, SEM_CONFERENCIA_EM_ANDAMENTO } from "@/lib/prazo-em-conferencia";
@@ -137,12 +137,55 @@ export async function listarProjetos(ctx: ContextoUsuario, incluirDesativados = 
       include: {
         cliente: { select: { id: true, razaoSocial: true, numeroIdentificacao: true } },
         valorContratado: { select: { valorContratado: true } },
-        _count: { select: { tarefas: true } },
-        tarefas: { select: { ativo: true, status: true } },
       },
+      orderBy: [{ ativo: "desc" }, { atualizadoEm: "desc" }],
+    }).then((projetos) => anexarConclusao(tx, projetos)),
+  );
+}
+
+/** Projetos ativos para os seletores de filtro (agenda, tarefas, subtarefas e exportações): só id, nome e cliente. */
+export async function listarProjetosParaFiltro(ctx: ContextoUsuario) {
+  exigirAdministrador(ctx);
+  return comContextoDeUsuario(ctx, (tx) =>
+    tx.projeto.findMany({
+      where: { ativo: true },
+      select: { id: true, nome: true, cliente: { select: { id: true, razaoSocial: true } } },
       orderBy: [{ ativo: "desc" }, { atualizadoEm: "desc" }],
     }),
   );
+}
+
+/** Projetos ativos em andamento do painel administrativo, já com a conclusão das tarefas. */
+export async function listarProjetosEmAndamento(ctx: ContextoUsuario, limite: number) {
+  exigirAdministrador(ctx);
+  return comContextoDeUsuario(ctx, (tx) =>
+    tx.projeto.findMany({
+      where: { ativo: true, status: StatusProjeto.EM_ANDAMENTO },
+      select: {
+        id: true, nome: true, status: true, dataPrevistaConclusao: true,
+        cliente: { select: { razaoSocial: true } },
+      },
+      orderBy: [{ ativo: "desc" }, { atualizadoEm: "desc" }],
+      take: limite,
+    }).then((projetos) => anexarConclusao(tx, projetos)),
+  );
+}
+
+// Conclusão por projeto a partir de uma contagem agrupada, sem carregar as linhas de tarefa.
+async function anexarConclusao<P extends { id: string }>(tx: Prisma.TransactionClient, projetos: P[]): Promise<Array<P & { conclusao: IndicadorConclusao }>> {
+  if (projetos.length === 0) return [];
+  const grupos = await tx.tarefa.groupBy({
+    by: ["projetoId", "status", "ativo"],
+    where: { projetoId: { in: projetos.map((projeto) => projeto.id) }, ativo: true, status: { not: StatusTarefa.CANCELADO } },
+    _count: { _all: true },
+  });
+  const porProjeto = new Map<string, ContagemParaConclusao[]>();
+  for (const grupo of grupos) {
+    const lista = porProjeto.get(grupo.projetoId) ?? [];
+    lista.push({ ativo: grupo.ativo, status: grupo.status, quantidade: grupo._count._all });
+    porProjeto.set(grupo.projetoId, lista);
+  }
+  return projetos.map((projeto) => ({ ...projeto, conclusao: calcularPercentualConclusaoPorContagem(porProjeto.get(projeto.id) ?? []) }));
 }
 
 /** Retorna tarefas ativas de projetos ativos, usadas para compor filtros de tela. */

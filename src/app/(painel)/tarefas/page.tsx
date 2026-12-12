@@ -4,7 +4,7 @@
 import { interpretarResponsavel, urlExportacaoPdf } from "@/lib/filtro-responsavel";
 import Link from "next/link";
 import { exigirAcessoARota } from "@/server/auth/contexto";
-import { listarClientesParaProjeto, listarProjetos, listarPrazos, listarResponsaveisParaFiltro } from "@/lib/projetos-tarefas";
+import { listarClientesParaProjeto, listarProjetosParaFiltro, listarPrazos, listarResponsaveisParaFiltro } from "@/lib/projetos-tarefas";
 import { FiltrosListagens } from "../filtros-listagens";
 import { interpretarBuscaLista } from "@/lib/busca-lista";
 import { papelDoResponsavel } from "@/lib/papel-responsavel";
@@ -66,7 +66,7 @@ export default async function TarefasPage({ searchParams }: { searchParams: Prom
   // Busca lista, filtros e limites em paralelo, mantendo a consulta principal restrita no servidor.
   const [tarefasConsulta, projetos, clientes, limites, responsaveis] = await Promise.all([
     listarPrazos(ctx, { clienteId: filtros.cliente, projetoId: filtros.projeto, responsavel: filtros.responsavel, pendentes }, true),
-    listarProjetos(ctx),
+    listarProjetosParaFiltro(ctx),
     listarClientesParaProjeto(ctx),
     buscarLimitesSemaforo(ctx),
     listarResponsaveisParaFiltro(ctx, "tarefas", { clienteId: filtros.cliente, projetoId: filtros.projeto, pendentes }),

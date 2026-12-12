@@ -101,6 +101,7 @@ describe("CRUD protegido no servidor", () => {
     expect(projeto.status).toBe(StatusProjeto.A_INICIAR);
     const projetosPesquisados = await listarProjetos(ctxAdmin(), false, "109/2026");
     expect(projetosPesquisados.some((item) => item.id === projeto.id && item.numeroProposta === "109/2026")).toBe(true);
+    expect(projetosPesquisados.find((item) => item.id === projeto.id)?.conclusao).toEqual({ total: 1, concluidas: 0, percentual: 0 });
     expect(tarefa.periodicidade).toBe(Periodicidade.MENSAL);
     expect(tarefa.prazoOriginal).toEqual(data("2026-01-31"));
 
