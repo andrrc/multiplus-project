@@ -10,6 +10,7 @@ import {
   type EventoDaLinha, type FiltroDaLinha,
 } from "@/lib/linha-do-tempo";
 import { obterContexto } from "@/server/auth/contexto";
+import { comTransacaoCompartilhada } from "@/lib/prisma-app";
 import { Cartao } from "@/ui/cartao";
 import { FormularioComentario } from "./projetos/formulario-comentario";
 import { ItemDeComentario } from "./projetos/comentarios";
@@ -64,11 +65,11 @@ export async function LinhaDoTempo({ alvo, nivel, entidadeId, criadoEm, caminho,
   const ctx = await obterContexto();
   const filtro = filtroDaLinha(parametros.linha);
   const limite = limiteDaLinha(parametros.limite);
-  const [{ comentarios, total: totalDeComentarios }, usuariosMencionaveis, eventos] = await Promise.all([
+  const [{ comentarios, total: totalDeComentarios }, usuariosMencionaveis, eventos] = await comTransacaoCompartilhada(ctx, () => Promise.all([
     listarComentariosRecentes(ctx, alvo, limite),
     listarUsuariosMencionaveis(ctx, alvo),
     listarEventosDaLinhaDoTempo(ctx, alvo),
-  ]);
+  ]));
   const { itens, temMais } = juntarLinhaDoTempo(comentarios, eventos, { filtro, limite, totalDeComentarios });
 
   const href = (novoFiltro: FiltroDaLinha, novoLimite: number) => {

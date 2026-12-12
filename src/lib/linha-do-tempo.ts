@@ -7,8 +7,9 @@
  * leem os eventos; para os demais perfis a lista volta vazia. A conversa do externo com a Múltiplus (mensagens) fica de fora.
  * A junção, a ordem e o corte são funções puras, testadas sem banco.
  */
+import type { Prisma } from "@prisma/client";
 import { comContextoDeUsuario, type ContextoUsuario } from "@/lib/prisma-app";
-import { listarHistoricoDaTarefa, listarHistoricoDoProjeto, type EventoDoHistorico } from "@/lib/escrita-do-interno";
+import { lerHistoricoDaTarefa, lerHistoricoDoProjeto, type EventoDoHistorico } from "@/lib/escrita-do-interno";
 
 export type FiltroDaLinha = "tudo" | "comentarios" | "historico";
 export const FILTROS_DA_LINHA: { valor: FiltroDaLinha; rotulo: string }[] = [
@@ -197,69 +198,61 @@ const LIMITE_POR_FONTE = LIMITE_MAXIMO_DA_LINHA;
  * lê, mas algumas são mais largas que a atribuição (o interno lê os documentos de qualquer cliente), então a checagem vem antes,
  * pelas mesmas funções do banco que a política do histórico usa. A administração passa direto.
  */
-async function internoAlcancaOAlvo(ctx: ContextoUsuario, alvo: { projetoId: string } | { tarefaId: string }): Promise<boolean> {
+async function internoAlcancaOAlvo(tx: Prisma.TransactionClient, ctx: ContextoUsuario, alvo: { projetoId: string } | { tarefaId: string }): Promise<boolean> {
   if (ctx.perfil === "ADMIN") return true;
-  return comContextoDeUsuario(ctx, async (tx) => {
-    const [{ ok }] = "projetoId" in alvo
-      ? await tx.$queryRaw<{ ok: boolean | null }[]>`SELECT interno_atribuido_ao_projeto(${alvo.projetoId}) AS ok`
-      : await tx.$queryRaw<{ ok: boolean | null }[]>`SELECT interno_atribuido_ao_item_do_comprovante(${alvo.tarefaId}, NULL) AS ok`;
-    return ok === true;
-  });
+  const [{ ok }] = "projetoId" in alvo
+    ? await tx.$queryRaw<{ ok: boolean | null }[]>`SELECT interno_atribuido_ao_projeto(${alvo.projetoId}) AS ok`
+    : await tx.$queryRaw<{ ok: boolean | null }[]>`SELECT interno_atribuido_ao_item_do_comprovante(${alvo.tarefaId}, NULL) AS ok`;
+  return ok === true;
 }
 
 /**
  * Eventos automáticos de um projeto ou de uma tarefa (com as subtarefas dela). Só administração e interno leem; os demais
  * perfis recebem lista vazia. Cada fonte passa pela política de leitura dela, então o interno só vê o que a atribuição dele alcança.
+ * Tudo numa transação só, e as subtarefas da tarefa são lidas uma vez para o histórico, os pedidos de conclusão e os de prazo.
  */
 export async function listarEventosDaLinhaDoTempo(
   ctx: ContextoUsuario,
   alvo: { projetoId: string } | { tarefaId: string },
 ): Promise<EventoDaLinha[]> {
   if (ctx.perfil !== "ADMIN" && ctx.perfil !== "ADMIN_INTERNO") return [];
-  if (!(await internoAlcancaOAlvo(ctx, alvo))) return [];
+  return comContextoDeUsuario(ctx, async (tx) => {
+    if (!(await internoAlcancaOAlvo(tx, ctx, alvo))) return [];
+    return "tarefaId" in alvo ? eventosDaTarefa(tx, alvo.tarefaId) : eventosDoProjeto(tx, alvo.projetoId);
+  });
+}
 
-  if ("tarefaId" in alvo) {
-    const [historico, outros] = await Promise.all([
-      listarHistoricoDaTarefa(ctx, alvo.tarefaId),
-      comContextoDeUsuario(ctx, async (tx) => {
-        const subtarefas = await tx.subtarefa.findMany({ where: { tarefaId: alvo.tarefaId }, select: { id: true, titulo: true } });
-        const titulos = new Map(subtarefas.map((subtarefa) => [subtarefa.id, `subtarefa ${subtarefa.titulo}`]));
-        const doItem = { OR: [{ tarefaId: alvo.tarefaId }, { subtarefaId: { in: subtarefas.map((subtarefa) => subtarefa.id) } }] };
-        const [solicitacoes, pedidos] = await Promise.all([
-          tx.solicitacaoConclusao.findMany({
-            where: doItem, orderBy: { solicitadoEm: "desc" }, take: LIMITE_POR_FONTE,
-            select: { id: true, subtarefaId: true, status: true, solicitadoPorNome: true, solicitadoEm: true, decididoPorNome: true, decididoEm: true, comentarioDecisao: true, quantidadeArquivos: true },
-          }),
-          tx.pedidoPrazo.findMany({
-            where: doItem, orderBy: { solicitadoEm: "desc" }, take: LIMITE_POR_FONTE,
-            select: { id: true, subtarefaId: true, tipo: true, status: true, solicitadoPorNome: true, solicitadoEm: true, prazoAtual: true, prazoNovo: true, motivo: true, decididoPorNome: true, decididoEm: true, respostaDecisao: true },
-          }),
-        ]);
-        return [
-          ...solicitacoes.flatMap((s) => eventosDaConclusao(s, s.subtarefaId ? titulos.get(s.subtarefaId) ?? null : null)),
-          ...pedidos.flatMap((p) => eventosDoPedidoDePrazo(p, p.subtarefaId ? titulos.get(p.subtarefaId) ?? null : null)),
-        ];
-      }),
-    ]);
-    return [...historico.map((evento) => eventoDoHistorico(evento)), ...outros];
-  }
-
-  const [historico, outros] = await Promise.all([
-    listarHistoricoDoProjeto(ctx, alvo.projetoId),
-    comContextoDeUsuario(ctx, async (tx) => {
-      const [solicitacoes, documentos] = await Promise.all([
-        tx.solicitacaoConclusao.findMany({
-          where: { tarefa: { projetoId: alvo.projetoId }, status: { in: ["APROVADA", "REJEITADA"] } },
-          orderBy: { solicitadoEm: "desc" }, take: LIMITE_POR_FONTE,
-          select: { id: true, status: true, solicitadoPorNome: true, solicitadoEm: true, decididoPorNome: true, decididoEm: true, comentarioDecisao: true, quantidadeArquivos: true, tarefa: { select: { nome: true } } },
-        }),
-        tx.documento.findMany({ where: { projetoId: alvo.projetoId, ativo: true }, orderBy: { criadoEm: "desc" }, take: LIMITE_POR_FONTE, select: { id: true, nome: true, criadoEm: true } }),
-      ]);
-      return [
-        ...solicitacoes.flatMap((s) => eventosDaConclusao(s, s.tarefa ? `tarefa ${s.tarefa.nome}` : null, true)),
-        ...documentos.map(eventoDoDocumento),
-      ];
+async function eventosDaTarefa(tx: Prisma.TransactionClient, tarefaId: string): Promise<EventoDaLinha[]> {
+  const subtarefas = await tx.subtarefa.findMany({ where: { tarefaId }, select: { id: true, titulo: true } });
+  const titulos = new Map(subtarefas.map((subtarefa) => [subtarefa.id, `subtarefa ${subtarefa.titulo}`]));
+  const doItem = { OR: [{ tarefaId }, { subtarefaId: { in: subtarefas.map((subtarefa) => subtarefa.id) } }] };
+  const [historico, solicitacoes, pedidos] = await Promise.all([
+    lerHistoricoDaTarefa(tx, tarefaId, subtarefas),
+    tx.solicitacaoConclusao.findMany({
+      where: doItem, orderBy: { solicitadoEm: "desc" }, take: LIMITE_POR_FONTE,
+      select: { id: true, subtarefaId: true, status: true, solicitadoPorNome: true, solicitadoEm: true, decididoPorNome: true, decididoEm: true, comentarioDecisao: true, quantidadeArquivos: true },
     }),
+    tx.pedidoPrazo.findMany({
+      where: doItem, orderBy: { solicitadoEm: "desc" }, take: LIMITE_POR_FONTE,
+      select: { id: true, subtarefaId: true, tipo: true, status: true, solicitadoPorNome: true, solicitadoEm: true, prazoAtual: true, prazoNovo: true, motivo: true, decididoPorNome: true, decididoEm: true, respostaDecisao: true },
+    }),
+  ]);
+  return [
+    ...historico.map((evento) => eventoDoHistorico(evento)),
+    ...solicitacoes.flatMap((s) => eventosDaConclusao(s, s.subtarefaId ? titulos.get(s.subtarefaId) ?? null : null)),
+    ...pedidos.flatMap((p) => eventosDoPedidoDePrazo(p, p.subtarefaId ? titulos.get(p.subtarefaId) ?? null : null)),
+  ];
+}
+
+async function eventosDoProjeto(tx: Prisma.TransactionClient, projetoId: string): Promise<EventoDaLinha[]> {
+  const [historico, solicitacoes, documentos] = await Promise.all([
+    lerHistoricoDoProjeto(tx, projetoId),
+    tx.solicitacaoConclusao.findMany({
+      where: { tarefa: { projetoId }, status: { in: ["APROVADA", "REJEITADA"] } },
+      orderBy: { solicitadoEm: "desc" }, take: LIMITE_POR_FONTE,
+      select: { id: true, status: true, solicitadoPorNome: true, solicitadoEm: true, decididoPorNome: true, decididoEm: true, comentarioDecisao: true, quantidadeArquivos: true, tarefa: { select: { nome: true } } },
+    }),
+    tx.documento.findMany({ where: { projetoId, ativo: true }, orderBy: { criadoEm: "desc" }, take: LIMITE_POR_FONTE, select: { id: true, nome: true, criadoEm: true } }),
   ]);
   return [
     ...historico.map((evento) => {
@@ -271,6 +264,7 @@ export async function listarEventosDaLinhaDoTempo(
         ? { ...linha, rotulo, antes: null, depois: null, detalhe: evento.antes }
         : { ...linha, rotulo, antes: null, depois: null, detalhe: evento.depois };
     }),
-    ...outros,
+    ...solicitacoes.flatMap((s) => eventosDaConclusao(s, s.tarefa ? `tarefa ${s.tarefa.nome}` : null, true)),
+    ...documentos.map(eventoDoDocumento),
   ];
 }

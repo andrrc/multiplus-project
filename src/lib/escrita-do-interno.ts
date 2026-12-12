@@ -279,29 +279,39 @@ export async function listarHistoricoDaTarefa(ctx: ContextoUsuario, tarefaId: st
   if (ctx.perfil !== "ADMIN" && ctx.perfil !== "ADMIN_INTERNO") return [];
   return comContextoDeUsuario(ctx, async (tx) => {
     const subtarefas = await tx.subtarefa.findMany({ where: { tarefaId }, select: { id: true, titulo: true } });
-    const eventos = await tx.historicoItem.findMany({
-      where: { OR: [{ tarefaId }, { subtarefaId: { in: subtarefas.map((subtarefa) => subtarefa.id) } }] },
-      orderBy: [{ criadoEm: "desc" }, { id: "desc" }],
-      select: { id: true, evento: true, autorNome: true, antes: true, depois: true, motivo: true, criadoEm: true, subtarefaId: true },
-      take: 100,
-    });
-    const titulos = new Map(subtarefas.map((subtarefa) => [subtarefa.id, subtarefa.titulo]));
-    return eventos.map(({ subtarefaId, ...evento }) => ({ ...evento, subtarefaTitulo: subtarefaId ? titulos.get(subtarefaId) ?? null : null }));
+    return lerHistoricoDaTarefa(tx, tarefaId, subtarefas);
   });
+}
+
+/** Leitura de `listarHistoricoDaTarefa` numa transação já aberta, com as subtarefas da tarefa já lidas por quem chama. */
+export async function lerHistoricoDaTarefa(
+  tx: Prisma.TransactionClient, tarefaId: string, subtarefas: { id: string; titulo: string }[],
+): Promise<EventoDoHistorico[]> {
+  const eventos = await tx.historicoItem.findMany({
+    where: { OR: [{ tarefaId }, { subtarefaId: { in: subtarefas.map((subtarefa) => subtarefa.id) } }] },
+    orderBy: [{ criadoEm: "desc" }, { id: "desc" }],
+    select: { id: true, evento: true, autorNome: true, antes: true, depois: true, motivo: true, criadoEm: true, subtarefaId: true },
+    take: 100,
+  });
+  const titulos = new Map(subtarefas.map((subtarefa) => [subtarefa.id, subtarefa.titulo]));
+  return eventos.map(({ subtarefaId, ...evento }) => ({ ...evento, subtarefaTitulo: subtarefaId ? titulos.get(subtarefaId) ?? null : null }));
 }
 
 /** Histórico do projeto (status, datas, nome, descrição, proposta e desativação), do mais novo para o mais antigo. A RLS decide quem lê. */
 export async function listarHistoricoDoProjeto(ctx: ContextoUsuario, projetoId: string): Promise<EventoDoHistorico[]> {
   if (ctx.perfil !== "ADMIN" && ctx.perfil !== "ADMIN_INTERNO") return [];
-  return comContextoDeUsuario(ctx, async (tx) => {
-    const eventos = await tx.historicoItem.findMany({
-      where: { projetoId },
-      orderBy: [{ criadoEm: "desc" }, { id: "desc" }],
-      select: { id: true, evento: true, autorNome: true, antes: true, depois: true, motivo: true, criadoEm: true },
-      take: 100,
-    });
-    return eventos.map((evento) => ({ ...evento, subtarefaTitulo: null }));
+  return comContextoDeUsuario(ctx, (tx) => lerHistoricoDoProjeto(tx, projetoId));
+}
+
+/** Leitura de `listarHistoricoDoProjeto` numa transação já aberta. */
+export async function lerHistoricoDoProjeto(tx: Prisma.TransactionClient, projetoId: string): Promise<EventoDoHistorico[]> {
+  const eventos = await tx.historicoItem.findMany({
+    where: { projetoId },
+    orderBy: [{ criadoEm: "desc" }, { id: "desc" }],
+    select: { id: true, evento: true, autorNome: true, antes: true, depois: true, motivo: true, criadoEm: true },
+    take: 100,
   });
+  return eventos.map((evento) => ({ ...evento, subtarefaTitulo: null }));
 }
 
 /** Limite do motivo do cancelamento; o banco confere o mesmo intervalo. */
