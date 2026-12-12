@@ -13,19 +13,18 @@ export async function listarEtiquetasGerenciadas(ctx: ContextoUsuario) {
   // Ações de gestão do catálogo são restritas ao perfil administrador.
   exigirAdministrador(ctx);
   return comContextoDeUsuario(ctx, async (tx) => {
-    // Lê o catálogo e os nomes associados; o segundo conjunto permite exibir a contagem de uso.
-    const [etiquetas, subtarefas] = await Promise.all([
+    // A contagem é agregada no banco: uma linha por nome, cada subtarefa contada uma vez por nome.
+    const [etiquetas, contagens] = await Promise.all([
       tx.etiqueta.findMany({ orderBy: { nome: "asc" }, select: { id: true, nome: true, cor: true, criadoEm: true } }),
-      tx.subtarefa.findMany({ select: { etiquetas: true } }),
+      tx.$queryRaw<Array<{ nome: string; quantidade: number }>>`SELECT lower(e.nome) AS nome, count(DISTINCT s.id)::int AS quantidade FROM "subtarefas" s CROSS JOIN LATERAL unnest(s."etiquetas") AS e(nome) GROUP BY 1`,
     ]);
-    // A etiqueta é contabilizada uma vez por subtarefa, sem duplicar o uso no mesmo registro.
+    // Reaplica a normalização de caixa do catálogo sobre as poucas linhas agregadas.
     const usos = new Map<string, number>();
-    for (const subtarefa of subtarefas) {
-      for (const nome of new Set(subtarefa.etiquetas.map((etiqueta) => etiqueta.toLocaleLowerCase("pt-BR")))) {
-        usos.set(nome, (usos.get(nome) ?? 0) + 1);
-      }
+    for (const { nome, quantidade } of contagens) {
+      const chave = nome.toLocaleLowerCase("pt-BR");
+      usos.set(chave, (usos.get(chave) ?? 0) + quantidade);
     }
-    // Mantém todos os metadados da etiqueta e acrescenta a contagem calculada em memória.
+    // Mantém todos os metadados da etiqueta e acrescenta a contagem agregada no banco.
     return etiquetas.map((etiqueta) => ({ ...etiqueta, quantidadeSubtarefas: usos.get(etiqueta.nome.toLocaleLowerCase("pt-BR")) ?? 0 }));
   });
 }
@@ -65,12 +64,10 @@ export async function excluirEtiquetaGerenciada(ctx: ContextoUsuario, id: string
     // Lê a etiqueta antes de alterar associações para devolver um resumo do que foi removido.
     const etiqueta = await tx.etiqueta.findUnique({ where: { id } });
     if (!etiqueta) throw new Error("Esta etiqueta já foi removida.");
-    // A contagem é feita antes da remoção para informar quantas subtarefas foram afetadas.
-    const subtarefas = await tx.subtarefa.findMany({ where: { etiquetas: { has: etiqueta.nome } }, select: { id: true } });
-    // Remove o nome de todos os arrays antes de excluir o catálogo, tudo na mesma transação.
-    await tx.$executeRaw`UPDATE "subtarefas" SET "etiquetas" = array_remove("etiquetas", ${etiqueta.nome}), "atualizadoEm" = CURRENT_TIMESTAMP WHERE ${etiqueta.nome} = ANY("etiquetas")`;
+    // Remove o nome de todos os arrays antes de excluir o catálogo; o total de linhas alteradas é o resumo devolvido.
+    const quantidadeSubtarefas = await tx.$executeRaw`UPDATE "subtarefas" SET "etiquetas" = array_remove("etiquetas", ${etiqueta.nome}), "atualizadoEm" = CURRENT_TIMESTAMP WHERE ${etiqueta.nome} = ANY("etiquetas")`;
     await tx.etiqueta.delete({ where: { id } });
-    return { nome: etiqueta.nome, quantidadeSubtarefas: subtarefas.length };
+    return { nome: etiqueta.nome, quantidadeSubtarefas };
   });
 }
 
