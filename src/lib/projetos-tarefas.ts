@@ -27,7 +27,7 @@ import { contaDaPessoaComAcesso, exigirResponsavelDoProjeto, validarNomeDaTarefa
 import { MENSAGEM_OUTRA_EMPRESA, MENSAGEM_PRESTADOR_INATIVO, MENSAGEM_SEM_EMPRESA, situacaoDoExterno } from "@/lib/empresa-usuario";
 import { subtarefaAberta } from "@/lib/situacao-subtarefa";
 import { ErroUnidadeCliente, OPCOES_UNIDADE, unidadeParaProjeto } from "@/lib/unidades-cliente";
-import { montarResponsaveis, type LinhaResponsavel } from "@/lib/itens-da-equipe";
+import { agruparContasPorItem, montarResponsaveis, type LinhaResponsavel } from "@/lib/itens-da-equipe";
 import { interpretarQuantidadeParcelas, papelDoResponsavel } from "@/lib/projeto-detalhe-regras";
 
 export type DadosProjeto = {
@@ -531,31 +531,56 @@ export async function listarItensAgendaColaborador(ctx: ContextoUsuario, inicio:
 }
 
 /**
- * Tudo o que a agenda do colaborador interno usa, numa consulta só e sob a RLS dele: os itens do mês, os itens abertos e vencidos
- * antes do mês (para a faixa de atrasados com os mesmos filtros) e as opções dos filtros de cliente e responsável, tiradas de
- * todas as tarefas do escopo, para o filtro não depender do mês exibido. Os nomes dos colegas vêm de `responsaveis_da_equipe`.
+ * Tudo o que a agenda do colaborador interno usa, sob a RLS dele: os itens do mês, os itens abertos e vencidos antes do mês
+ * (para a faixa de atrasados com os mesmos filtros) e as opções dos filtros de cliente e responsável, tiradas de todas as
+ * tarefas do escopo, para o filtro não depender do mês exibido. Os nomes dos colegas vêm de `responsaveis_da_equipe`.
  */
 export async function carregarAgendaColaborador(ctx: ContextoUsuario, inicio: Date, fim: Date) {
   if (ctx.perfil !== "ADMIN_INTERNO") throw new Error("Agenda disponível somente para o colaborador interno.");
-  const { tarefas, contas } = await comContextoDeUsuario(ctx, async (tx) => {
-    const tarefas = await tx.tarefa.findMany({
-      where: { ativo: true, projeto: { ativo: true } },
-      include: {
-        projeto: { select: { id: true, nome: true, cliente: { select: { id: true, razaoSocial: true } } } },
-        responsavel: { select: { id: true, nome: true } },
-        responsavelUsuario: { select: { nome: true } },
-        solicitacoesConclusao: PEDIDO_PENDENTE_PARA_PRAZO,
-      },
-      orderBy: [{ prazo: "asc" }, { nome: "asc" }],
-    });
+  // Como em `listarItensAgenda`: prazos nos dias UTC do período, sem prazo e as tarefas de série bastam a `montarItensAgenda`;
+  // as abertas com prazo antes do início alimentam `anteriores`.
+  const diaSeguinteAoFim = new Date(Date.UTC(fim.getUTCFullYear(), fim.getUTCMonth(), fim.getUTCDate() + 1));
+  const inicioDoDia = new Date(Date.UTC(inicio.getUTCFullYear(), inicio.getUTCMonth(), inicio.getUTCDate()));
+  const { tarefas, contas, clientes, responsaveis } = await comContextoDeUsuario(ctx, async (tx) => {
+    const [tarefas, clientesDoEscopo, responsaveis] = await Promise.all([
+      tx.tarefa.findMany({
+        where: {
+          ativo: true,
+          projeto: { ativo: true },
+          OR: [
+            { prazo: { gte: inicioDoDia, lt: diaSeguinteAoFim } },
+            { prazo: null },
+            { periodicidade: { not: null } },
+            { serieId: { not: null } },
+            { status: { notIn: [StatusTarefa.CONCLUIDO, StatusTarefa.CANCELADO] }, prazo: { lt: inicio } },
+          ],
+        },
+        include: {
+          projeto: { select: { id: true, nome: true, cliente: { select: { id: true, razaoSocial: true } } } },
+          responsavel: { select: { id: true, nome: true } },
+          responsavelUsuario: { select: { nome: true } },
+          solicitacoesConclusao: PEDIDO_PENDENTE_PARA_PRAZO,
+        },
+        orderBy: [{ prazo: "asc" }, { nome: "asc" }],
+      }),
+      tx.projeto.findMany({
+        where: { ativo: true, tarefas: { some: { ativo: true } } },
+        select: { cliente: { select: { id: true, razaoSocial: true } } },
+      }),
+      opcoesDeResponsavelDaAgendaColaborador(tx, ctx.usuarioId),
+    ]);
     const contas = tarefas.length
-      ? await tx.$queryRaw<LinhaResponsavel[]>`SELECT tipo, item_id, usuario_id, nome, externo, pessoa_envolvida_id FROM responsaveis_da_equipe(${tarefas.map((t) => t.id)}::text[])`
+      ? await tx.$queryRaw<LinhaResponsavel[]>`SELECT tipo, item_id, usuario_id, nome, externo, pessoa_envolvida_id FROM responsaveis_da_equipe(${tarefas.map((t) => t.id)}::text[]) WHERE tipo = 'TAREFA'`
       : [];
-    return { tarefas, contas };
+    const clientes = [...new Map(clientesDoEscopo.map(({ cliente }) => [cliente.id, cliente.razaoSocial])).entries()]
+      .map(([id, razaoSocial]) => ({ id, razaoSocial }))
+      .sort((a, b) => a.razaoSocial.localeCompare(b.razaoSocial, "pt-BR"));
+    return { tarefas, contas, clientes, responsaveis };
   });
+  const contasPorTarefa = agruparContasPorItem(contas);
   const responsaveisPorTarefa = new Map(tarefas.map((tarefa) => [
     tarefa.id,
-    montarResponsaveis(ctx.usuarioId, contas.filter((c) => c.tipo === "TAREFA" && c.item_id === tarefa.id), tarefa.responsavel)
+    montarResponsaveis(ctx.usuarioId, contasPorTarefa.get(`TAREFA:${tarefa.id}`) ?? [], tarefa.responsavel)
       .map(({ valor, nome, voce }) => ({ valor, nome, voce })),
   ]));
   const comConferencia = tarefas.map((tarefa) => ({ ...tarefa, emConferenciaDesde: emConferenciaDesde(tarefa.solicitacoesConclusao) }));
@@ -568,12 +593,35 @@ export async function carregarAgendaColaborador(ctx: ContextoUsuario, inicio: Da
       id: tarefa.id, nome: tarefa.nome, prazo: tarefa.prazo as Date, status: tarefa.status, projeto: tarefa.projeto, responsavel: null,
       responsaveis: responsaveisDe(tarefa), periodicidade: tarefa.periodicidade, projetada: false, emConferenciaDesde: null,
     }));
-  const clientes = [...new Map(tarefas.map((t) => [t.projeto.cliente.id, t.projeto.cliente.razaoSocial])).entries()]
-    .map(([id, razaoSocial]) => ({ id, razaoSocial }))
-    .sort((a, b) => a.razaoSocial.localeCompare(b.razaoSocial, "pt-BR"));
-  const responsaveis = [...new Map([...responsaveisPorTarefa.values()].flat().map((r) => [r.valor, { valor: r.valor, nome: r.voce ? `${r.nome} (você)` : r.nome }])).values()]
-    .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
   return { itens, anteriores, clientes, responsaveis };
+}
+
+/**
+ * Opções do filtro de responsável da agenda do colaborador, de todas as tarefas do escopo (RLS dele), já sem repetição no banco:
+ * as contas de `responsaveis_da_equipe` e a pessoa envolvida responsável que nenhuma conta da mesma tarefa representa, a mesma
+ * regra de `montarResponsaveis`.
+ */
+async function opcoesDeResponsavelDaAgendaColaborador(tx: Prisma.TransactionClient, eu: string) {
+  const linhas = await tx.$queryRaw<Array<{ valor: string; nome: string; voce: boolean }>>`
+    WITH escopo AS (
+      SELECT t."id", t."responsavelId"
+      FROM "tarefas" t
+      JOIN "projetos" p ON p."id" = t."projetoId"
+      WHERE t."ativo" AND p."ativo"
+    ),
+    contas AS (
+      SELECT r.item_id, r.usuario_id, r.nome, r.pessoa_envolvida_id
+      FROM responsaveis_da_equipe(ARRAY(SELECT "id" FROM escopo)) r
+      WHERE r.tipo = 'TAREFA'
+    )
+    SELECT DISTINCT 'usuario:' || c.usuario_id AS valor, c.nome, c.usuario_id = ${eu} AS voce FROM contas c
+    UNION
+    SELECT DISTINCT 'pessoa:' || pe."id", pe."nome", false
+    FROM escopo e
+    JOIN "pessoas_envolvidas" pe ON pe."id" = e."responsavelId"
+    WHERE NOT EXISTS (SELECT 1 FROM contas c WHERE c.item_id = e."id" AND c.pessoa_envolvida_id = pe."id")`;
+  return [...new Map(linhas.map((r) => [r.valor, { valor: r.valor, nome: r.voce ? `${r.nome} (você)` : r.nome }])).values()]
+    .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 }
 
 /**
