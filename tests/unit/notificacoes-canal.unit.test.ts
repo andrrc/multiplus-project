@@ -23,8 +23,8 @@ vi.mock("@/lib/prisma", () => ({ prisma: { usuario: { findMany } } }));
 type Canal = typeof import("@/lib/notificacoes-canal");
 let canal: Canal;
 
-function assinante(usuarioId: string, versaoSessao = 1) {
-  return { usuarioId, versaoSessao, aoSinal: vi.fn(), encerrar: vi.fn() };
+function assinante(usuarioId: string, versaoSessao = 1, tokenExpiraEm = Infinity) {
+  return { usuarioId, versaoSessao, tokenExpiraEm, aoSinal: vi.fn(), encerrar: vi.fn() };
 }
 
 function notificar(payload: object) {
@@ -100,6 +100,18 @@ describe("canal de notificações compartilhado", () => {
     expect(findMany.mock.calls[0][0].where.id.in.sort()).toEqual(["inativo", "ok", "removido", "virou-cliente"]);
     expect(ok.encerrar).not.toHaveBeenCalled();
     for (const item of [versaoAntiga, inativo, cliente, removido]) expect(item.encerrar).toHaveBeenCalledWith(true);
+  });
+
+  it("expira o stream cujo JWT venceu, mesmo com a conta válida no banco", async () => {
+    const vencido = assinante("a", 1, Date.now() + 1_000);
+    const vigente = assinante("a", 1, Date.now() + 10 * canal.INTERVALO_REVALIDACAO_MS);
+    for (const item of [vencido, vigente]) await canal.assinarNotificacoes(item);
+    findMany.mockResolvedValue([{ id: "a", ativo: true, perfil: "ADMIN", versaoSessao: 1 }]);
+
+    await vi.advanceTimersByTimeAsync(canal.INTERVALO_REVALIDACAO_MS);
+
+    expect(vencido.encerrar).toHaveBeenCalledWith(true);
+    expect(vigente.encerrar).not.toHaveBeenCalled();
   });
 
   it("trata falha na revalidação como sessão expirada, como a checagem por stream fazia", async () => {

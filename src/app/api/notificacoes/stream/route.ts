@@ -39,6 +39,7 @@ export async function GET(request: Request) {
     removerAssinante = await assinarNotificacoes({
       usuarioId: ctx.usuarioId,
       versaoSessao: session.user.versaoSessao,
+      tokenExpiraEm: session.tokenExpiraEm ? session.tokenExpiraEm * 1000 : Infinity,
       aoSinal: (sinal) => aoSinal(sinal),
       encerrar: (sessaoExpirada) => encerrar(sessaoExpirada),
     });

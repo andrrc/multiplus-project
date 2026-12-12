@@ -16,6 +16,8 @@ export type SinalNotificacao = NonNullable<ReturnType<typeof sinalNotificacaoDoU
 export type AssinanteNotificacoes = {
   usuarioId: string;
   versaoSessao: number;
+  /** Vencimento do JWT (epoch em ms): depois dele o stream expira, mesmo com a conta válida no banco. */
+  tokenExpiraEm: number;
   aoSinal: (sinal: SinalNotificacao) => void;
   /** `sessaoExpirada` indica que o stream deve avisar o navegador antes de fechar. */
   encerrar: (sessaoExpirada: boolean) => void;
@@ -106,6 +108,10 @@ function conectar(): Promise<Client> {
 }
 
 async function revalidarSessoes() {
+  const agora = Date.now();
+  for (const assinantes of [...estado.assinantes.values()]) {
+    for (const assinante of [...assinantes]) if (agora >= assinante.tokenExpiraEm) assinante.encerrar(true);
+  }
   const ids = [...estado.assinantes.keys()];
   if (ids.length === 0) return;
   let usuarios: { id: string; ativo: boolean; perfil: string; versaoSessao: number }[];
