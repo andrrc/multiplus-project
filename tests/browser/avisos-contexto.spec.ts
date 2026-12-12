@@ -90,10 +90,10 @@ test("a administração vê o contexto, o trecho e 'Ver comprovantes' nos avisos
   await expect(doComentario.getByText(`“${COMENTARIO}”`)).toBeVisible();
   await expect(doComentario.getByRole("link", { name: "Abrir registro" })).toBeVisible();
 
-  // O pedido pendente com arquivo mostra "Ver comprovantes", no mesmo destino de antes; sem arquivo, continua "Abrir registro".
+  // O pedido pendente com arquivo mostra "Ver comprovantes"; sem arquivo, continua "Abrir registro". O destino é conferido no fim.
   const doPedido = page.getByRole("listitem").filter({ hasText: tituloPedido });
   await expect(doPedido.getByText(contexto, { exact: true })).toBeVisible();
-  await expect(doPedido.getByRole("link", { name: "Ver comprovantes" })).toHaveAttribute("href", urlDoPedido);
+  await expect(doPedido.getByRole("link", { name: "Ver comprovantes" })).toBeVisible();
   const semArquivo = page.getByRole("listitem").filter({ hasText: tituloSemComprovante });
   await expect(semArquivo.getByRole("link", { name: "Abrir registro" })).toBeVisible();
   await expect(semArquivo.getByRole("link", { name: "Ver comprovantes" })).toHaveCount(0);
@@ -107,6 +107,12 @@ test("a administração vê o contexto, o trecho e 'Ver comprovantes' nos avisos
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect(doComentario.getByText(contexto, { exact: true })).toBeVisible();
   expect(await semRolagemLateral(page), "avisos da administração no desktop").toBe(true);
+
+  // Abrir o aviso leva ao mesmo destino de antes e o marca como lido (protótipo colaborador-interno/08-avisos).
+  await doPedido.getByRole("link", { name: "Ver comprovantes" }).click();
+  await expect.poll(() => new URL(page.url()).pathname + new URL(page.url()).search + new URL(page.url()).hash).toBe(urlDoPedido);
+  expect((await db.notificacao.findFirst({ where: { titulo: tituloPedido } }))?.lida, "o aviso aberto fica lido").toBe(true);
+  expect((await db.notificacao.findFirst({ where: { titulo: tituloSemComprovante } }))?.lida, "o outro aviso continua não lido").toBe(false);
 });
 
 test("o externo vê o contexto e o botão 'Abrir', e nunca o trecho do comentário", async ({ page }) => {

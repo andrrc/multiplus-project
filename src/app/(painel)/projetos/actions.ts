@@ -560,9 +560,10 @@ async function avisarResultadoConclusao(
 ) {
   if (decisao.solicitanteId) void dispararEventoNotificacao(EventoNotificacao.CONCLUSAO_SOLICITADA, {
     titulo: aprovada ? "Conclusão confirmada" : "Conclusão não confirmada",
+    // Quem decidiu: a administração ou o colaborador interno que coordena o item (decisão delegada), pelo nome gravado no pedido.
     mensagem: aprovada
-      ? `A conclusão de ${decisao.tipo === "TAREFA" ? "tarefa" : "subtarefa"} ${decisao.titulo} foi confirmada pela Talita.`
-      : `A solicitação de conclusão de ${decisao.tipo === "TAREFA" ? "tarefa" : "subtarefa"} ${decisao.titulo} foi rejeitada.${decisao.solicitacao.comentarioDecisao ? ` Comentário: ${decisao.solicitacao.comentarioDecisao}` : ""}`,
+      ? `${decisao.solicitacao.decididoPorNome ?? "A administração"} confirmou a conclusão de ${decisao.tipo === "TAREFA" ? "tarefa" : "subtarefa"} ${decisao.titulo}.`
+      : `${decisao.solicitacao.decididoPorNome ?? "A administração"} não confirmou a conclusão de ${decisao.tipo === "TAREFA" ? "tarefa" : "subtarefa"} ${decisao.titulo}.${decisao.solicitacao.comentarioDecisao ? ` Comentário: ${decisao.solicitacao.comentarioDecisao}` : ""}`,
     url: `/minhas-tarefas/${decisao.tarefaId}`,
     entidadeId: decisao.solicitacao.id,
     alvo: { tipo: decisao.tipo, id: decisao.itemId },

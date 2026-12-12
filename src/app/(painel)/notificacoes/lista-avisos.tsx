@@ -3,12 +3,11 @@
  * Administradora (`/notificacoes`) e pela dos colaboradores (`/minhas-notificacoes`), que
  * mostram os mesmos avisos próprios do usuário.
  */
-import Link from "next/link";
 import type { ReactNode } from "react";
 import type { EventoNotificacao } from "@prisma/client";
 import { formatarDataHoraBrasilia } from "@/lib/datas";
-import { agruparAvisos } from "@/lib/avisos-agrupamento";
-import { JANELA_DOS_AVISOS_DIAS, type RotuloDoBotaoDoAviso } from "@/lib/avisos-contexto";
+import { agruparAvisos, quandoDoAviso } from "@/lib/avisos-agrupamento";
+import { JANELA_DOS_AVISOS_DIAS, mensagemSemMotivo, type ResultadoDaConclusao, type RotuloDoBotaoDoAviso } from "@/lib/avisos-contexto";
 import { AVISOS, EVENTOS_NA_ORDEM } from "@/lib/avisos-por-perfil";
 import { botaoDiscretoPequeno, botaoSecundarioPequeno } from "@/ui/botoes";
 import type { TipoItemCobravel } from "@/lib/cobranca-regras";
@@ -30,8 +29,11 @@ export type ItemAviso = {
   contexto?: string | null;
   /** Trecho do comentário (administração e interno), lido na hora; nunca gravado no aviso. */
   trecho?: string | null;
-  /** Rótulo do botão que abre o registro ("Abrir registro", "Ver comprovantes" ou, para o externo, "Abrir"). */
+  /** Rótulo do botão que abre o registro ("Abrir registro", "Ver comprovantes", "Conferir" ou, para o externo, "Abrir"). */
   rotuloAcao?: RotuloDoBotaoDoAviso;
+  /** Resposta ao pedido de conclusão (ícone verde ou vermelho) e, na rejeição, o motivo lido do pedido. */
+  resultado?: ResultadoDaConclusao | null;
+  motivo?: string | null;
   /** Só na escalada de item atrasado, para a administração, com o item aberto (Fase 6.1). */
   cobrar?: { tarefaId: string; tipo: TipoItemCobravel; itemId: string } | null;
 };
@@ -54,6 +56,12 @@ const ESTILO_EVENTO: Record<Exclude<EventoNotificacao, "RESUMO_MENSAL">, { icone
   COBRANCA: { icone: SVG(<><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.7 21a2 2 0 0 1-3.4 0" /></>), cores: "bg-ambar-cl text-ambar" },
   PROJETO_CONCLUIDO: { icone: SVG(<path d="m5 12 5 5 9-10" />), cores: "bg-verde-cl text-verde-esc" },
   PRAZO_VENCIDO: { icone: SVG(<><circle cx="12" cy="12" r="9" /><path d="M12 7v6M12 16.5h.01" /></>), cores: "bg-critico-cl text-critico" },
+};
+
+/** A resposta ao pedido de conclusão tem cor própria: confirmada em verde, não confirmada em vermelho (protótipo 08-avisos). */
+const ESTILO_RESULTADO: Record<ResultadoDaConclusao, { icone: ReactNode; cores: string }> = {
+  confirmada: { icone: SVG(<path d="m5 12 5 5 9-10" />), cores: "bg-verde-cl text-verde-esc" },
+  rejeitada: { icone: SVG(<><circle cx="12" cy="12" r="9" /><path d="m9 9 6 6M15 9l-6 6" /></>), cores: "bg-critico-cl text-critico" },
 };
 
 /** Nota do arquivamento: a caixa mostra só os últimos 90 dias, e nada é apagado (RF-039). */
@@ -82,7 +90,7 @@ export function ListaAvisos({ itens, filtrado }: { itens: ItemAviso[]; filtrado:
           <h2 className="border-t border-linha bg-cabecalho px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.04em] text-faint first:border-t-0">{periodo}</h2>
           <ul>
             {doPeriodo.map((item) => {
-              const estilo = ESTILO_EVENTO[item.evento === "RESUMO_MENSAL" ? "PROJETO_CONCLUIDO" : item.evento];
+              const estilo = item.resultado ? ESTILO_RESULTADO[item.resultado] : ESTILO_EVENTO[item.evento === "RESUMO_MENSAL" ? "PROJETO_CONCLUIDO" : item.evento];
               return (
                 <li key={item.id} className={`relative grid grid-cols-[36px_minmax(0,1fr)] gap-x-3.5 gap-y-2 border-t border-linha px-5 py-3.5 first:border-t-0 sm:grid-cols-[36px_minmax(0,1fr)_auto] sm:items-start ${item.lida ? "" : "bg-azul-cl/40"}`}>
                   {!item.lida && <span role="img" aria-label="Não lido" className="absolute left-2 top-7 size-[7px] rounded-full bg-azul" />}
@@ -90,13 +98,18 @@ export function ListaAvisos({ itens, filtrado }: { itens: ItemAviso[]; filtrado:
                   <div className="min-w-0">
                     <p className={`break-words text-[13px] ${item.lida ? "text-cinza" : "font-semibold text-ink"}`}>{ROTULO_EVENTO[item.evento]}</p>
                     <p className={`mt-0.5 break-words font-medium ${item.lida ? "text-cinza" : "text-ink"}`}>{item.titulo}</p>
-                    {item.contexto && <p className="mt-0.5 break-words text-xs text-faint">{item.contexto}</p>}
-                    <p className="mt-0.5 break-words text-sm text-cinza">{item.mensagem}</p>
+                    <p className="mt-0.5 break-words text-sm text-cinza">{mensagemSemMotivo(item.mensagem, item.motivo)}</p>
+                    {item.motivo && <blockquote className="mt-1.5 break-words border-l-[3px] border-linha-forte pl-2.5 text-sm text-cinza">“{item.motivo}”</blockquote>}
                     {item.trecho && <p className="mt-1.5 break-words rounded-cartao bg-papel px-3 py-2 text-sm text-cinza">“{item.trecho}”</p>}
-                    <p className="mt-1 text-xs tabular-nums text-faint"><time dateTime={item.criadaEm.toISOString()}>{formatarDataHoraBrasilia(item.criadaEm)}</time></p>
+                    {/* Contexto e hora curta na mesma linha, como no protótipo; a data completa fica no título da hora. */}
+                    <p className="mt-1 break-words text-xs text-faint">
+                      {item.contexto && <><span>{item.contexto}</span> · </>}
+                      <time dateTime={item.criadaEm.toISOString()} title={formatarDataHoraBrasilia(item.criadaEm)} className="tabular-nums">{quandoDoAviso(item.criadaEm)}</time>
+                    </p>
                   </div>
                   <div className="col-span-full flex flex-wrap items-center gap-1.5 sm:col-span-1 sm:col-start-3 sm:justify-end">
-                    {item.url && <Link href={item.url} className={botaoSecundarioPequeno}>{item.rotuloAcao ?? "Abrir registro"}</Link>}
+                    {/* Abrir passa pela rota que marca o aviso como lido e segue para o registro. Link comum: a rota responde com redirecionamento. */}
+                    {item.url && <a href={`/api/avisos/${item.id}/abrir`} className={botaoSecundarioPequeno}>{item.rotuloAcao ?? "Abrir registro"}</a>}
                     {item.cobrar && <BotaoCobrar pequeno tarefaId={item.cobrar.tarefaId} tipo={item.cobrar.tipo} itemId={item.cobrar.itemId} />}
                     <form action={(item.lida ? marcarNotificacaoNaoLidaAction : marcarNotificacaoLidaAction).bind(null, item.id)}>
                       <button className={botaoDiscretoPequeno}>{item.lida ? "Marcar como não lido" : "Marcar como lido"}</button>
@@ -112,19 +125,4 @@ export function ListaAvisos({ itens, filtrado }: { itens: ItemAviso[]; filtrado:
     <NotaDoArquivamento />
     </>
   );
-}
-
-/** Opções do seletor de tipo, na ordem em que os tipos são declarados. */
-export const OPCOES_TIPO_AVISO = EVENTOS_NA_ORDEM.filter((evento) => !AVISOS[evento].somenteEmail)
-  .map((valor) => ({ valor, rotulo: ROTULO_EVENTO[valor] }));
-
-/**
- * Aplica os filtros da URL (`lidos=nao` e `tipo=<evento>`). Valores desconhecidos são ignorados
- * em vez de esvaziar a lista; as contagens dos botões usam sempre a lista inteira.
- */
-export function filtrarAvisos(itens: ItemAviso[], parametros: { lidos?: string | string[]; tipo?: string | string[] }) {
-  const apenasNaoLidos = parametros.lidos === "nao";
-  const tipo = OPCOES_TIPO_AVISO.find((opcao) => opcao.valor === parametros.tipo)?.valor ?? "";
-  const visiveis = itens.filter((item) => (!apenasNaoLidos || !item.lida) && (!tipo || item.evento === tipo));
-  return { visiveis, apenasNaoLidos, tipo, filtrado: apenasNaoLidos || tipo !== "" };
 }

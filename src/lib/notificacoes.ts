@@ -6,7 +6,8 @@ import { enviarEmail } from "@/lib/email";
 import { renderTemplateMencaoComentario, renderTemplateNotificacao } from "@/lib/email-templates";
 import { rotaDoRegistroParaPerfil } from "@/lib/notificacoes-rotas";
 import {
-  inicioDaJanelaDosAvisos, linhaDeContexto, cortarTrecho, perfilVeTrechoDoComentario, rotuloDoBotaoDoAviso,
+  inicioDaJanelaDosAvisos, linhaDeContexto, cortarTrecho, perfilVeTrechoDoComentario, rotuloDoBotaoDoAviso, resultadoDaConclusao,
+  type ResultadoDaConclusao,
   type AlvoDoAviso, type RotuloDoBotaoDoAviso,
 } from "@/lib/avisos-contexto";
 import { calcularDiasRestantes, dataDeHojeEmSaoPaulo } from "@/lib/datas";
@@ -468,6 +469,9 @@ export type AvisoComContexto = Notificacao & {
   rotuloAcao: RotuloDoBotaoDoAviso;
   /** Escalada de item atrasado, para a administração, com o item ainda aberto: o aviso mostra "Cobrar responsável". */
   cobrar: { tarefaId: string; tipo: TipoItemCobravel; itemId: string } | null;
+  /** Resposta ao pedido de conclusão de quem lê: confirmada ou não, com o motivo lido do pedido (sob o RLS, só o de quem pediu). */
+  resultado: ResultadoDaConclusao | null;
+  motivo: string | null;
 };
 
 /**
@@ -511,6 +515,13 @@ async function anexarContexto(tx: Prisma.TransactionClient, perfil: Perfil, avis
     })
     : [];
 
+  // Motivo da rejeição: lido do pedido na hora, como o trecho do comentário. Quem pediu lê o próprio pedido pelo RLS.
+  const idsRejeitados = [...new Set(avisos.filter((a) => resultadoDaConclusao(a.evento, a.dedupeKey) === "rejeitada" && a.entidadeId).map((a) => a.entidadeId as string))];
+  const decisoes = idsRejeitados.length > 0
+    ? await tx.solicitacaoConclusao.findMany({ where: { id: { in: idsRejeitados } }, select: { id: true, comentarioDecisao: true } })
+    : [];
+  const motivoDoPedido = new Map(decisoes.map((d) => [d.id, d.comentarioDecisao]));
+
   const tarefaPorId = new Map(tarefas.map((t) => [t.id, t]));
   const tarefaDaSubtarefa = new Map(subtarefas.map((s) => [s.id, s.tarefaId]));
   const subtarefaPorId = new Map(subtarefas.map((s) => [s.id, s]));
@@ -546,6 +557,7 @@ async function anexarContexto(tx: Prisma.TransactionClient, perfil: Perfil, avis
       : undefined;
     const projeto = projetoId ? projetoPorId.get(projetoId) : undefined;
     const texto = aviso.evento === "NOVO_COMENTARIO" && aviso.entidadeId ? textoDoComentario.get(aviso.entidadeId) : undefined;
+    const resultado = resultadoDaConclusao(aviso.evento, aviso.dedupeKey);
     return {
       ...aviso,
       contexto: linhaDeContexto(projeto ? clientePorId.get(projeto.clienteId) : null, projeto?.nome),
@@ -556,7 +568,22 @@ async function anexarContexto(tx: Prisma.TransactionClient, perfil: Perfil, avis
         pedidoPendenteComArquivos: Boolean(aviso.entidadeId && pedidosComArquivos.has(aviso.entidadeId)),
       }),
       cobrar: cobrarDoAviso(aviso),
+      resultado,
+      motivo: resultado === "rejeitada" && aviso.entidadeId ? motivoDoPedido.get(aviso.entidadeId)?.trim() || null : null,
     };
+  });
+}
+
+/**
+ * Abre um aviso próprio: marca como lido e devolve o endereço gravado nele. Aviso de outra conta, ou inexistente, não muda nada e
+ * volta sem endereço (a rota manda para a caixa).
+ */
+export async function abrirNotificacao(ctx: ContextoUsuario, id: string): Promise<string | null> {
+  return comContextoDeUsuario(ctx, async (tx) => {
+    const aviso = await tx.notificacao.findFirst({ where: { id, usuarioId: ctx.usuarioId }, select: { url: true } });
+    if (!aviso) return null;
+    await tx.notificacao.updateMany({ where: { id, usuarioId: ctx.usuarioId }, data: { lida: true } });
+    return aviso.url;
   });
 }
 

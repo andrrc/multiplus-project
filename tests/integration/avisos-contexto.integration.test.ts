@@ -5,7 +5,7 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { enviarEmail } from "@/lib/email";
-import { contarNotificacoesNaoLidas, dispararEventoNotificacao, listarNotificacoes } from "@/lib/notificacoes";
+import { abrirNotificacao, contarNotificacoesNaoLidas, dispararEventoNotificacao, listarNotificacoes } from "@/lib/notificacoes";
 import { cancelarSolicitacaoConclusao, decidirSolicitacaoConclusao } from "@/lib/projetos-tarefas";
 import { ownerDb, limparFixtures, fecharConexoes, type ContextoUsuario } from "./setup/helpers";
 
@@ -236,12 +236,12 @@ describe("Ver comprovantes", () => {
   const avisoDoPedido = (ctx: ContextoUsuario, envioId: string, tarefaDoPedido: string) =>
     aviso(ctx, { evento: "CONCLUSAO_SOLICITADA", entidadeId: envioId, alvoTipo: "TAREFA", alvoId: tarefaDoPedido });
 
-  it("pedido pendente com arquivos: a administração e o interno veem 'Ver comprovantes'", async () => {
+  it("pedido pendente com arquivos: a administração vê 'Ver comprovantes' e o interno, 'Conferir'", async () => {
     const { envio, tarefaDoPedido } = await pedido({ arquivos: 2 });
     await avisoDoPedido(admin, envio.id, tarefaDoPedido);
     await avisoDoPedido(interno, envio.id, tarefaDoPedido);
     expect((await unico(admin)).rotuloAcao).toBe("Ver comprovantes");
-    expect((await unico(interno)).rotuloAcao).toBe("Ver comprovantes");
+    expect((await unico(interno)).rotuloAcao).toBe("Conferir");
   });
 
   it("pedido pendente sem arquivos continua 'Abrir registro'", async () => {
@@ -275,6 +275,69 @@ describe("Ver comprovantes", () => {
     expect((await caixa(externo)).map((item) => item.rotuloAcao)).toEqual(["Abrir", "Abrir"]);
     await avisoDoPedido(clienteDoPortal, envio.id, tarefaDoPedido);
     expect((await unico(clienteDoPortal)).rotuloAcao).toBe("Abrir registro");
+  });
+
+  /** O aviso de resposta, como `avisarResultadoConclusao` grava: id do pedido e a decisão na chave de deduplicação. */
+  const avisoDaResposta = (ctx: ContextoUsuario, envioId: string, tarefaDoPedido: string, chave: "aprovada" | "rejeitada") =>
+    ownerDb.notificacao.create({ data: {
+      usuarioId: ctx.usuarioId, evento: "CONCLUSAO_SOLICITADA", titulo: "Resposta", url: "/minhas-tarefas",
+      mensagem: chave === "rejeitada" ? "Admin não confirmou a conclusão de tarefa X. Comentário: Falta a assinatura." : "Admin confirmou a conclusão de tarefa X.",
+      entidadeId: envioId, alvoTipo: "TAREFA", alvoId: tarefaDoPedido, dedupeKey: `solicitacao-conclusao:${envioId}:${chave}`,
+    } });
+
+  it("a resposta rejeitada traz o resultado e o motivo, lido do pedido por quem pediu; a confirmada, só o resultado", async () => {
+    const rejeitado = await pedido({ arquivos: 0 });
+    await decidir(rejeitado.envio.id, "REJEITADA");
+    await avisoDaResposta(externo, rejeitado.envio.id, rejeitado.tarefaDoPedido, "rejeitada");
+    const recusa = await unico(externo);
+    expect(recusa.resultado).toBe("rejeitada");
+    expect(recusa.motivo).toBe("Falta a assinatura.");
+
+    await ownerDb.notificacao.deleteMany();
+    const aprovado = await pedido({ arquivos: 0 });
+    await decidir(aprovado.envio.id, "APROVADA");
+    await avisoDaResposta(externo, aprovado.envio.id, aprovado.tarefaDoPedido, "aprovada");
+    const confirmacao = await unico(externo);
+    expect(confirmacao.resultado).toBe("confirmada");
+    expect(confirmacao.motivo).toBeNull();
+  });
+
+  it("quem não lê o pedido pelo RLS (interno de outro projeto) vê o resultado, mas não o motivo", async () => {
+    const rejeitado = await pedido({ arquivos: 0 });
+    await decidir(rejeitado.envio.id, "REJEITADA");
+    await avisoDaResposta(internoAlheio, rejeitado.envio.id, rejeitado.tarefaDoPedido, "rejeitada");
+    const item = await unico(internoAlheio);
+    expect(item.resultado).toBe("rejeitada");
+    expect(item.motivo).toBeNull();
+  });
+
+  it("aviso de pedido ainda pendente não tem resultado nem motivo", async () => {
+    const { envio, tarefaDoPedido } = await pedido({ arquivos: 1 });
+    await avisoDoPedido(interno, envio.id, tarefaDoPedido);
+    const item = await unico(interno);
+    expect(item.resultado).toBeNull();
+    expect(item.motivo).toBeNull();
+  });
+});
+
+describe("abrir o aviso marca como lido", () => {
+  it("o próprio aviso é marcado e devolve o endereço gravado", async () => {
+    const proprio = await aviso(interno);
+    const outro = await aviso(interno, { titulo: "Outro aviso" });
+    expect(await abrirNotificacao(interno, proprio.id)).toBe("/minhas-tarefas");
+    expect((await ownerDb.notificacao.findUniqueOrThrow({ where: { id: proprio.id } })).lida).toBe(true);
+    expect((await ownerDb.notificacao.findUniqueOrThrow({ where: { id: outro.id } })).lida).toBe(false);
+  });
+
+  it("o aviso de outra pessoa não é marcado nem revela o endereço", async () => {
+    const doAdmin = await aviso(admin);
+    expect(await abrirNotificacao(interno, doAdmin.id)).toBeNull();
+    expect(await abrirNotificacao(externo, doAdmin.id)).toBeNull();
+    expect((await ownerDb.notificacao.findUniqueOrThrow({ where: { id: doAdmin.id } })).lida).toBe(false);
+  });
+
+  it("id inexistente devolve nada", async () => {
+    expect(await abrirNotificacao(interno, "00000000-0000-0000-0000-000000000000")).toBeNull();
   });
 });
 

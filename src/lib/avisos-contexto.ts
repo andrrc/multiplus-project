@@ -55,15 +55,44 @@ export function perfilVeTrechoDoComentario(perfil: Perfil): boolean {
   return perfil === "ADMIN" || perfil === "ADMIN_INTERNO";
 }
 
-export type RotuloDoBotaoDoAviso = "Abrir registro" | "Ver comprovantes" | "Abrir";
+export type RotuloDoBotaoDoAviso = "Abrir registro" | "Ver comprovantes" | "Conferir" | "Abrir";
 
 /**
- * Rótulo do botão que abre o registro. O externo vê "Abrir"; a administração e o interno veem "Ver comprovantes" no pedido de
- * conclusão ainda pendente que tem arquivos; nos demais avisos, "Abrir registro". O destino do botão não muda.
+ * Rótulo do botão que abre o registro. O externo vê "Abrir"; no pedido de conclusão ainda pendente que tem arquivos, a administração
+ * vê "Ver comprovantes" e o interno, "Conferir" (protótipos `10-avisos` e `colaborador-interno/08-avisos`); nos demais avisos,
+ * "Abrir registro". O destino do botão não muda.
  */
 export function rotuloDoBotaoDoAviso(dados: { evento: EventoNotificacao; perfil: Perfil; pedidoPendenteComArquivos: boolean }): RotuloDoBotaoDoAviso {
   if (dados.perfil === "ADMIN_EXTERNO") return "Abrir";
-  if (dados.evento === "CONCLUSAO_SOLICITADA" && dados.pedidoPendenteComArquivos &&
-      (dados.perfil === "ADMIN" || dados.perfil === "ADMIN_INTERNO")) return "Ver comprovantes";
+  if (dados.evento === "CONCLUSAO_SOLICITADA" && dados.pedidoPendenteComArquivos) {
+    if (dados.perfil === "ADMIN") return "Ver comprovantes";
+    if (dados.perfil === "ADMIN_INTERNO") return "Conferir";
+  }
   return "Abrir registro";
+}
+
+/** Resultado do pedido de conclusão, no aviso que responde a quem pediu. A chave de deduplicação é a gravada na decisão. */
+export type ResultadoDaConclusao = "confirmada" | "rejeitada";
+
+export function resultadoDaConclusao(evento: EventoNotificacao, dedupeKey: string | null | undefined): ResultadoDaConclusao | null {
+  if (evento !== "CONCLUSAO_SOLICITADA" || !dedupeKey) return null;
+  const fim = /^solicitacao-conclusao:[^:]+:(aprovada|rejeitada)$/.exec(dedupeKey)?.[1];
+  return fim === "aprovada" ? "confirmada" : fim === "rejeitada" ? "rejeitada" : null;
+}
+
+/**
+ * O aviso de rejeição guarda o motivo no fim da mensagem (o e-mail precisa dele). Na caixa o motivo sai em citação, lido do pedido,
+ * então a mensagem é mostrada sem esse final; se o texto gravado não termina com ele, fica como está.
+ */
+export function mensagemSemMotivo(mensagem: string, motivo: string | null | undefined): string {
+  const final = motivo ? ` Comentário: ${motivo}` : "";
+  return final && mensagem.endsWith(final) ? mensagem.slice(0, -final.length) : mensagem;
+}
+
+/**
+ * Destino ao abrir um aviso: só caminhos do próprio sistema ("/..."), nunca outro domínio (`//`, `/\\`, `http:`). Fora disso, a
+ * caixa de avisos de quem abriu.
+ */
+export function destinoDoAviso(url: string | null | undefined, caixa: string): string {
+  return url && url.startsWith("/") && !url.startsWith("//") && !url.startsWith("/\\") ? url : caixa;
 }

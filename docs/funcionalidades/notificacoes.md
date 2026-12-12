@@ -65,6 +65,18 @@ As caixas de notificações são apresentadas como **Avisos** no menu e no títu
 - **Contexto de cada aviso (Fase 4b-2, desde 03/12/2026):** abaixo do título, "Cliente · Projeto"; nos avisos de comentário e menção, o trecho do comentário (até 140 caracteres, só para administração e interno);
   no pedido de conclusão ainda pendente com arquivos, o botão passa a se chamar "Ver comprovantes" (mesmo destino). O externo vê o botão como "Abrir". Tudo é lido na hora, com o acesso de quem abre a caixa:
   quem perde o acesso ao item deixa de ver os nomes. A caixa mostra só os **últimos 90 dias**, com uma nota na página; nada é apagado e o histórico de cada registro continua inteiro.
+- **Caixa alinhada ao protótipo `colaborador-interno/08-avisos` (desde 12/12/2026, nas duas caixas):**
+  - no pedido pendente com arquivos, o interno vê "Conferir" (a administração continua com "Ver comprovantes");
+  - a resposta ao pedido de conclusão tem ícone próprio: verde quando confirmada, vermelho quando não. Na recusa, o motivo
+    aparece em citação, lido do pedido na hora (só quem lê o pedido pelo RLS o vê), e sai do fim da mensagem;
+  - a mensagem da resposta diz quem decidiu ("<nome> confirmou a conclusão de …", "<nome> não confirmou …"), pelo
+    `decididoPorNome` do pedido, no lugar do "pela Talita" fixo. Os avisos antigos mantêm o texto gravado;
+  - o seletor "Tipo de aviso" lista só os tipos que o perfil recebe na caixa, e um `tipo` de fora na URL é ignorado;
+  - contexto e hora curta na mesma linha: hora em Hoje e Ontem ("14:20"), dia em Esta semana ("qua, 09/12") e data em
+    Anteriores ("29/11", com o ano quando é outro). A data e a hora completas ficam no título da hora;
+  - **abrir um aviso o marca como lido**: o botão passa pela rota `GET /api/avisos/<id>/abrir`, que marca só o aviso da
+    própria conta e redireciona ao endereço gravado, se for um caminho do sistema (senão, à caixa). Abrir a central continua
+    sem marcar nada.
 - Em telas estreitas, o texto do aviso e a data ocupam linhas próprias quando necessário.
 - O atalho "Preferências" abre Configurações para ADMIN e o quadro "Avisos que você recebe" em Meu perfil para os colaboradores.
 
@@ -77,7 +89,8 @@ As caixas de notificações são apresentadas como **Avisos** no menu e no títu
 - **Funções:** `listarNotificacoes` (últimas 50 dos últimos 90 dias, já com contexto), `contarNotificacoesNaoLidas`,
   `marcarNotificacaoLida` e `marcarTodasNotificacoesLidas`.
 - **Alvo do aviso:** as colunas `alvoTipo` (PROJETO, TAREFA ou SUBTAREFA) e `alvoId` guardam só o id do item (sem chave estrangeira); os disparos passam `alvo` em `DadosEvento`. Os avisos anteriores à 4b-2 ficam sem alvo e sem linha de contexto. A CHECK `notificacoes_alvo_completo` exige os dois ou nenhum.
-- **Contexto:** `anexarContexto` (em `src/lib/notificacoes.ts`) resolve subtarefa → tarefa → projeto → cliente em consultas em lote, na transação de quem lê; linha ausente é ignorada. Regras puras (janela, trecho, linha de contexto, rótulo do botão) em `src/lib/avisos-contexto.ts`.
+- **Contexto:** `anexarContexto` (em `src/lib/notificacoes.ts`) resolve subtarefa → tarefa → projeto → cliente em consultas em lote, na transação de quem lê; linha ausente é ignorada. Regras puras (janela, trecho, linha de contexto, rótulo do botão, resultado da conclusão pela `dedupeKey`, motivo fora da mensagem e destino seguro) em `src/lib/avisos-contexto.ts`; hora curta (`quandoDoAviso`) em `src/lib/avisos-agrupamento.ts`; tipos do filtro por perfil em `src/lib/avisos-filtro.ts`.
+- **Abrir:** `abrirNotificacao` (em `src/lib/notificacoes.ts`) lê e marca o aviso filtrando por `usuarioId`, na transação de quem abre; a rota `src/app/api/avisos/[id]/abrir/route.ts` responde 303 com `Location` relativo (sem sessão, `/login`).
 
 ### N7. Toasts em tempo real
 
@@ -213,6 +226,7 @@ item, prazo, marco da régua e destinatário, e não é acessível pela role `mu
 
 | Data | Commit | Alteração |
 |---|---|---|
+| 2026-12-12 | este commit | Caixa de avisos alinhada ao protótipo `colaborador-interno/08-avisos`: "Conferir" para o interno, ícone e motivo da resposta ao pedido de conclusão, nome de quem decidiu na mensagem, tipos do filtro por perfil, hora curta e abrir o aviso marca como lido. Sem dado nem permissão novos. |
 | 2026-12-10 | este commit | Nenhum e-mail sai para endereços `.invalid` (domínio reservado dos usuários dos cenários de teste); o aviso no sino continua. |
 | 2026-12-04 | 8d006f9 | Fase 5.3b-1: o aviso de novo comentário só vai ao cliente quando o comentário está marcado "Visível ao cliente". |
 | 2026-12-03 | este commit | Fase 6.2. Resumo mensal por e-mail, preferências por perfil, histórico por empresa e entrega por conta. |

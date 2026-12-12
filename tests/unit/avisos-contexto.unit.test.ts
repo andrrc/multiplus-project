@@ -99,10 +99,10 @@ describe("avisos com contexto: quem vê o trecho do comentário", () => {
 });
 
 describe("avisos com contexto: rótulo do botão", () => {
-  it("pedido de conclusão pendente com arquivos vira 'Ver comprovantes' para a administração e o interno", () => {
+  it("pedido de conclusão pendente com arquivos vira 'Ver comprovantes' para a administração e 'Conferir' para o interno", () => {
     const base = { evento: "CONCLUSAO_SOLICITADA" as const, pedidoPendenteComArquivos: true };
     expect(rotuloDoBotaoDoAviso({ ...base, perfil: "ADMIN" })).toBe("Ver comprovantes");
-    expect(rotuloDoBotaoDoAviso({ ...base, perfil: "ADMIN_INTERNO" })).toBe("Ver comprovantes");
+    expect(rotuloDoBotaoDoAviso({ ...base, perfil: "ADMIN_INTERNO" })).toBe("Conferir");
   });
 
   it("sem arquivos, já decidido ou de outro tipo, continua 'Abrir registro'", () => {

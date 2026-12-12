@@ -7,13 +7,15 @@ import { exigirAcessoARota } from "@/server/auth/contexto";
 import { botaoDiscreto, botaoSecundario } from "@/ui/botoes";
 import { marcarTodasNotificacoesLidasAction } from "../notificacoes/actions";
 import { FiltrosAvisos } from "../notificacoes/filtros-avisos";
-import { filtrarAvisos, ListaAvisos, OPCOES_TIPO_AVISO } from "../notificacoes/lista-avisos";
+import { filtrarAvisos, opcoesTipoAviso } from "@/lib/avisos-filtro";
+import { ListaAvisos } from "../notificacoes/lista-avisos";
 
 export default async function MinhasNotificacoesPage({ searchParams }: { searchParams: Promise<{ lidos?: string | string[]; tipo?: string | string[] }> }) {
   const ctx = await exigirAcessoARota("/minhas-notificacoes");
   const parametros = await searchParams;
   const { itens, naoLidas } = await listarNotificacoes(ctx);
-  const { visiveis, apenasNaoLidos, tipo, filtrado } = filtrarAvisos(itens, parametros);
+  const opcoesTipo = opcoesTipoAviso(ctx.perfil);
+  const { visiveis, apenasNaoLidos, tipo, filtrado } = filtrarAvisos(itens, parametros, opcoesTipo);
 
   return <div className="w-full max-w-[900px]">
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
@@ -29,7 +31,7 @@ export default async function MinhasNotificacoesPage({ searchParams }: { searchP
       rota="/minhas-notificacoes"
       apenasNaoLidosInicial={apenasNaoLidos}
       tipoInicial={tipo}
-      opcoesTipo={OPCOES_TIPO_AVISO}
+      opcoesTipo={opcoesTipo}
       totalTodos={itens.length}
       totalNaoLidos={naoLidas}
     />
