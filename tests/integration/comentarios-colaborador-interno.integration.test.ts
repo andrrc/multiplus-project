@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { carregarComentariosDasSubtarefas, criarComentario, listarComentarios, listarUsuariosMencionaveis } from "@/lib/comentarios";
+import { carregarComentariosDasSubtarefas, criarComentario, listarComentarios, listarComentariosRecentes, listarUsuariosMencionaveis } from "@/lib/comentarios";
 import { comoUsuario, ownerDb, limparFixtures, fecharConexoes, type ContextoUsuario } from "./setup/helpers";
 
 let projetoId: string;
@@ -117,5 +117,24 @@ describe("comentários do colaborador interno nos níveis da tarefa e do projeto
     }
     expect((await carregarComentariosDasSubtarefas(admin, [outraSubtarefaId])).porSubtarefa.get(outraSubtarefaId)?.map((c) => c.texto)).toEqual(["Primeiro, @interno.", "Segundo."]);
     expect(await carregarComentariosDasSubtarefas(admin, [])).toEqual({ porSubtarefa: new Map(), usuariosMencionaveis: [] });
+  });
+});
+
+describe("comentários recentes da linha do tempo", () => {
+  it("lê só os mais novos, com autor, e conta o total que a RLS deixa ler", async () => {
+    const todos = await listarComentarios(admin, { tarefaId });
+    expect(todos.length).toBeGreaterThan(2);
+    const maisNovos = [...todos].sort((a, b) => b.criadoEm.getTime() - a.criadoEm.getTime() || (a.id < b.id ? 1 : -1)).slice(0, 2);
+    const recentes = await listarComentariosRecentes(admin, { tarefaId }, 2);
+    expect(recentes.total).toBe(todos.length);
+    expect(recentes.comentarios).toEqual(maisNovos);
+
+    const semCorte = await listarComentariosRecentes(interno, { tarefaId }, 300);
+    expect(semCorte.total).toBe(semCorte.comentarios.length);
+    expect(semCorte.comentarios.map((c) => c.id).sort()).toEqual((await listarComentarios(interno, { tarefaId })).map((c) => c.id).sort());
+
+    for (const ctx of [internoAlheio, externo, cliente]) {
+      expect(await listarComentariosRecentes(ctx, { tarefaId }, 2), `recentes para ${ctx.perfil}`).toEqual({ comentarios: [], total: 0 });
+    }
   });
 });

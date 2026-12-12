@@ -55,18 +55,20 @@ export function limiteDaLinha(valor: string | undefined): number {
 
 /**
  * Junta comentários e eventos do mais novo para o mais antigo (empate: id maior primeiro), aplica o filtro e corta no limite.
- * `total` conta tudo o que o filtro deixa passar, para a tela dizer quantos faltam.
+ * `total` conta tudo o que o filtro deixa passar, para a tela dizer quantos faltam. Quando só os comentários mais novos
+ * foram lidos, `totalDeComentarios` informa quantos existem ao todo.
  */
 export function juntarLinhaDoTempo<C extends { id: string; criadoEm: Date }>(
   comentarios: C[],
   eventos: EventoDaLinha[],
-  { filtro = "tudo", limite = LIMITE_INICIAL_DA_LINHA }: { filtro?: FiltroDaLinha; limite?: number } = {},
+  { filtro = "tudo", limite = LIMITE_INICIAL_DA_LINHA, totalDeComentarios = comentarios.length }: { filtro?: FiltroDaLinha; limite?: number; totalDeComentarios?: number } = {},
 ): { itens: ItemDaLinha<C>[]; total: number; temMais: boolean } {
   const itens: ItemDaLinha<C>[] = [];
   if (filtro !== "historico") for (const comentario of comentarios) itens.push({ tipo: "COMENTARIO", id: comentario.id, criadoEm: comentario.criadoEm, comentario });
   if (filtro !== "comentarios") for (const evento of eventos) itens.push({ tipo: "EVENTO", id: evento.id, criadoEm: evento.criadoEm, evento });
   itens.sort((a, b) => b.criadoEm.getTime() - a.criadoEm.getTime() || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
-  return { itens: itens.slice(0, limite), total: itens.length, temMais: itens.length > limite };
+  const total = (filtro !== "historico" ? totalDeComentarios : 0) + (filtro !== "comentarios" ? eventos.length : 0);
+  return { itens: itens.slice(0, limite), total, temMais: total > limite };
 }
 
 const ROTULOS_DO_HISTORICO: Record<string, string> = {
