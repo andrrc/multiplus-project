@@ -13,12 +13,13 @@ export async function listarEtiquetasGerenciadas(ctx: ContextoUsuario) {
   // Ações de gestão do catálogo são restritas ao perfil administrador.
   exigirAdministrador(ctx);
   return comContextoDeUsuario(ctx, async (tx) => {
-    // A contagem é agregada no banco: uma linha por nome, cada subtarefa contada uma vez por nome.
+    // A contagem é agregada no banco por nome exato; a caixa é normalizada em JS, como no catálogo,
+    // porque o lower() do Postgres depende do locale e pode divergir de toLocaleLowerCase (ex.: sigma final).
     const [etiquetas, contagens] = await Promise.all([
       tx.etiqueta.findMany({ orderBy: { nome: "asc" }, select: { id: true, nome: true, cor: true, criadoEm: true } }),
-      tx.$queryRaw<Array<{ nome: string; quantidade: number }>>`SELECT lower(e.nome) AS nome, count(DISTINCT s.id)::int AS quantidade FROM "subtarefas" s CROSS JOIN LATERAL unnest(s."etiquetas") AS e(nome) GROUP BY 1`,
+      tx.$queryRaw<Array<{ nome: string; quantidade: number }>>`SELECT e.nome, count(DISTINCT s.id)::int AS quantidade FROM "subtarefas" s CROSS JOIN LATERAL unnest(s."etiquetas") AS e(nome) GROUP BY 1`,
     ]);
-    // Reaplica a normalização de caixa do catálogo sobre as poucas linhas agregadas.
+    // A gravação já deduplica por caixa dentro da subtarefa, então somar variantes não conta a mesma subtarefa duas vezes.
     const usos = new Map<string, number>();
     for (const { nome, quantidade } of contagens) {
       const chave = nome.toLocaleLowerCase("pt-BR");
