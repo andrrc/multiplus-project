@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { Prisma, PrismaClient } from "@prisma/client";
 import type { Perfil } from "@prisma/client";
 
@@ -36,15 +37,17 @@ export type ContextoUsuario = {
   somenteLeitura?: true;
 };
 
-/**
- * Executa `fn` numa transação com `app.usuario_id`/`app.perfil` setados via
- * `set_config(..., true)` (equivalente a SET LOCAL, mas parametrizável —
- * evita concatenar valores direto no SQL). As políticas de RLS do Postgres
- * leem essas duas variáveis para decidir o que cada perfil enxerga/altera.
- */
-export function comContextoDeUsuario<T>(
+type TransacaoCompartilhada = { chave: string; tx: Prisma.TransactionClient; aberta: boolean };
+
+/** Transação aberta por `comTransacaoCompartilhada`, visível às chamadas feitas dentro dela (inclusive em `Promise.all`). */
+const transacaoCompartilhada = new AsyncLocalStorage<TransacaoCompartilhada>();
+
+const chaveDoContexto = (ctx: ContextoUsuario) => `${ctx.usuarioId}|${ctx.perfil}|${ctx.somenteLeitura ? "leitura" : "escrita"}`;
+
+function abrirTransacao<T>(
   ctx: ContextoUsuario,
   fn: (tx: Prisma.TransactionClient) => Promise<T>,
+  compartilhar: boolean,
 ): Promise<T> {
   return prismaApp.$transaction(
     async (tx) => {
@@ -52,11 +55,47 @@ export function comContextoDeUsuario<T>(
       if (ctx.somenteLeitura) await tx.$executeRawUnsafe("SET TRANSACTION READ ONLY");
       await tx.$executeRaw`SELECT set_config('app.usuario_id', ${ctx.usuarioId}, true)`;
       await tx.$executeRaw`SELECT set_config('app.perfil', ${ctx.perfil}, true)`;
-      return fn(tx);
+      if (!compartilhar) return fn(tx);
+      const estado: TransacaoCompartilhada = { chave: chaveDoContexto(ctx), tx, aberta: true };
+      try {
+        return await transacaoCompartilhada.run(estado, () => fn(tx));
+      } finally {
+        // Algo disparado lá dentro e que termine depois do COMMIT abre a própria transação, em vez de usar uma já fechada.
+        estado.aberta = false;
+      }
     },
     // Padrão do Prisma (maxWait 2s) estoura fácil em dev com Turbopack compilando a
     // rota na hora (bloqueia a thread JS o suficiente pra perder a janela de espera
     // por uma conexão livre do pool) — não é sinal de pool esgotado de verdade.
     { maxWait: 10_000, timeout: 10_000 },
   );
+}
+
+/**
+ * Executa `fn` numa transação com `app.usuario_id`/`app.perfil` setados via
+ * `set_config(..., true)` (equivalente a SET LOCAL, mas parametrizável —
+ * evita concatenar valores direto no SQL). As políticas de RLS do Postgres
+ * leem essas duas variáveis para decidir o que cada perfil enxerga/altera.
+ *
+ * Dentro de `comTransacaoCompartilhada` com o mesmo contexto, reaproveita a transação dela em vez de abrir outra.
+ */
+export function comContextoDeUsuario<T>(
+  ctx: ContextoUsuario,
+  fn: (tx: Prisma.TransactionClient) => Promise<T>,
+): Promise<T> {
+  const atual = transacaoCompartilhada.getStore();
+  if (atual?.aberta && atual.chave === chaveDoContexto(ctx)) return fn(atual.tx);
+  return abrirTransacao(ctx, fn, false);
+}
+
+/**
+ * Abre uma transação com o contexto do usuário e faz toda chamada a `comContextoDeUsuario` com o mesmo contexto, feita
+ * dentro de `fn`, usar essa mesma transação: um BEGIN, um par de `set_config` e um COMMIT para várias leituras de `src/lib`,
+ * numa conexão só do pool. A RLS é a mesma, porque o contexto é o mesmo. Feita para leituras de página: um erro de SQL em
+ * qualquer uma delas desfaz a transação inteira, então não envolver aqui chamadas que capturam erro do banco e seguem adiante.
+ */
+export function comTransacaoCompartilhada<T>(ctx: ContextoUsuario, fn: () => Promise<T>): Promise<T> {
+  const atual = transacaoCompartilhada.getStore();
+  if (atual?.aberta && atual.chave === chaveDoContexto(ctx)) return fn();
+  return abrirTransacao(ctx, () => fn(), true);
 }

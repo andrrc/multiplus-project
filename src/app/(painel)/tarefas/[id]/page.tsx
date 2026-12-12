@@ -7,6 +7,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { exigirAcessoARota } from "@/server/auth/contexto";
+import { comTransacaoCompartilhada } from "@/lib/prisma-app";
 import { buscarTarefa, listarEnviosDaTarefa, listarPessoasParaProjeto } from "@/lib/projetos-tarefas";
 import { listarQuemAcessaTarefa } from "@/lib/acesso-projeto";
 import { proximaOcorrenciaDaTarefa } from "@/lib/regras-projetos-tarefas";
@@ -87,19 +88,26 @@ export default async function TarefaDetalhePage({ params, searchParams }: { para
   const ctx = await exigirAcessoARota("/tarefas");
   const { id } = await params;
   const { subtarefa: subtarefaSelecionada, linha, limite } = await searchParams;
-  const t = await buscarTarefa(ctx, id, true);
-  if (!t) notFound();
-  const subtarefasComComentarios = t.ativo ? t.subtarefas.filter((s) => s.ativo).map((s) => s.id) : [];
-  const [{ pessoas, usuarios }, catalogoEtiquetas, limites, envios, pedidosPrazo, mensagens, quemAcessa, comentarios] = await Promise.all([
-    listarPessoasParaProjeto(ctx, t.projeto.clienteId),
-    listarEtiquetas(ctx),
-    buscarLimitesSemaforo(ctx),
-    listarEnviosDaTarefa(ctx, id),
-    carregarPedidosPrazo(ctx, id, t.subtarefas.map((s) => s.id)),
-    carregarMensagens(ctx, id, t.subtarefas.map((s) => s.id)),
-    listarQuemAcessaTarefa(ctx, id),
-    carregarComentariosDasSubtarefas(ctx, subtarefasComComentarios),
-  ]);
+  // Todas as leituras da página numa transação só, com o mesmo contexto de RLS.
+  const dados = await comTransacaoCompartilhada(ctx, async () => {
+    const tarefa = await buscarTarefa(ctx, id, true);
+    if (!tarefa) return null;
+    const subtarefasComComentarios = tarefa.ativo ? tarefa.subtarefas.filter((s) => s.ativo).map((s) => s.id) : [];
+    const leituras = await Promise.all([
+      listarPessoasParaProjeto(ctx, tarefa.projeto.clienteId),
+      listarEtiquetas(ctx),
+      buscarLimitesSemaforo(ctx),
+      listarEnviosDaTarefa(ctx, id),
+      carregarPedidosPrazo(ctx, id, tarefa.subtarefas.map((s) => s.id)),
+      carregarMensagens(ctx, id, tarefa.subtarefas.map((s) => s.id)),
+      listarQuemAcessaTarefa(ctx, id),
+      carregarComentariosDasSubtarefas(ctx, subtarefasComComentarios),
+    ]);
+    return { tarefa, leituras };
+  });
+  if (!dados) notFound();
+  const t = dados.tarefa;
+  const [{ pessoas, usuarios }, catalogoEtiquetas, limites, envios, pedidosPrazo, mensagens, quemAcessa, comentarios] = dados.leituras;
   const subtarefasSemResponsavel = t.subtarefas.filter(s => s.ativo && s.status !== StatusSubtarefa.CANCELADO && !s.atribuidoAId && !s.atribuidoAUsuarioId);
   const proximaOcorrencia = proximaOcorrenciaDaTarefa(t);
   const subtarefasConcluidas = t.subtarefas.filter(s => s.status === StatusSubtarefa.CONCLUIDO).length;
