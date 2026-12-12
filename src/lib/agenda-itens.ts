@@ -5,6 +5,37 @@
  */
 import { estaAtrasada } from "@/lib/regras-projetos-tarefas";
 
+/** Tipo da agenda do colaborador interno (protótipo `colaborador-interno/07-agenda`), com o "Só os meus" da especificação. */
+export type TipoAgendaColaborador = "todos" | "meus" | "prazos" | "visitas" | "recorrentes";
+export const OPCOES_TIPO_AGENDA_COLABORADOR: ReadonlyArray<[TipoAgendaColaborador, string]> = [
+  ["todos", "Todos"], ["meus", "Só os meus"], ["prazos", "Prazos"], ["visitas", "Visitas e reuniões"], ["recorrentes", "Recorrentes"],
+];
+
+/** Valor desconhecido, ausente ou repetido na URL cai em "Todos". */
+export function interpretarTipoAgenda(valor: string | string[] | undefined): TipoAgendaColaborador {
+  return OPCOES_TIPO_AGENDA_COLABORADOR.some(([tipo]) => tipo === valor) ? (valor as TipoAgendaColaborador) : "todos";
+}
+
+/**
+ * Filtros da agenda do colaborador interno sobre os itens que a consulta já entregou a ele (a tela e o PDF usam esta mesma função).
+ * Responsável: `usuario:<id>`, `pessoa:<id>` ou `sem`. "Só os meus" são os itens em que ele responde; "Prazos" tira visitas e reuniões;
+ * "Recorrentes" são os itens de série, inclusive as próximas ocorrências.
+ */
+export function filtrarAgendaColaborador<T extends { status: string; periodicidade: string | null; projeto: { cliente: { id: string } }; responsaveis: ReadonlyArray<{ valor: string; voce: boolean }> }>(
+  itens: readonly T[],
+  filtros: { clienteId?: string; responsavel?: string; tipo: TipoAgendaColaborador },
+): T[] {
+  const visita = (item: T) => item.status === "VISITA_REUNIAO_AGENDADA";
+  return itens.filter((item) =>
+    (!filtros.clienteId || item.projeto.cliente.id === filtros.clienteId)
+    && (!filtros.responsavel || (filtros.responsavel === "sem" ? item.responsaveis.length === 0 : item.responsaveis.some((r) => r.valor === filtros.responsavel)))
+    && (filtros.tipo === "todos"
+      || (filtros.tipo === "meus" && item.responsaveis.some((r) => r.voce))
+      || (filtros.tipo === "prazos" && !visita(item))
+      || (filtros.tipo === "visitas" && visita(item))
+      || (filtros.tipo === "recorrentes" && item.periodicidade !== null)));
+}
+
 export type ClasseItemAgenda = "atrasado" | "proximo" | "prazo" | "visita" | "futura" | "concluida" | "conferencia";
 
 export function classeDoItemAgenda(

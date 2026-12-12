@@ -77,7 +77,7 @@ export function urlExportacaoPdf(
   rota:
     | "/api/exportacao-pdf/tarefas" | "/api/exportacao-pdf/subtarefas" | "/api/exportacao-pdf/projetos" | "/api/exportacao-pdf/agenda" | "/api/exportacao-pdf/projeto"
     // Listagens do colaborador interno (só o que a tela dele mostra).
-    | "/api/exportacao-pdf/minhas-tarefas" | "/api/exportacao-pdf/meus-projetos" | "/api/exportacao-pdf/meu-projeto",
+    | "/api/exportacao-pdf/minhas-tarefas" | "/api/exportacao-pdf/meus-projetos" | "/api/exportacao-pdf/meu-projeto" | "/api/exportacao-pdf/minha-agenda",
   filtros: Record<string, string | string[] | undefined>,
 ) {
   const parametros = new URLSearchParams();

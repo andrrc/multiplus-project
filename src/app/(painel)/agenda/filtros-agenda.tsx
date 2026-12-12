@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation";
 import { urlExportacaoPdf } from "@/lib/filtro-responsavel";
 import { botaoSecundario } from "@/ui/botoes";
 
+const ICONE_EXPORTAR = <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12M7 10l5 5 5-5" /><path d="M5 21h14" /></svg>;
 const campoClasse = "h-11 w-full min-w-0 rounded-controle border border-linha-forte bg-branco px-3 font-[family-name:var(--font-interface)] text-sm text-ink focus:border-azul focus:outline-none focus:ring-[3px] focus:ring-azul/15 disabled:opacity-60 md:h-[38px] md:w-auto md:max-w-[260px]";
 
 export function FiltrosAgenda({
@@ -94,7 +95,7 @@ export function FiltrosAgenda({
           </button>
         ))}
       </div>
-      <Link href={hrefExportacao} className={`${botaoSecundario} md:ml-auto`} title="Exporta a agenda do mês com os filtros aplicados">Exportar PDF</Link>
+      <Link href={hrefExportacao} className={`${botaoSecundario} md:ml-auto`} title="Exporta a agenda do mês com os filtros aplicados">{ICONE_EXPORTAR}Exportar PDF</Link>
     </div>
   );
 }

@@ -516,9 +516,9 @@ export function linhasDoProjeto(
   });
 }
 
-const COLUNAS_AGENDA = ["Data", "Item", "Projeto", "Cliente", "Responsável", "Situação"];
-const LARGURAS_AGENDA = [68, 190, 135, 135, 120, 114];
-const NOMES_MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+export const COLUNAS_AGENDA = ["Data", "Item", "Projeto", "Cliente", "Responsável", "Situação"];
+export const LARGURAS_AGENDA = [68, 190, 135, 135, 120, 114];
+export const NOMES_MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 
 /**
  * Agenda do mês em PDF, com os mesmos filtros da tela (mês, cliente, projeto, responsável e só visitas e reuniões).
@@ -560,7 +560,7 @@ export function linhasDaAgenda(
     projetada: boolean;
     emConferenciaDesde?: Date | null;
     projeto: { nome: string; cliente: { razaoSocial: string } };
-    responsavel: { nome: string } | null;
+    responsaveis: ReadonlyArray<{ nome: string }>;
   }>,
   limites: { diasAmareloAte: number },
 ): Linha[] {
@@ -573,7 +573,8 @@ export function linhasDaAgenda(
     },
     { texto: item.projeto.nome },
     { texto: item.projeto.cliente.razaoSocial },
-    { texto: item.responsavel?.nome ?? "—" },
+    // No documento, o nome real de cada responsável, inclusive o de quem exportou: o PDF circula.
+    { texto: item.responsaveis.length === 0 ? "—" : item.responsaveis.map((r) => r.nome).join(", ") },
     // A ocorrência futura ainda não existe como tarefa, então não tem situação de prazo.
     item.projetada ? { texto: "Próxima ocorrência", tom: "neutro" } : indicadorPrazo(item.prazo, item.status, limites, item.emConferenciaDesde),
   ]);

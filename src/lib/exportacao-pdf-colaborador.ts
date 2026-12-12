@@ -7,21 +7,24 @@
 import { formatarDataCadastro } from "@/lib/datas";
 import { interpretarBuscaLista } from "@/lib/busca-lista";
 import {
-  gerarBufferPdf, indicadorPrazo, linhasDoProjeto, STATUS_PROJETO, STATUS_SUBTAREFA, STATUS_TAREFA, validarIdParametro, valorUnico, type Linha,
+  COLUNAS_AGENDA, gerarBufferPdf, indicadorPrazo, LARGURAS_AGENDA, linhasDaAgenda, linhasDoProjeto, NOMES_MESES, STATUS_PROJETO, STATUS_SUBTAREFA, STATUS_TAREFA,
+  validarIdParametro, valorUnico, type Linha,
 } from "@/lib/exportacao-pdf-tarefas";
+import { filtrarAgendaColaborador, interpretarTipoAgenda, OPCOES_TIPO_AGENDA_COLABORADOR } from "@/lib/agenda-itens";
+import { intervaloDoMes } from "@/lib/agenda-periodo";
 import { codigoProjeto, codigoSubtarefa, codigoTarefa } from "@/lib/identificadores-hierarquicos";
 import { codigoDoItem, listarItensDaEquipe, selecionarItensDaEquipe, type ItemDaEquipe } from "@/lib/itens-da-equipe";
 import { interpretarOrdemMeusProjetos, interpretarSituacaoMeusProjetos, prepararMeusProjetos, tarefaEmAberto } from "@/lib/lista-meus-projetos";
 import { interpretarAba, interpretarTipoLista } from "@/lib/minhas-tarefas-lista";
 import { selecionarMinhas } from "@/lib/minhas-tarefas-selecao";
 import type { ContextoUsuario } from "@/lib/prisma-app";
-import { buscarProjetoAtribuido, listarProjetosAtribuidos, listarSubtarefasAtribuidas, listarTarefasAtribuidas } from "@/lib/projetos-tarefas";
+import { buscarProjetoAtribuido, carregarAgendaColaborador, listarProjetosAtribuidos, listarSubtarefasAtribuidas, listarTarefasAtribuidas } from "@/lib/projetos-tarefas";
 import { calcularPercentualConclusao } from "@/lib/regras-projetos-tarefas";
 import { buscarLimitesSemaforo } from "@/lib/semaforo";
 import { interpretarSituacao, rotulosSituacao } from "@/lib/situacao-prazo";
 
-export type ListagemColaborador = "minhas-tarefas" | "meus-projetos" | "meu-projeto";
-export const LISTAGENS_DO_COLABORADOR: readonly string[] = ["minhas-tarefas", "meus-projetos", "meu-projeto"];
+export type ListagemColaborador = "minhas-tarefas" | "meus-projetos" | "meu-projeto" | "minha-agenda";
+export const LISTAGENS_DO_COLABORADOR: readonly string[] = ["minhas-tarefas", "meus-projetos", "meu-projeto", "minha-agenda"];
 
 const plural = (n: number, singular: string, pluralTexto: string) => `${n} ${n === 1 ? singular : pluralTexto}`;
 const rotuloDe = (id: string, opcoes: ReadonlyArray<{ id: string; nome: string }>, todos: string) =>
@@ -180,9 +183,34 @@ async function exportarMeuProjeto(ctx: ContextoUsuario, params: URLSearchParams)
   return gerarBufferPdf(projeto.nome, plural(linhas.length, "tarefa", "tarefas"), resumo, COLUNAS_MEU_PROJETO, LARGURAS_MEU_PROJETO, linhas);
 }
 
+/**
+ * Agenda do colaborador interno: o mês e os filtros da tela (cliente, responsável e tipo), com a mesma consulta e a mesma
+ * seleção (`carregarAgendaColaborador` e `filtrarAgendaColaborador`), então o documento é a lista que ele vê.
+ */
+async function exportarMinhaAgenda(ctx: ContextoUsuario, params: URLSearchParams) {
+  const clienteId = validarIdParametro(params, "cliente") ?? "";
+  const responsavel = valorUnico(params, "responsavel") ?? "";
+  if (responsavel && !/^(sem|usuario:[\w-]{1,64}|pessoa:[\w-]{1,64})$/.test(responsavel)) throw new Error("O filtro responsavel é inválido.");
+  const mes = valorUnico(params, "mes");
+  if (mes && !/^\d{4}-\d{2}$/.test(mes)) throw new Error("O filtro mes é inválido.");
+  const tipo = interpretarTipoAgenda(valorUnico(params, "tipo"));
+  const periodo = intervaloDoMes(mes);
+  const [agenda, limites] = await Promise.all([carregarAgendaColaborador(ctx, periodo.inicio, periodo.fim), buscarLimitesSemaforo(ctx)]);
+  const itens = filtrarAgendaColaborador(agenda.itens, { clienteId, responsavel, tipo });
+  const resumo = [
+    `Mês: ${NOMES_MESES[periodo.atual.mes]} de ${periodo.atual.ano}`,
+    `Cliente: ${rotuloDe(clienteId, agenda.clientes.map((c) => ({ id: c.id, nome: c.razaoSocial })), "Todos")}`,
+    `Responsável: ${!responsavel ? "Todos" : responsavel === "sem" ? "Sem responsável" : rotuloDe(responsavel, agenda.responsaveis.map((r) => ({ id: r.valor, nome: r.nome.replace(/ \(você\)$/, "") })), "Todos")}`,
+    `Tipo: ${OPCOES_TIPO_AGENDA_COLABORADOR.find(([valor]) => valor === tipo)?.[1] ?? "Todos"}`,
+  ].join("  ·  ");
+  const linhas = linhasDaAgenda(itens, limites);
+  return gerarBufferPdf("Agenda", plural(linhas.length, "item", "itens"), resumo, COLUNAS_AGENDA, LARGURAS_AGENDA, linhas);
+}
+
 export async function gerarExportacaoColaboradorPdf(ctx: ContextoUsuario, params: URLSearchParams, listagem: ListagemColaborador) {
   if (ctx.perfil !== "ADMIN_INTERNO") throw new Error("Exportação disponível somente para o colaborador interno.");
   if (listagem === "minhas-tarefas") return exportarMinhasTarefas(ctx, params);
   if (listagem === "meus-projetos") return exportarMeusProjetos(ctx, params);
+  if (listagem === "minha-agenda") return exportarMinhaAgenda(ctx, params);
   return exportarMeuProjeto(ctx, params);
 }

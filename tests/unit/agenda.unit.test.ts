@@ -31,7 +31,7 @@ describe("agenda no horário de Brasília", () => {
     vi.useFakeTimers(); vi.setSystemTime(new Date("2026-10-20T13:00:00Z"));
     vi.mocked(listarItensAgenda).mockResolvedValueOnce([{
       id: "prazo-civil", nome: "Prazo civil", prazo: new Date("2026-10-20T00:00:00Z"),
-      status: "A_INICIAR", projetada: false, responsavel: null,
+      status: "A_INICIAR", projetada: false, responsavel: null, responsaveis: [], periodicidade: null,
       projeto: { id: "projeto", nome: "Projeto", cliente: { id: "cliente", razaoSocial: "Cliente" } },
     }]);
     const html = renderToStaticMarkup(await AgendaPage({ searchParams: Promise.resolve({ mes: "2026-10" }) }));

@@ -48,7 +48,7 @@ describe("PDF do projeto", () => {
 });
 
 describe("PDF da agenda", () => {
-  const base = { prazo: VENCIDO, status: "EM_ANDAMENTO", projeto: { nome: "Projeto", cliente: { razaoSocial: "Cliente" } }, responsavel: null };
+  const base = { prazo: VENCIDO, status: "EM_ANDAMENTO", projeto: { nome: "Projeto", cliente: { razaoSocial: "Cliente" } }, responsaveis: [] };
 
   it("o item em conferência sai com o dia do envio; a ocorrência futura segue como próxima ocorrência", () => {
     const linhas = linhasDaAgenda([

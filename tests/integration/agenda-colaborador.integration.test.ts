@@ -3,7 +3,7 @@
  * docs/analises/restricao-externo-e-agenda-interno.md). Roda contra o Postgres de verdade, pela role RLS-restrita.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { listarItensAgenda, listarItensAgendaColaborador } from "@/lib/projetos-tarefas";
+import { carregarAgendaColaborador, listarItensAgenda, listarItensAgendaColaborador } from "@/lib/projetos-tarefas";
 import { buscarClienteContextual, listarClientesContextuais } from "@/lib/clientes";
 import { ownerDb, limparFixtures, fecharConexoes } from "./setup/helpers";
 
@@ -14,6 +14,7 @@ const fim = new Date("2030-01-31T23:59:59.000Z");
 let admin: { id: string };
 let interno: { id: string };
 let externo: { id: string };
+let colega: { id: string };
 let cliente: { id: string };
 let projetoDoInterno: { id: string };
 let projetoDeOutro: { id: string };
@@ -27,6 +28,7 @@ beforeAll(async () => {
   admin = await ownerDb.usuario.create({ data: { nome: "Talita agenda", email: "talita.agenda@teste.local", perfil: "ADMIN" } });
   interno = await ownerDb.usuario.create({ data: { nome: "Interno agenda", email: "interno.agenda@teste.local", perfil: "ADMIN_INTERNO" } });
   externo = await ownerDb.usuario.create({ data: { nome: "Externo agenda", email: "externo.agenda@teste.local", perfil: "ADMIN_EXTERNO" } });
+  colega = await ownerDb.usuario.create({ data: { nome: "Colega agenda", email: "colega.agenda@teste.local", perfil: "ADMIN_INTERNO" } });
   cliente = await ownerDb.cliente.create({
     data: {
       razaoSocial: "Cliente agenda Ltda",
@@ -41,7 +43,9 @@ beforeAll(async () => {
   projetoDoInterno = await ownerDb.projeto.create({ data: { clienteId: cliente.id, nome: "Projeto do interno" } });
   projetoDeOutro = await ownerDb.projeto.create({ data: { clienteId: cliente.id, nome: "Projeto de outra equipe" } });
   await ownerDb.atribuicao.create({ data: { usuarioId: interno.id, entidadeTipo: "PROJETO", entidadeId: projetoDoInterno.id } });
-  await ownerDb.tarefa.create({ data: { projetoId: projetoDoInterno.id, nome: "Prazo do interno", prazo: data("2030-01-10") } });
+  await ownerDb.tarefa.create({ data: { projetoId: projetoDoInterno.id, nome: "Prazo do interno", prazo: data("2030-01-10"), responsavelUsuarioId: interno.id } });
+  await ownerDb.tarefa.create({ data: { projetoId: projetoDoInterno.id, nome: "Prazo do colega", prazo: data("2030-01-11"), responsavelUsuarioId: colega.id, periodicidade: "MENSAL" } });
+  await ownerDb.tarefa.create({ data: { projetoId: projetoDoInterno.id, nome: "Atrasada de dezembro", prazo: data("2029-12-15"), responsavelUsuarioId: colega.id } });
   await ownerDb.tarefa.create({ data: { projetoId: projetoDeOutro.id, nome: "Prazo de outra equipe", prazo: data("2030-01-12") } });
   await ownerDb.tarefa.create({ data: { projetoId: projetoDoInterno.id, nome: "Prazo fora do mês", prazo: data("2030-03-05") } });
 });
@@ -54,18 +58,31 @@ afterAll(async () => {
 describe("agenda do colaborador interno", () => {
   it("lista só os prazos do mês das tarefas do escopo dele", async () => {
     const itens = await listarItensAgendaColaborador(ctxInterno(), inicio, fim);
-    expect(itens.map((item) => item.nome)).toEqual(["Prazo do interno"]);
+    expect(itens.map((item) => item.nome)).toEqual(["Prazo do interno", "Prazo do colega"]);
     expect(itens[0]).toMatchObject({ projeto: { nome: "Projeto do interno", cliente: { razaoSocial: "Cliente agenda Ltda" } } });
+  });
+
+  it("traz o nome do colega responsável (ele não lê usuarios) e marca o próprio como 'você'", async () => {
+    const { itens, anteriores, clientes, responsaveis } = await carregarAgendaColaborador(ctxInterno(), inicio, fim);
+    expect(itens.find((item) => item.nome === "Prazo do interno")?.responsaveis).toEqual([{ valor: `usuario:${interno.id}`, nome: "Interno agenda", voce: true }]);
+    expect(itens.find((item) => item.nome === "Prazo do colega")).toMatchObject({ periodicidade: "MENSAL", responsaveis: [{ valor: `usuario:${colega.id}`, nome: "Colega agenda", voce: false }] });
+    // A faixa de atrasados e os filtros enxergam o mesmo escopo, sem o projeto de outra equipe.
+    expect(anteriores.map((item) => item.nome)).toEqual(["Atrasada de dezembro"]);
+    expect(clientes).toEqual([{ id: cliente.id, razaoSocial: "Cliente agenda Ltda" }]);
+    expect(responsaveis.map((r) => r.nome)).toEqual(["Colega agenda", "Interno agenda (você)"]);
+    // Sem dado cadastral do usuário além do nome.
+    expect(JSON.stringify(itens)).not.toMatch(/@teste\.local/);
   });
 
   it("a administração continua vendo todos os prazos na própria agenda", async () => {
     const itens = await listarItensAgenda(ctxAdmin(), inicio, fim);
-    expect(itens.map((item) => item.nome)).toEqual(["Prazo do interno", "Prazo de outra equipe"]);
+    expect(itens.map((item) => item.nome)).toEqual(["Prazo do interno", "Prazo do colega", "Prazo de outra equipe"]);
   });
 
   it("recusa o colaborador externo e a administração na consulta do colaborador", async () => {
     await expect(listarItensAgendaColaborador(ctxExterno(), inicio, fim)).rejects.toThrow("Agenda disponível somente para o colaborador interno.");
     await expect(listarItensAgendaColaborador(ctxAdmin(), inicio, fim)).rejects.toThrow("Agenda disponível somente para o colaborador interno.");
+    await expect(carregarAgendaColaborador(ctxExterno(), inicio, fim)).rejects.toThrow("Agenda disponível somente para o colaborador interno.");
   });
 
   it("o colaborador não usa a consulta da administração", async () => {

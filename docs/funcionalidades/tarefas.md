@@ -368,7 +368,7 @@ O botão **Exportar PDF** (Minhas tarefas, Meus projetos e a página do projeto)
 
 **Detalhes técnicos.** Banco: a função `responsaveis_da_equipe(ids)` (`SECURITY DEFINER`, só `ADMIN` e `ADMIN_INTERNO`, refaz o escopo por projeto atribuído) devolve nome, se é externo e o vínculo com a pessoa envolvida, porque o interno só lê a própria linha de `usuarios`. A leitura dos itens é pela RLS que já existia (`tarefas_select` e `subtarefas_select`). Código: `src/lib/itens-da-equipe.ts` (consulta e seleção da aba), `src/lib/minhas-tarefas-selecao.ts` (seleção da aba "Minhas"), `src/lib/exportacao-pdf-colaborador.ts` e a rota `/api/exportacao-pdf/[listagem]`, que aceita `minhas-tarefas`, `meus-projetos` e `meu-projeto` só para `ADMIN_INTERNO`. Projeto fora do escopo dá o mesmo erro de projeto inexistente. Testes: `itens-da-equipe` (unitário e integração), `exportacao-pdf-colaborador` e `comentarios-colaborador-interno` (integração) e a jornada `colaborador-equipe.spec.ts`.
 
-**Limitações.** A agenda do interno não tem PDF. A escrita do interno em tarefas está na seção seguinte e nas entregas 3b-2 e 3b-3.
+**Limitações.** A agenda do interno ganhou PDF em 12/12/2026 (veja `agenda.md`). A escrita do interno em tarefas está na seção seguinte e nas entregas 3b-2 e 3b-3.
 
 ### Escrita do colaborador interno: criar e duplicar (Fase 3b-1)
 

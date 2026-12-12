@@ -15,7 +15,8 @@ hora, para a Administradora planejar o mês.
 | Ação | ADMIN | ADMIN_INTERNO | ADMIN_EXTERNO | CLIENTE |
 |---|---|---|---|---|
 | Ver a agenda de todos os projetos (`/agenda`) | Sim | Não | Não | Não |
-| Ver a agenda dos prazos do próprio escopo (`/minha-agenda`) | Não se aplica | Sim | Não | Não |
+| Ver a agenda dos prazos do próprio escopo (`/minha-agenda`), com filtros de cliente, responsável e tipo ("Só os meus") | Não se aplica | Sim | Não | Não |
+| Exportar a agenda em PDF | Sim (`/agenda`) | Sim (`/minha-agenda`, só o escopo dele) | Não | Não |
 
 ---
 
@@ -76,12 +77,24 @@ A apresentação do calendário está em adaptação visual aos modelos da Múlt
 ### G4. Agenda do colaborador interno (13/11/2026)
 
 **Como funciona.** O colaborador interno tem a própria agenda (`/minha-agenda`, protótipo interno/07) com os prazos das tarefas dos projetos
-a que tem acesso. É só de leitura, sem os filtros de cliente, projeto e visita da administração, e cada prazo abre a tarefa em `/minhas-tarefas`.
-O colaborador externo não tem agenda.
+a que tem acesso, e cada prazo abre a tarefa em `/minhas-tarefas`. O colaborador externo não tem agenda.
+
+Desde 12/12/2026 (protótipo `colaborador-interno/07-agenda`) ela tem os filtros **Cliente**, **Responsável** e **Tipo** (Todos, **Só os meus**,
+Prazos, Visitas e reuniões, Recorrentes), que só escolhem dentro do que ele já vê e ficam na URL (`cliente`, `responsavel`, `tipo`); a faixa de
+atrasados de meses anteriores segue os mesmos filtros, e "Ver atrasados" abre "Minhas" (com "Só os meus") ou a aba "Da equipe". O painel do dia
+e a lista mostram "Responsável: **Você**" ou o nome do colega, que antes saía vazio porque o interno não lê a tabela `usuarios`. O **Exportar PDF**
+leva o mês e os filtros, com o nome real de cada responsável (o documento circula).
+
+Nas duas agendas, a linha do item ficou como nos protótipos: tipo (Tarefa ou Visita ou reunião) · cliente · projeto, a linha "Responsável", o selo
+do prazo das listas ("Atrasado N dias", "Hoje", "Em N dias", "Enviado em dd/mm", "Próxima ocorrência") e "Recorrente: mensal". O calendário mostra
+o número dos dias do mês anterior e do seguinte, esmaecido, e um ícone nos itens de visita ou reunião e de tarefa recorrente.
 
 **Detalhes técnicos.**
-- **Função:** `listarItensAgendaColaborador` (`src/lib/projetos-tarefas.ts`) roda com o contexto do usuário, então a RLS entrega só as tarefas do escopo
-  dele, e recusa qualquer perfil que não seja `ADMIN_INTERNO`. A montagem dos itens e a projeção de recorrências são as mesmas da administração
+- **Função:** `carregarAgendaColaborador` (`src/lib/projetos-tarefas.ts`, usada também por `listarItensAgendaColaborador`) roda com o contexto do
+  usuário, então a RLS entrega só as tarefas do escopo dele, e recusa qualquer perfil que não seja `ADMIN_INTERNO`. Ela devolve os itens do mês, os
+  abertos e vencidos antes do mês e as opções dos filtros; os nomes vêm da função `responsaveis_da_equipe`, a mesma da aba "Da equipe". Os filtros
+  são `filtrarAgendaColaborador` (`src/lib/agenda-itens.ts`), usados pela tela e pelo PDF (`minha-agenda` em `/api/exportacao-pdf/[listagem]`, só
+  para `ADMIN_INTERNO`). A montagem dos itens e a projeção de recorrências são as mesmas da administração
   (`montarItensAgenda`).
 - **Tela:** `agenda/visao-agenda.tsx` é a apresentação compartilhada; `/agenda` e `/minha-agenda` informam a rota base e o destino do link da tarefa.
 - **Teste:** `agenda-colaborador.integration.test.ts` (isolamento por projeto e recusa dos demais perfis) e a jornada de `colaborador.spec.ts`.
@@ -92,12 +105,13 @@ O colaborador externo não tem agenda.
 |---|---|---|
 | L1 | Itens com o mesmo projeto, nome e data são unificados na tela. | Duas tarefas distintas com o mesmo nome e prazo no mesmo projeto aparecem como uma só. |
 | L2 | A agenda mostra só tarefas. | Prazos de subtarefas não aparecem. |
-| L3 | O calendário segue o protótipo `09-agenda` só no visual (13/11/2026). | Faltam os prazos de subtarefas e de projeto, que dependem de dados e regras novos. O filtro por responsável e o "Exportar PDF" foram feitos em 18/11/2026 e a faixa de atrasados de meses anteriores, em 23/11/2026. A agenda do colaborador interno foi aberta em `/minha-agenda` (G4). |
+| L3 | O calendário segue o protótipo `09-agenda` só no visual (13/11/2026). | Faltam os prazos de subtarefas e de projeto, que dependem de dados e regras novos (as duas agendas; fica para análise). A hora da visita do protótipo não existe no sistema. O filtro por responsável e o "Exportar PDF" foram feitos em 18/11/2026 e a faixa de atrasados de meses anteriores, em 23/11/2026. A agenda do colaborador interno foi aberta em `/minha-agenda` (G4). |
 
 ## Histórico de alterações
 
 | Data | Commit | Alteração |
 |---|---|---|
+| 2026-12-12 | este commit | Agenda do interno alinhada ao protótipo `colaborador-interno/07-agenda`: filtros Cliente, Responsável e Tipo ("Só os meus"), nome do responsável dos colegas, Exportar PDF; nas duas agendas, linha do item com tipo, responsável, selo do prazo e recorrência, dias de fora do mês e ícones no calendário |
 | 2026-11-23 | este commit | Classe "Em conferência" para a tarefa com envio de comprovante aguardando conferência (etapa 2) |
 | 2026-11-23 | este commit | Faixa de atrasados de meses anteriores na agenda da administração e do colaborador interno |
 | 2026-11-18 | este commit | Filtro por responsável e Exportar PDF do mês na agenda da administração |

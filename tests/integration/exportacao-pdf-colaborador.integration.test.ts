@@ -34,7 +34,7 @@ function ultimoPdf() {
   const [titulo, contagem, resumo, colunas, larguras, linhas] = chamadas[chamadas.length - 1];
   return { titulo, contagem, resumo, colunas, larguras, linhas, textos: linhas.map((linha) => linha.map((c) => c.texto)), tudo: JSON.stringify(chamadas[chamadas.length - 1]) };
 }
-const gerar = (ctx: ContextoUsuario, listagem: "minhas-tarefas" | "meus-projetos" | "meu-projeto", consulta = "") =>
+const gerar = (ctx: ContextoUsuario, listagem: "minhas-tarefas" | "meus-projetos" | "meu-projeto" | "minha-agenda", consulta = "") =>
   gerarExportacaoColaboradorPdf(ctx, new URLSearchParams(consulta), listagem);
 
 beforeAll(async () => {
@@ -129,6 +129,24 @@ describe("PDF do colaborador interno: o que a tela mostra, e nada além", () => 
     await expect(gerar(interno, "meu-projeto")).rejects.toThrow("O filtro id é obrigatório.");
   });
 
+  it("a agenda sai com o mês e os filtros da tela, com o nome real de cada responsável e sem o projeto de outra equipe", async () => {
+    await gerar(interno, "minha-agenda", "mes=2030-02");
+    const pdf = ultimoPdf();
+    expect(pdf.titulo).toBe("Agenda");
+    const nomes = pdf.textos.map((linha) => linha[1]);
+    expect(nomes).toEqual(expect.arrayContaining(["Tarefa minha do PDF", "Tarefa do colega do PDF", "Tarefa do externo do PDF"]));
+    expect(nomes).not.toContain("Tarefa do outro projeto");
+    const responsaveis = pdf.textos.map((linha) => linha[4]);
+    expect(responsaveis).toEqual(expect.arrayContaining(["interno", "colega"]));
+    expect(responsaveis).not.toContain("Você");
+    expect(pdf.tudo).not.toContain(PROPOSTA);
+    expect(pdf.tudo).not.toContain("98765");
+
+    await gerar(interno, "minha-agenda", "mes=2030-02&tipo=meus");
+    expect(ultimoPdf().textos.map((linha) => linha[1])).toEqual(["Tarefa minha do PDF"]);
+    expect(ultimoPdf().resumo).toContain("Tipo: Só os meus");
+  });
+
   it("recusa quem não é colaborador interno", async () => {
     for (const ctx of [admin, externo, cliente]) {
       await expect(gerar(ctx, "minhas-tarefas"), ctx.perfil).rejects.toThrow("Exportação disponível somente para o colaborador interno.");
@@ -144,7 +162,7 @@ describe("rota de exportação por perfil", () => {
   };
 
   it("o interno baixa as listas dele, e só elas", async () => {
-    for (const listagem of ["minhas-tarefas", "meus-projetos"]) {
+    for (const listagem of ["minhas-tarefas", "meus-projetos", "minha-agenda"]) {
       const resposta = await pedir(interno, listagem);
       expect(resposta.status, listagem).toBe(200);
       expect(resposta.headers.get("content-type")).toBe("application/pdf");
@@ -160,7 +178,7 @@ describe("rota de exportação por perfil", () => {
 
   it("a administração, o externo e o cliente não baixam as listas do colaborador", async () => {
     for (const ctx of [admin, externo, cliente]) {
-      for (const listagem of ["minhas-tarefas", "meus-projetos", "meu-projeto"]) {
+      for (const listagem of ["minhas-tarefas", "meus-projetos", "meu-projeto", "minha-agenda"]) {
         expect((await pedir(ctx, listagem, `?id=${projetoA}`)).status, `${ctx.perfil} em ${listagem}`).toBe(403);
       }
     }
@@ -169,5 +187,8 @@ describe("rota de exportação por perfil", () => {
   it("sem sessão a resposta é 401 e listagem desconhecida é 404", async () => {
     expect((await pedir(null, "minhas-tarefas")).status).toBe(401);
     expect((await pedir(interno, "inexistente")).status).toBe(404);
+    // Filtro malformado na agenda é recusado, como nas outras listas.
+    expect((await pedir(interno, "minha-agenda", "?responsavel=qualquer")).status).toBe(400);
+    expect((await pedir(interno, "minha-agenda", "?mes=2030-1")).status).toBe(400);
   });
 });

@@ -148,6 +148,7 @@ test("o interno vê o que é da equipe, conclui só o que é dele e comenta na t
     "/api/exportacao-pdf/minhas-tarefas",
     "/api/exportacao-pdf/meus-projetos",
     `/api/exportacao-pdf/meu-projeto?id=${projetoId}`,
+    "/api/exportacao-pdf/minha-agenda?mes=2030-01&tipo=meus",
   ]) {
     const resposta = await page.request.get(rota);
     expect(resposta.status(), rota).toBe(200);
@@ -161,4 +162,21 @@ test("o interno vê o que é da equipe, conclui só o que é dele e comenta na t
   await page.goto(`/meus-projetos/${projetoId}`);
   await expect(page.getByRole("link", { name: "Exportar PDF" })).toHaveAttribute("href", `/api/exportacao-pdf/meu-projeto?id=${projetoId}`);
   expect(await semRolagemLateral(page), "projeto com o botão a 1280 px").toBe(true);
+
+  // Agenda: o painel do dia mostra quem responde por cada item ("Você" e o nome do colega, que ele não lê em usuarios),
+  // e o "Só os meus" deixa só o que é dele; o PDF leva os filtros.
+  await page.goto("/minha-agenda?mes=2030-01&dia=5");
+  const painelDoDia = page.locator("li").filter({ has: page.getByRole("link", { name: nome("Tarefa do colega") }) });
+  await expect(painelDoDia.getByText("Colega de Equipe")).toBeVisible();
+  await expect(page.locator("li").filter({ has: page.getByRole("link", { name: nome("Tarefa minha") }) }).getByText("Você", { exact: true })).toBeVisible();
+  await page.getByRole("group", { name: "Tipo" }).getByRole("button", { name: "Só os meus" }).click();
+  await expect(page).toHaveURL(/tipo=meus/);
+  await expect(page.getByRole("link", { name: nome("Tarefa do colega") })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: nome("Tarefa minha") }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Exportar PDF" })).toHaveAttribute("href", /\/api\/exportacao-pdf\/minha-agenda\?.*tipo=meus/);
+  expect(await semRolagemLateral(page), "agenda a 1280 px").toBe(true);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/minha-agenda?mes=2030-01");
+  await expect(page.getByRole("group", { name: "Tipo" })).toBeVisible();
+  expect(await semRolagemLateral(page), "agenda a 375 px").toBe(true);
 });

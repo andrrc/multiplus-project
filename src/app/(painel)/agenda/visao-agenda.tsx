@@ -9,10 +9,11 @@ import Link from "next/link";
 import { calcularDiasRestantes } from "@/lib/datas";
 import { intervaloDoMes } from "@/lib/agenda-periodo";
 import type { ItemAgenda } from "@/lib/projetos-tarefas";
-import { classeDoItemAgenda, COR_BARRA_AGENDA, COR_ITEM_AGENDA, ROTULO_CLASSE_AGENDA } from "@/lib/agenda-itens";
-import { rotuloEnviadoEm } from "@/lib/prazo-em-conferencia";
+import { classeDoItemAgenda, COR_BARRA_AGENDA, COR_ITEM_AGENDA } from "@/lib/agenda-itens";
+import { ROTULO_PERIODICIDADE } from "@/lib/projeto-detalhe-regras";
 import { botaoSecundario } from "@/ui/botoes";
 import { Cartao } from "@/ui/cartao";
+import { IndicadorSemaforoProjeto } from "@/ui/indicador-dias-restantes";
 
 const nomesMeses = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 const semana = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
@@ -23,8 +24,13 @@ const dataLonga = (v: Date) => `${new Intl.DateTimeFormat("pt-BR", { timeZone: "
 const SETA_ESQUERDA = <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6" /></svg>;
 const SETA_DIREITA = <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6" /></svg>;
 const classeNavegacao = "flex size-11 items-center justify-center rounded-controle border border-linha-forte bg-branco text-ink hover:bg-papel md:size-9";
+// Ícones dos itens do calendário, como no protótipo: visita ou reunião (local) e tarefa recorrente (setas).
+const ICONE_VISITA = <svg aria-hidden="true" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="mr-1 inline-block shrink-0 align-[-1px]"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z" /><circle cx="12" cy="9.5" r="2.5" /></svg>;
+const ICONE_RECORRENTE = <svg aria-hidden="true" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="mr-1 inline-block shrink-0 align-[-1px]"><path d="M17 2l4 4-4 4" /><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4" /><path d="M21 13v2a3 3 0 0 1-3 3H3" /></svg>;
+const iconeDoItem = (item: ItemAgenda) => item.status === "VISITA_REUNIAO_AGENDADA" ? ICONE_VISITA : item.periodicidade ? ICONE_RECORRENTE : null;
+const seloNeutro = "inline-block whitespace-nowrap rounded-selo bg-papel px-2 py-0.5 text-xs font-semibold text-cinza";
 
-export type ParametrosAgenda = { mes?: string; projeto?: string; cliente?: string; responsavel?: string; visitas?: string; visao?: string; dia?: string };
+export type ParametrosAgenda = { mes?: string; projeto?: string; cliente?: string; responsavel?: string; visitas?: string; tipo?: string; visao?: string; dia?: string };
 
 export { intervaloDoMes };
 
@@ -75,6 +81,7 @@ export function VisaoAgenda({
     if (filtros.projeto) parametros.set("projeto", filtros.projeto);
     if (filtros.responsavel) parametros.set("responsavel", filtros.responsavel);
     if (filtros.visitas) parametros.set("visitas", "1");
+    if (filtros.tipo) parametros.set("tipo", filtros.tipo);
     if ((opcoes.visao ?? visao) === "lista") parametros.set("visao", "lista");
     if (opcoes.dia) parametros.set("dia", String(opcoes.dia));
     return `${rotaBase}?${parametros}`;
@@ -82,6 +89,8 @@ export function VisaoAgenda({
   const anterior = new Date(Date.UTC(atual.ano, atual.mes - 1, 1));
   const proximo = new Date(Date.UTC(atual.ano, atual.mes + 1, 1));
 
+  // Linha do painel do dia e da lista, como nos protótipos: tipo · cliente · projeto, o responsável ("Você" para quem olha),
+  // o selo do prazo (o mesmo das listas) e a recorrência.
   const itemDaLista = (item: ItemAgenda) => {
     const classe = classeDe(item);
     return (
@@ -89,8 +98,16 @@ export function VisaoAgenda({
         <span aria-hidden="true" className={`rounded-sm ${COR_BARRA_AGENDA[classe]}`} />
         <div className="min-w-0">
           {item.projetada ? <p className="break-words font-medium text-ink">{item.nome}</p> : <Link href={hrefTarefa(item.id)} className="block break-words font-medium text-ink hover:text-azul-esc">{item.nome}</Link>}
-          <p className="mt-0.5 break-words text-[12.5px] text-cinza">{item.projeto.cliente.razaoSocial} · {item.projeto.nome}</p>
-          <p className="mt-1 text-xs text-cinza">{ROTULO_CLASSE_AGENDA[classe]}{classe === "conferencia" && item.emConferenciaDesde ? ` · ${rotuloEnviadoEm(item.emConferenciaDesde)}` : ""}{item.responsavel ? ` · ${item.responsavel.nome}` : ""}</p>
+          <p className="mt-0.5 break-words text-[12.5px] text-cinza">{item.status === "VISITA_REUNIAO_AGENDADA" ? "Visita ou reunião" : "Tarefa"} · {item.projeto.cliente.razaoSocial} · {item.projeto.nome}</p>
+          <p className="mt-0.5 break-words text-[12.5px] text-cinza">
+            Responsável: {item.responsaveis.length === 0 ? "—" : item.responsaveis.map((r, i) => <span key={`${r.valor}-${i}`}>{i > 0 && ", "}{r.voce ? <b className="font-semibold text-ink">Você</b> : r.nome}</span>)}
+          </p>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {item.projetada
+              ? <span className={seloNeutro}>Próxima ocorrência</span>
+              : <IndicadorSemaforoProjeto prazo={item.prazo} status={item.status} limites={{ diasAmareloAte }} emConferenciaDesde={item.emConferenciaDesde ?? null} />}
+            {item.periodicidade && <span className={seloNeutro}>Recorrente: {ROTULO_PERIODICIDADE[item.periodicidade].toLowerCase()}</span>}
+          </div>
         </div>
       </li>
     );
@@ -141,7 +158,8 @@ export function VisaoAgenda({
         {visao === "mes" && <div className="hidden overflow-hidden rounded-cartao border border-linha bg-branco md:block">
           <div className="grid grid-cols-7 border-b border-linha bg-cabecalho text-xs font-semibold text-cinza">{semana.map(d => <div key={d} className="px-2.5 py-2">{d}</div>)}</div>
           <div className="grid grid-cols-7">{celulas.map((dia, i) => {
-            if (dia < 1 || dia > quantidadeDias) return <div key={`vazio-${i}`} className="min-h-[118px] border-r border-t border-linha bg-cabecalho/60 [&:nth-child(-n+7)]:border-t-0 [&:nth-child(7n)]:border-r-0" />;
+            // Dias do mês anterior e do seguinte, com o número esmaecido, como no protótipo; os prazos deles ficam no mês deles.
+            if (dia < 1 || dia > quantidadeDias) return <div key={`vazio-${i}`} className="min-h-[118px] border-r border-t border-linha bg-cabecalho/60 p-1.5 [&:nth-child(-n+7)]:border-t-0 [&:nth-child(7n)]:border-r-0"><span aria-hidden="true" className="grid size-6 place-items-center text-[12.5px] font-medium tabular-nums text-faint">{new Date(Date.UTC(atual.ano, atual.mes, dia)).getUTCDate()}</span></div>;
             const data = new Date(Date.UTC(atual.ano, atual.mes, dia)); const doDia = porDia.get(dia) ?? []; const hojeCell = data.getTime() === hojeCivil.getTime();
             return <div key={dia} className={`flex min-h-[118px] min-w-0 flex-col gap-[3px] border-r border-t border-linha p-1.5 pb-2 [&:nth-child(-n+7)]:border-t-0 [&:nth-child(7n)]:border-r-0 ${diaSelecionado === dia ? "ring-2 ring-inset ring-azul" : ""}`}>
               <Link href={href({ dia })} aria-label={`Ver o dia ${dia}`} className={`mb-0.5 grid size-6 place-items-center rounded-full text-[12.5px] tabular-nums hover:bg-papel ${hojeCell ? "bg-tinta font-semibold text-branco hover:bg-tinta" : "font-medium text-ink"}`}>{dia}</Link>
@@ -149,8 +167,8 @@ export function VisaoAgenda({
                 const classe = classeDe(item);
                 const estilo = `block truncate rounded-selo px-1.5 py-[3px] text-xs leading-tight ${COR_ITEM_AGENDA[classe]}`;
                 return item.projetada
-                  ? <div key={item.id} className={estilo} title={`${item.nome} — Tarefa recorrente`}>{item.nome}</div>
-                  : <Link key={item.id} href={hrefTarefa(item.id)} title={`${item.nome} — ${item.projeto.cliente.razaoSocial}`} className={`${estilo} hover:brightness-95`}>{item.nome}</Link>;
+                  ? <div key={item.id} className={estilo} title={`${item.nome} — Tarefa recorrente`}>{iconeDoItem(item)}{item.nome}</div>
+                  : <Link key={item.id} href={hrefTarefa(item.id)} title={`${item.nome} — ${item.projeto.cliente.razaoSocial}`} className={`${estilo} hover:brightness-95`}>{iconeDoItem(item)}{item.nome}</Link>;
               })}
               {doDia.length > 3 && <Link href={href({ dia })} className="px-1.5 text-xs font-medium text-azul-esc hover:underline">+{doDia.length - 3} mais</Link>}
             </div>;
