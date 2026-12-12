@@ -20,12 +20,15 @@ container `app` à rede externa `somma_default`, onde o proxy deve usar o alias
    proxy escolhido responde por 80/443.
 5. Execute `sudo bash ops/deploy.sh`.
 
-O script aborta sem alterar os serviços da aplicação quando o domínio não resolve, quando
-o proxy externo ou a rede Docker não existem, quando há secrets de exemplo ou quando
-`AUTH_SECRET` é curto. As migrations rodam com `DATABASE_URL` (role dona); em seguida
-`db-role` aplica a senha de `APP_DATABASE_PASSWORD` à role `multiplus_app`. O app só é
-iniciado depois dessas duas etapas. O `minio-init` usa o SDK MinIO fixado no lockfile, cria
-o bucket e força a política anônima para `none`.
+Antes de alterar os serviços, o script confere se o domínio resolve, recusa senhas
+de exemplo e exige um `AUTH_SECRET` com pelo menos 32 caracteres. No modo externo,
+confere se a rede `somma_default` existe, não se o Caddy compartilhado está rodando.
+O HTTPS só é verificado depois que o app sobe, em `/api/health`.
+
+As migrations rodam com `DATABASE_URL` (role dona); depois, `db-role` aplica
+`APP_DATABASE_PASSWORD` à role `multiplus_app`. Antes de subir o app, o script também
+executa o `seed` para criar o ADMIN inicial, se necessário, e o `minio-init` para
+criar o bucket e garantir que ele não permita acesso anônimo.
 
 ## Atualizações
 
@@ -36,6 +39,12 @@ bash ops/deploy.sh
 
 Faça backup antes de migrations destrutivas. O deploy não executa `down -v`, então volumes
 persistentes não são removidos.
+
+Quando o healthcheck passa, o script registra o commit e o horário UTC em
+`.deployed-version`. Se o healthcheck falhar e houver uma imagem anterior, o script
+tenta subir essa imagem e verifica a saúde de novo. Mesmo quando a reversão é
+bem-sucedida, o deploy novo é marcado como falho. Esse rollback é só da imagem
+do app: não desfaz migrations.
 
 ## CI/CD: staging e produção
 

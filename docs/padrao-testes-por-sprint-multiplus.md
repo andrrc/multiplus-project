@@ -39,8 +39,10 @@ avaliado caso a caso.
 | **Healthcheck de infra**          | App sobe, conecta no banco, HTTPS válido                         | Apenas na sprint de infra (já coberto) e sempre que a sprint mexer em deploy/infra      |
 | **Teste de integração externa** | Comportamento quando a API externa falha (ex. consulta CNPJ)      | Sempre que a sprint envolver uma dependência externa documentada no SRS (Seção 6.1)   |
 
-**Ferramentas fixas do projeto:** Vitest + Testing Library (unitário/componente), scripts de
-integração direto no Postgres (permissão/RLS), GitHub Actions (regressão + gate de CI).
+**Ferramentas do projeto:** Vitest para testes unitários, de integração e smoke, e GitHub
+Actions para regressão e gate de CI. Integração e smoke usam PostgreSQL de verdade para
+exercitar o banco e as políticas de RLS; os unitários rodam sem banco. Testing Library
+não está instalada.
 
 ---
 

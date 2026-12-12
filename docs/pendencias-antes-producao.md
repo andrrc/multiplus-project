@@ -14,10 +14,12 @@ Este checklist reúne o que precisa ser resolvido antes de disponibilizar o sist
 - [x] `/api/health` respondendo 200 localmente.
 - [x] Postgres, MinIO, aplicação e Caddy funcionando em Docker local.
 - [x] CI do GitHub Actions versionado.
-- [ ] Não existe VPS de produção.
-- [ ] Não existe backup automatizado validado.
+- [x] Ferramentas versionadas: migrations e configuração da role restrita, script de backup,
+  healthcheck pós-deploy e tentativa de rollback da imagem do app (ver [Operação na VPS](../ops/README.md)).
+- [ ] Confirmar o provisionamento e validar o deploy na VPS de produção.
+- [ ] Agendar e validar o backup automatizado no ambiente de produção.
 - [ ] Resend ainda não está configurado: `RESEND_API_KEY` está vazia.
-- [ ] Não existe restauração de backup testada em um ambiente separado.
+- [ ] Validar a restauração de backup em um ambiente separado.
 
 ## Bloqueadores de produção
 
@@ -35,8 +37,7 @@ Este checklist reúne o que precisa ser resolvido antes de disponibilizar o sist
 
 ### 2. Banco de dados e migrations
 
-- [ ] Definir como as migrations serão aplicadas em produção usando a role dona do banco, separada da role `multiplus_app`.
-- [ ] Criar um serviço ou procedimento operacional de migration antes de subir uma nova versão.
+- [x] O deploy aplica migrations com a role dona e configura a senha de `multiplus_app` antes de subir o app.
 - [ ] Fazer backup antes de cada migration que altere schema.
 - [ ] Aplicar as migrations em uma base de staging antes da produção.
 - [ ] Confirmar que a versão de produção está com todas as migrations aplicadas.
@@ -64,7 +65,9 @@ Este checklist reúne o que precisa ser resolvido antes de disponibilizar o sist
 - [ ] Escolher o destino externo do backup, preferencialmente R2/S3.
 - [ ] Criar bucket privado exclusivo para backups.
 - [ ] Criar credencial de backup separada da credencial da aplicação.
-- [ ] Implementar `pg_dump` diário com data, hora e identificação do ambiente.
+- [x] `ops/backup.sh` gera dump do Postgres, arquivo do volume MinIO e checksums com timestamp UTC;
+  envia para R2/S3 via `rclone` quando `BACKUP_S3_URI` está configurado.
+- [ ] Agendar o script diariamente na VPS e confirmar o envio ao destino do ambiente.
 - [ ] Criptografar o backup antes do envio ou garantir criptografia no destino.
 - [ ] Definir retenção: diários, semanais e mensais.
 - [ ] Não armazenar backup somente na VPS ou no volume Docker.
@@ -78,7 +81,7 @@ Este checklist reúne o que precisa ser resolvido antes de disponibilizar o sist
 
 ### 5. Imagens e MinIO/R2
 
-- [ ] Definir se o MinIO será somente temporário ou se haverá sincronização definitiva para R2.
+- [ ] Validar o backup externo do volume MinIO e sua restauração.
 - [ ] Configurar bucket privado em produção.
 - [ ] Configurar credenciais de storage fora do repositório.
 - [ ] Confirmar limite de upload no Caddy e na aplicação.
@@ -89,8 +92,12 @@ Este checklist reúne o que precisa ser resolvido antes de disponibilizar o sist
 
 ### 6. Job diário de notificações
 
+O endpoint `GET /api/jobs/notificacoes-prazo` exige um token Bearer igual a
+`CRON_SECRET`. A variável ainda não consta em `.env.example` nem é passada ao
+container do app pelo `docker-compose.yml` de produção.
+
 - [ ] Criar um scheduler real em produção para chamar `/api/jobs/notificacoes-prazo`.
-- [ ] Configurar `CRON_SECRET` forte e exclusivo.
+- [ ] Prever `CRON_SECRET` em `.env.example` e repassá-lo no Compose; configurar um valor forte e exclusivo fora do Git.
 - [ ] Não deixar o endpoint acessível sem autenticação.
 - [ ] Definir horário e timezone do disparo.
 - [ ] Testar duas execuções no mesmo dia e confirmar que não há duplicidade.
@@ -113,14 +120,16 @@ Este checklist reúne o que precisa ser resolvido antes de disponibilizar o sist
 ### 8. CI/CD e operação
 
 - [ ] Executar o GitHub Actions no repositório e confirmar o job verde.
-- [ ] Confirmar que typecheck, lint, build e suíte completa bloqueiam deploy quando falham.
+- [x] O workflow bloqueia deploy automático se typecheck, lint ou suíte completa falhar.
 - [ ] Configurar secrets de deploy somente quando a VPS existir.
-- [ ] Definir procedimento de rollback da aplicação.
+- [x] O deploy tenta reverter para a imagem anterior do app se o healthcheck falhar e houver uma imagem anterior.
+- [ ] Validar o rollback da imagem em staging.
 - [ ] Definir procedimento de rollback de migration; migrations destrutivas não podem ser aplicadas sem plano de recuperação.
-- [ ] Confirmar que o deploy chama `/api/health` depois da atualização.
+- [x] O deploy e o workflow consultam `/api/health` depois da atualização.
+- [ ] Validar a resposta do healthcheck no domínio de produção.
 - [ ] Configurar UptimeRobot ou monitor equivalente para `/api/health`.
 - [ ] Definir quem recebe alertas de queda, backup, job e e-mail.
-- [ ] Registrar versão implantada e horário de cada deploy.
+- [x] O deploy registra a versão implantada e o horário em `.deployed-version` quando o healthcheck passa.
 
 ### 9. Aceite final com a Talita
 
