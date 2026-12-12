@@ -758,14 +758,14 @@ export async function listarProjetosAtribuidos(ctx: ContextoUsuario) {
   if (ctx.perfil !== "ADMIN_INTERNO" && ctx.perfil !== "ADMIN_EXTERNO") throw new Error("Visão exclusiva de colaboradores.");
   return comContextoDeUsuario(ctx, async (tx) => {
     // O acesso pode vir da atribuição explícita ao projeto ou de uma tarefa nele contida.
-    const [atribuicoes, tarefas, usuario] = await Promise.all([
+    const [atribuicoes, usuario] = await Promise.all([
       tx.atribuicao.findMany({ where: { usuarioId: ctx.usuarioId, entidadeTipo: "PROJETO" }, select: { entidadeId: true } }),
-      tx.tarefa.findMany({ where: { ativo: true }, select: { projetoId: true } }),
       tx.usuario.findUnique({ where: { id: ctx.usuarioId }, select: { pessoaEnvolvidaId: true } }),
     ]);
     const pessoaEnvolvidaId = usuario?.pessoaEnvolvidaId ?? null;
     const projetos = await tx.projeto.findMany({
-      where: { id: { in: [...atribuicoes.map((a) => a.entidadeId), ...tarefas.map((tarefa) => tarefa.projetoId)] }, ativo: true },
+      // A subconsulta de tarefas roda na mesma transação, então a RLS de tarefas continua limitando o alcance.
+      where: { ativo: true, OR: [{ id: { in: atribuicoes.map((a) => a.entidadeId) } }, { tarefas: { some: { ativo: true } } }] },
       include: { cliente: { select: { razaoSocial: true, numeroIdentificacao: true } }, tarefas: { where: { ativo: true }, select: { id: true, numeroLocal: true, nome: true, prazo: true, status: true, ativo: true, responsavelUsuarioId: true, responsavelId: true, solicitacoesConclusao: PEDIDO_PENDENTE_PARA_PRAZO, subtarefas: { where: { ativo: true }, select: { status: true, ativo: true, prazo: true, atribuidoAUsuarioId: true, atribuidoAId: true, solicitacoesConclusao: PEDIDO_PENDENTE_PARA_PRAZO } } } } },
       orderBy: { dataPrevistaConclusao: "asc" },
     });
