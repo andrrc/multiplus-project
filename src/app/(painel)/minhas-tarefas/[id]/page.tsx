@@ -10,6 +10,7 @@ import { buscarTarefaParaColaborador } from "@/lib/projetos-tarefas";
 import { buscarLimitesSemaforo } from "@/lib/semaforo";
 import { cancelarSolicitacaoConclusaoFormAction, concluirSubtarefaFormAction, concluirTarefaFormAction } from "@/app/(painel)/projetos/actions";
 import { Comentarios } from "@/app/(painel)/projetos/comentarios";
+import { carregarComentariosDasSubtarefas, podeMarcarVisivelAoCliente } from "@/lib/comentarios";
 import { Etiqueta } from "@/ui/campo";
 import { listarEtiquetas } from "@/lib/etiquetas";
 import { EtiquetasSubtarefa } from "@/ui/etiquetas-subtarefa";
@@ -45,9 +46,11 @@ export default async function MinhaTarefaDetalhePage({ params, searchParams }: {
   const { id } = await params;
   const [t, limites] = await Promise.all([buscarTarefaParaColaborador(ctx, id), buscarLimitesSemaforo(ctx)]);
   if (!t) notFound();
-  const [catalogoEtiquetas, pedidosPrazo, mensagens, { subtarefa: subtarefaSelecionada, linha, limite }] = await Promise.all([
+  // O colaborador externo não lê comentários (a conversa dele são as mensagens do item).
+  const subtarefasComComentarios = ctx.perfil !== "ADMIN_EXTERNO" ? t.subtarefas.map((s) => s.id) : [];
+  const [catalogoEtiquetas, pedidosPrazo, mensagens, comentarios, { subtarefa: subtarefaSelecionada, linha, limite }] = await Promise.all([
     listarEtiquetas(ctx), carregarPedidosPrazo(ctx, id, t.subtarefas.map((s) => s.id)),
-    carregarMensagens(ctx, id, t.subtarefas.map((s) => s.id)), searchParams,
+    carregarMensagens(ctx, id, t.subtarefas.map((s) => s.id)), carregarComentariosDasSubtarefas(ctx, subtarefasComComentarios), searchParams,
   ]);
   const subtarefasSemResponsavel = t.subtarefas.filter(s => s.status !== StatusSubtarefa.CANCELADO && !s.atribuidoAId && !s.atribuidoAUsuarioId);
   const subtarefasConcluidas = t.subtarefas.filter(s => s.status === StatusSubtarefa.CONCLUIDO).length;
@@ -197,7 +200,7 @@ export default async function MinhaTarefaDetalhePage({ params, searchParams }: {
               <div className="mt-3 empty:hidden">
                 <CartaoMensagens tarefaId={id} alvo={{ tipo: "SUBTAREFA", id: s.id }} tituloDoItem={s.titulo} conversas={mensagens.get(s.id) ?? []} perfil={ctx.perfil} />
               </div>
-              {ctx.perfil !== "ADMIN_EXTERNO" && <Comentarios alvo={{ subtarefaId: s.id }} nivel="subtarefa" entidadeId={s.id} tarefaId={t.id} />}
+              {ctx.perfil !== "ADMIN_EXTERNO" && <Comentarios comentarios={comentarios.porSubtarefa.get(s.id) ?? []} usuariosMencionaveis={comentarios.usuariosMencionaveis} podeMarcarVisivel={podeMarcarVisivelAoCliente(ctx.perfil, { subtarefaId: s.id })} podeRetirarDoPortal={ctx.perfil === "ADMIN"} nivel="subtarefa" entidadeId={s.id} tarefaId={t.id} />}
             </div>
           </details>
         ))}

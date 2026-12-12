@@ -3,11 +3,10 @@
  */
 import { formatarDataHoraBrasilia } from "@/lib/datas";
 import type { ReactNode } from "react";
-import { listarComentarios, listarUsuariosMencionaveis, podeMarcarVisivelAoCliente, type AlvoComentario } from "@/lib/comentarios";
+import type { ComentarioListado, UsuarioMencionavel } from "@/lib/comentarios";
 import { retirarComentarioDoPortalAction } from "./actions";
 import { FormularioComentario } from "./formulario-comentario";
 import { ImagemComentario } from "./imagem-comentario";
-import { obterContexto } from "@/server/auth/contexto";
 import { Avatar, Cartao, corDoAvatarPorNome } from "@/ui/cartao";
 
 function destinoDoLink(link: string): string {
@@ -42,8 +41,6 @@ function textoComMencoes(texto: string, nomesMencionados: string[]) {
   }
   return partes;
 }
-
-export type ComentarioListado = Awaited<ReturnType<typeof listarComentarios>>[number];
 
 /** Um comentário: autor, data, texto com as menções, imagem e link anexados. Usado na lista da subtarefa e na linha do tempo. */
 export function ItemDeComentario({ comentario, podeRetirarDoPortal = false }: { comentario: ComentarioListado; podeRetirarDoPortal?: boolean }) {
@@ -82,20 +79,24 @@ export function ItemDeComentario({ comentario, podeRetirarDoPortal = false }: { 
   );
 }
 
-export async function Comentarios({ alvo, nivel, entidadeId, tarefaId }: { alvo: AlvoComentario; nivel: "projeto" | "tarefa" | "subtarefa"; entidadeId: string; tarefaId?: string }) {
-  const ctx = await obterContexto();
-  const [comentarios, usuariosMencionaveis] = await Promise.all([
-    listarComentarios(ctx, alvo),
-    listarUsuariosMencionaveis(ctx, alvo),
-  ]);
+/** Lista e formulário de comentários; quem chama já carregou os dados (em lote, quando há várias subtarefas na página). */
+export function Comentarios({ comentarios, usuariosMencionaveis, podeMarcarVisivel, podeRetirarDoPortal, nivel, entidadeId, tarefaId }: {
+  comentarios: ComentarioListado[];
+  usuariosMencionaveis: UsuarioMencionavel[];
+  podeMarcarVisivel: boolean;
+  podeRetirarDoPortal: boolean;
+  nivel: "projeto" | "tarefa" | "subtarefa";
+  entidadeId: string;
+  tarefaId?: string;
+}) {
   // Projeto e tarefa mostram os comentários num cartão; dentro de uma subtarefa ficam sem moldura.
   const compacto = nivel === "subtarefa";
   const total = comentarios.length;
   const conteudo = (
     <>
-      <FormularioComentario nivel={nivel} entidadeId={entidadeId} tarefaId={tarefaId} usuariosMencionaveis={usuariosMencionaveis} podeMarcarVisivel={podeMarcarVisivelAoCliente(ctx.perfil, alvo)} />
+      <FormularioComentario nivel={nivel} entidadeId={entidadeId} tarefaId={tarefaId} usuariosMencionaveis={usuariosMencionaveis} podeMarcarVisivel={podeMarcarVisivel} />
       {total > 0 && <ol>
-        {comentarios.map((comentario) => <ItemDeComentario key={comentario.id} comentario={comentario} podeRetirarDoPortal={ctx.perfil === "ADMIN"} />)}
+        {comentarios.map((comentario) => <ItemDeComentario key={comentario.id} comentario={comentario} podeRetirarDoPortal={podeRetirarDoPortal} />)}
       </ol>}
     </>
   );

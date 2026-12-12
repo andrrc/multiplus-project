@@ -26,6 +26,7 @@ import {
 } from "@/app/(painel)/projetos/actions";
 import { Etiqueta, inputClass } from "@/ui/campo";
 import { Comentarios } from "@/app/(painel)/projetos/comentarios";
+import { carregarComentariosDasSubtarefas, podeMarcarVisivelAoCliente } from "@/lib/comentarios";
 import { BotaoCobrar } from "@/app/(painel)/cobranca/botao-cobrar";
 import { LinhaDoTempo } from "@/app/(painel)/linha-do-tempo";
 import { StatusSubtarefa } from "@prisma/client";
@@ -88,7 +89,8 @@ export default async function TarefaDetalhePage({ params, searchParams }: { para
   const { subtarefa: subtarefaSelecionada, linha, limite } = await searchParams;
   const t = await buscarTarefa(ctx, id, true);
   if (!t) notFound();
-  const [{ pessoas, usuarios }, catalogoEtiquetas, limites, envios, pedidosPrazo, mensagens, quemAcessa] = await Promise.all([
+  const subtarefasComComentarios = t.ativo ? t.subtarefas.filter((s) => s.ativo).map((s) => s.id) : [];
+  const [{ pessoas, usuarios }, catalogoEtiquetas, limites, envios, pedidosPrazo, mensagens, quemAcessa, comentarios] = await Promise.all([
     listarPessoasParaProjeto(ctx, t.projeto.clienteId),
     listarEtiquetas(ctx),
     buscarLimitesSemaforo(ctx),
@@ -96,6 +98,7 @@ export default async function TarefaDetalhePage({ params, searchParams }: { para
     carregarPedidosPrazo(ctx, id, t.subtarefas.map((s) => s.id)),
     carregarMensagens(ctx, id, t.subtarefas.map((s) => s.id)),
     listarQuemAcessaTarefa(ctx, id),
+    carregarComentariosDasSubtarefas(ctx, subtarefasComComentarios),
   ]);
   const subtarefasSemResponsavel = t.subtarefas.filter(s => s.ativo && s.status !== StatusSubtarefa.CANCELADO && !s.atribuidoAId && !s.atribuidoAUsuarioId);
   const proximaOcorrencia = proximaOcorrenciaDaTarefa(t);
@@ -310,7 +313,7 @@ export default async function TarefaDetalhePage({ params, searchParams }: { para
                     )}
                     {t.ativo && s.ativo && <form action={atualizarResponsavelSubtarefaFormAction.bind(null, s.id)} className="mt-3 flex flex-wrap items-end gap-2"><label className="grid gap-1 text-xs font-medium">Responsável<select name="responsavelId" required defaultValue={s.atribuidoAUsuarioId ? `usuario:${s.atribuidoAUsuarioId}` : s.atribuidoAId ?? ""} className={`${inputClass} min-w-[220px]`}><option value="" disabled>Selecione</option><optgroup label="Equipe Múltiplus">{usuarios.map(u => <option key={u.id} value={`usuario:${u.id}`}>{u.nome}</option>)}</optgroup><optgroup label="Pessoas envolvidas">{pessoas.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}</optgroup></select></label><button className={botaoSecundario}>Salvar responsável</button></form>}
                     <p className="mt-3 text-xs text-cinza">Criado por: {s.criadoPorNome ?? "Registro anterior"} · <span className="tabular-nums">{dataHora(s.criadoEm)}</span></p>
-                    {t.ativo && s.ativo && <div className="mt-3"><Comentarios alvo={{ subtarefaId: s.id }} nivel="subtarefa" entidadeId={s.id} tarefaId={t.id} /></div>}
+                    {t.ativo && s.ativo && <div className="mt-3"><Comentarios comentarios={comentarios.porSubtarefa.get(s.id) ?? []} usuariosMencionaveis={comentarios.usuariosMencionaveis} podeMarcarVisivel={podeMarcarVisivelAoCliente(ctx.perfil, { subtarefaId: s.id })} podeRetirarDoPortal={ctx.perfil === "ADMIN"} nivel="subtarefa" entidadeId={s.id} tarefaId={t.id} /></div>}
                   </div>
                 </details>
               );

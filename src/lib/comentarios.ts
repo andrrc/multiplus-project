@@ -4,7 +4,7 @@
 import { comContextoDeUsuario, type ContextoUsuario } from "@/lib/prisma-app";
 import { prisma } from "@/lib/prisma";
 import { armazenarImagemComentario, removerImagemComentario } from "@/lib/storage";
-import { Perfil } from "@prisma/client";
+import { Perfil, type Prisma } from "@prisma/client";
 import { validarUrlHttp } from "@/lib/validacao-url";
 import { buscarProjetoAtivoDaTarefa, listarClientesAtivosDoProjeto } from "@/lib/notificacoes";
 
@@ -66,10 +66,38 @@ export async function listarUsuariosMencionaveis(ctx: ContextoUsuario, alvo: Alv
 }
 
 export async function listarComentarios(ctx: ContextoUsuario, alvo: AlvoComentario) {
+  return carregarComentarios(ctx, alvo);
+}
+
+export type ComentarioListado = Awaited<ReturnType<typeof listarComentarios>>[number];
+
+/** Comentários de várias subtarefas numa só leitura, agrupados por subtarefa (cada lista em ordem de criação). */
+export async function listarComentariosDasSubtarefas(ctx: ContextoUsuario, subtarefaIds: string[]): Promise<Map<string, ComentarioListado[]>> {
+  const porSubtarefa = new Map<string, ComentarioListado[]>(subtarefaIds.map((id) => [id, []]));
+  if (!subtarefaIds.length) return porSubtarefa;
+  for (const comentario of await carregarComentarios(ctx, { subtarefaId: { in: subtarefaIds } })) {
+    if (comentario.subtarefaId) porSubtarefa.get(comentario.subtarefaId)?.push(comentario);
+  }
+  return porSubtarefa;
+}
+
+/**
+ * Comentários e mencionáveis das subtarefas de uma mesma tarefa, para a página que as lista. Os mencionáveis dependem só
+ * do projeto da subtarefa, então são iguais para todas as subtarefas ativas da tarefa e são calculados uma vez.
+ */
+export async function carregarComentariosDasSubtarefas(ctx: ContextoUsuario, subtarefaIds: string[]) {
+  const [porSubtarefa, usuariosMencionaveis] = await Promise.all([
+    listarComentariosDasSubtarefas(ctx, subtarefaIds),
+    subtarefaIds.length ? listarUsuariosMencionaveis(ctx, { subtarefaId: subtarefaIds[0] }) : Promise.resolve([]),
+  ]);
+  return { porSubtarefa, usuariosMencionaveis };
+}
+
+async function carregarComentarios(ctx: ContextoUsuario, where: Prisma.ComentarioWhereInput) {
   // A RLS decide quais comentários do alvo o usuário atual pode consultar. O nome do autor vem de uma função do banco,
   // porque quem não é administrador só lê a própria linha de usuários e a relação voltaria nula.
   const { comentarios, nomesDosAutores } = await comContextoDeUsuario(ctx, async (tx) => {
-    const lidos = await tx.comentario.findMany({ where: alvo, orderBy: { criadoEm: "asc" } });
+    const lidos = await tx.comentario.findMany({ where, orderBy: { criadoEm: "asc" } });
     const autores = lidos.length
       ? await tx.$queryRaw<{ comentario_id: string; nome: string }[]>`SELECT comentario_id, nome FROM nomes_dos_autores_de_comentarios(${lidos.map((c) => c.id)}::text[])`
       : [];
