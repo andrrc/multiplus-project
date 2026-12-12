@@ -14,8 +14,9 @@ import {
 import { comContextoDeUsuario, type ContextoUsuario } from "@/lib/prisma-app";
 import { salvarEtiquetasSubtarefa, type EtiquetaSelecionada } from "@/lib/etiquetas";
 import { contarAtrasadosAnteriores } from "@/lib/agenda-itens";
+import { dataDeHojeEmSaoPaulo } from "@/lib/datas";
 import { contarMinhasPendencias } from "@/lib/lista-meus-projetos";
-import { calcularProximaOcorrencia, calcularPercentualConclusaoPorContagem, calcularPercentualEmDia, dataDaSerieDaOcorrencia, projetarOcorrenciasFuturas, type ContagemParaConclusao, type IndicadorConclusao, type TarefaParaProjecao } from "@/lib/regras-projetos-tarefas";
+import { calcularProximaOcorrencia, calcularPercentualConclusaoPorContagem, calcularPercentualEmDia, dataDaSerieDaOcorrencia, indexarMaterializadas, projetarOcorrenciasFuturas, type ContagemParaConclusao, type IndicadorConclusao, type TarefaParaProjecao } from "@/lib/regras-projetos-tarefas";
 import { definirAtivo } from "@/lib/desativacao";
 import { aguardaOutrasPessoas } from "@/lib/aguardando-outras-pessoas";
 import { emConferenciaDesde, PEDIDO_PENDENTE_PARA_PRAZO, SEM_CONFERENCIA_EM_ANDAMENTO } from "@/lib/prazo-em-conferencia";
@@ -232,11 +233,15 @@ function whereSubtarefas(filtros: FiltrosPrazos): Prisma.SubtarefaWhereInput {
 
 /** Lista prazos administrativos e, quando solicitado, agrega o progresso das subtarefas. */
 export async function listarPrazos(ctx: ContextoUsuario, filtros: FiltrosPrazos = {}, incluirProgresso = false) {
+  return consultarPrazos(ctx, whereTarefas(filtros), incluirProgresso);
+}
+
+async function consultarPrazos(ctx: ContextoUsuario, where: Prisma.TarefaWhereInput, incluirProgresso = false) {
   exigirAdministrador(ctx);
   return comContextoDeUsuario(ctx, async (tx) => {
     // A consulta traz os vínculos necessários à tela e ordena primeiro pelo prazo mais próximo.
     const tarefas = await tx.tarefa.findMany({
-      where: whereTarefas(filtros),
+      where,
       include: {
         projeto: { select: { id: true, nome: true, numeroLocal: true, cliente: { select: { id: true, razaoSocial: true, numeroIdentificacao: true } } } },
         // O papel (perfil, ou acesso da pessoa envolvida) aparece abaixo do nome na lista de tarefas.
@@ -503,7 +508,16 @@ export type ItemAgenda = {
 /** Combina prazos cadastrados e recorrências futuras projetadas para o intervalo da agenda. */
 export async function listarItensAgenda(ctx: ContextoUsuario, inicio: Date, fim: Date, filtros: { projetoId?: string; clienteId?: string; responsavel?: string | string[]; visitas?: boolean } = {}): Promise<ItemAgenda[]> {
   // Reaproveita as mesmas regras de listagem e autorização usadas pelo painel de prazos, inclusive o filtro de responsável.
-  const tarefas = await listarPrazos(ctx, { projetoId: filtros.projetoId, clienteId: filtros.clienteId, responsavel: filtros.responsavel, pendentes: false });
+  // O banco só devolve o que `montarItensAgenda` pode usar: prazos nos dias UTC do período e as tarefas de série, que
+  // projetam ocorrências e evitam duplicá-las. Sem prazo entra porque vale como ocorrência no início do período.
+  const diaSeguinteAoFim = new Date(Date.UTC(fim.getUTCFullYear(), fim.getUTCMonth(), fim.getUTCDate() + 1));
+  const inicioDoDia = new Date(Date.UTC(inicio.getUTCFullYear(), inicio.getUTCMonth(), inicio.getUTCDate()));
+  const tarefas = await consultarPrazos(ctx, {
+    AND: [
+      whereTarefas({ projetoId: filtros.projetoId, clienteId: filtros.clienteId, responsavel: filtros.responsavel, pendentes: false }),
+      { OR: [{ prazo: { gte: inicioDoDia, lt: diaSeguinteAoFim } }, { prazo: null }, { periodicidade: { not: null } }, { serieId: { not: null } }] },
+    ],
+  });
   return montarItensAgenda(tarefas, inicio, fim, filtros.visitas);
 }
 
@@ -567,8 +581,18 @@ export async function carregarAgendaColaborador(ctx: ContextoUsuario, inicio: Da
  * responsável e só visitas). Alimenta a faixa "de meses anteriores continuam abertos".
  */
 export async function contarAtrasadosAnterioresAgenda(ctx: ContextoUsuario, inicioDoMes: Date, filtros: { projetoId?: string; clienteId?: string; responsavel?: string | string[]; visitas?: boolean } = {}): Promise<number> {
-  const tarefas = await listarPrazos(ctx, { projetoId: filtros.projetoId, clienteId: filtros.clienteId, responsavel: filtros.responsavel, pendentes: true });
-  return contarAtrasadosAnteriores(filtros.visitas ? tarefas.filter((t) => t.status === StatusTarefa.VISITA_REUNIAO_AGENDADA) : tarefas, inicioDoMes);
+  exigirAdministrador(ctx);
+  // Mesma regra de `contarAtrasadosAnteriores`, contada no banco: aberto, fora de conferência, de mês anterior e já vencido
+  // (o prazo conta atrasado só a partir do dia seguinte, então o limite é o menor entre o início do mês e hoje).
+  const hoje = new Date(dataDeHojeEmSaoPaulo());
+  return comContextoDeUsuario(ctx, (tx) => tx.tarefa.count({
+    where: {
+      ...whereTarefas({ projetoId: filtros.projetoId, clienteId: filtros.clienteId, responsavel: filtros.responsavel, pendentes: true }),
+      ...(filtros.visitas ? { status: StatusTarefa.VISITA_REUNIAO_AGENDADA } : {}),
+      prazo: { lt: inicioDoMes < hoje ? inicioDoMes : hoje },
+      ...SEM_CONFERENCIA_EM_ANDAMENTO,
+    },
+  }));
 }
 
 /** O mesmo para a agenda do colaborador interno: só o que a RLS já entrega a ele. */
@@ -596,7 +620,7 @@ function montarItensAgenda<T extends TarefaParaProjecao & { id: string; nome: st
   // O predicado também atua como proteção de tipo para prazos nulos.
   const noPeriodo = (prazo: Date | null): prazo is Date => Boolean(prazo && prazo >= inicio && prazo <= fim);
   const itens: ItemAgenda[] = [];
-  const materializadas = tarefas.map((t) => ({ serieId: t.serieId, prazo: t.prazo ?? inicio }));
+  const materializadas = indexarMaterializadas(tarefas.map((t) => ({ serieId: t.serieId, prazo: t.prazo ?? inicio })));
   for (const tarefa of tarefas) {
     // Inclui a ocorrência gravada quando está no período e corresponde ao filtro de visita.
     if (noPeriodo(tarefa.prazo) && (!apenasVisitas || tarefa.status === StatusTarefa.VISITA_REUNIAO_AGENDADA)) {
