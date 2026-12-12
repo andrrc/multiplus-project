@@ -72,6 +72,14 @@ export async function trilhaDoProjeto(tx: Prisma.TransactionClient, projetoId: s
   return trilhaDasLinhas(await tx.$queryRaw<LinhaEtapa[]>`SELECT * FROM etapas_portal(${projetoId})`);
 }
 
+/** Trilhas de vários projetos por `etapas_portal_lote`, com as mesmas checagens e ordem de `etapas_portal`: uma consulta. */
+export async function trilhasDosProjetos(tx: Prisma.TransactionClient, projetoIds: string[]) {
+  if (projetoIds.length === 0) return new Map<string, TrilhaDeEtapas>();
+  const etapas = await tx.$queryRaw<Array<LinhaEtapa & { projeto_id: string }>>`SELECT * FROM etapas_portal_lote(${projetoIds}::text[])`;
+  const etapasPorProjeto = agruparPor(etapas, "projeto_id");
+  return new Map(projetoIds.map((id) => [id, trilhaDasLinhas(etapasPorProjeto.get(id) ?? [])]));
+}
+
 /** Fase 5.3 — atualizações do projeto, da mais recente para a mais antiga, só das fontes permitidas ao cliente. */
 async function atualizacoesDoProjeto(tx: Prisma.TransactionClient, projetoId: string, limite: number): Promise<Atualizacao[]> {
   return descreverAtualizacoes(await tx.$queryRaw<AtualizacaoEntrada[]>`SELECT * FROM atualizacoes_portal(${projetoId}, ${limite}::int)`);
