@@ -252,9 +252,14 @@ export type OcorrenciaMaterializada = {
   prazo: DataLike;
 };
 
-function mesmaData(a: DataLike, b: DataLike): boolean {
-  // Compara apenas a data UTC, sem depender do horário presente nos valores.
-  return dataUTC(a).getTime() === dataUTC(b).getTime();
+/** Chave série + data UTC; `String` mantém `null` e `undefined` distintos, como a comparação estrita. */
+function chaveMaterializada(serieId: string | null | undefined, prazo: DataLike): string {
+  return `${String(serieId)}|${dataUTC(prazo).getTime()}`;
+}
+
+/** Índice das ocorrências gravadas, para a projeção consultar cada data em O(1) em vez de percorrer a lista. */
+export function indexarMaterializadas(materializadas: readonly OcorrenciaMaterializada[]): ReadonlySet<string> {
+  return new Set(materializadas.map((ocorrencia) => chaveMaterializada(ocorrencia.serieId, ocorrencia.prazo)));
 }
 
 /** ADR-009 — projeta ocorrências futuras em memória, sem persistir e sem duplicar materializadas. */
@@ -262,7 +267,7 @@ export function projetarOcorrenciasFuturas(
   tarefa: TarefaParaProjecao,
   inicio: DataLike,
   fim: DataLike,
-  materializadas: readonly OcorrenciaMaterializada[] = [],
+  materializadas: readonly OcorrenciaMaterializada[] | ReadonlySet<string> = [],
 ): Date[] {
   // Séries encerradas, canceladas ou inativas não geram itens virtuais na agenda.
   if (!tarefa.ativo || tarefa.status === "CANCELADO" || tarefa.status === "Cancelado") return [];
@@ -274,6 +279,7 @@ export function projetarOcorrenciasFuturas(
 
   // Usa a âncora original para que ocorrências mensais não acumulem deriva de calendário.
   const ancora = tarefa.prazoOriginal ?? tarefa.prazo;
+  const indice = materializadas instanceof Set ? materializadas : indexarMaterializadas(materializadas as readonly OcorrenciaMaterializada[]);
   let cursor = dataUTC(tarefa.prazo);
   const projetadas: Date[] = [];
 
@@ -285,10 +291,7 @@ export function projetarOcorrenciasFuturas(
     cursor = proxima;
 
     // Não duplica uma ocorrência que já foi gravada na série.
-    const jaMaterializada = materializadas.some(
-      (ocorrencia) => ocorrencia.serieId === tarefa.serieId && mesmaData(ocorrencia.prazo, proxima),
-    );
-    if (!jaMaterializada && proxima >= inicioUTC) projetadas.push(proxima);
+    if (!indice.has(chaveMaterializada(tarefa.serieId, proxima)) && proxima >= inicioUTC) projetadas.push(proxima);
   }
 
   return projetadas;
