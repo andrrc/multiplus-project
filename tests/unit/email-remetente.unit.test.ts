@@ -47,6 +47,29 @@ describe("remetente dos e-mails", () => {
     );
   });
 
+  it("tenta de novo quando o provedor recusa por limite de taxa e desiste após quatro tentativas", async () => {
+    vi.useFakeTimers();
+    try {
+      resendMock.send
+        .mockResolvedValueOnce({ data: null, error: { name: "rate_limit_exceeded" } })
+        .mockResolvedValueOnce({ data: { id: "email-1" }, error: null });
+      const { enviarEmail } = await import("@/lib/email");
+      const enviado = enviarEmail({ to: "destino@teste.local", subject: "Teste", html: "<p>Teste</p>" });
+      await vi.runAllTimersAsync();
+      await expect(enviado).resolves.toBeUndefined();
+      expect(resendMock.send).toHaveBeenCalledTimes(2);
+
+      resendMock.send.mockReset().mockResolvedValue({ data: null, error: { name: "rate_limit_exceeded" } });
+      const recusado = enviarEmail({ to: "destino@teste.local", subject: "Teste", html: "<p>Teste</p>" });
+      const verificacao = expect(recusado).rejects.toThrow("Falha no provedor de e-mail (rate_limit_exceeded).");
+      await vi.runAllTimersAsync();
+      await verificacao;
+      expect(resendMock.send).toHaveBeenCalledTimes(4);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("mantém o endereço definido em EMAIL_FROM e substitui somente o nome documentado", async () => {
     vi.stubEnv("EMAIL_FROM", "SGA Múltiplus Ambiental <nao-responda@multiplus.com.br>");
     const { enviarEmail } = await import("@/lib/email");
