@@ -1,7 +1,7 @@
 /**
  * Biblioteca de domínio `notificacoes`. Reúne funções reutilizáveis desta área; os comentários junto às funções explicam validações, decisões e efeitos específicos de cada operação.
  */
-import { EventoNotificacao, Perfil, Prisma, type AlvoAviso, type Notificacao } from "@prisma/client";
+import { EventoNotificacao, Perfil, Prisma, type AlvoAviso, type Notificacao, type PreferenciaNotificacao } from "@prisma/client";
 import { enviarEmail } from "@/lib/email";
 import { renderTemplateMencaoComentario, renderTemplateNotificacao } from "@/lib/email-templates";
 import { rotaDoRegistroParaPerfil } from "@/lib/notificacoes-rotas";
@@ -34,37 +34,54 @@ type DadosEvento = {
   usuarioIds: string[];
 };
 
-type Destinatario = {
+type ContaDestinatario = {
   id: string;
   nome: string;
   email: string;
   perfil: Perfil;
+};
+
+type Destinatario = ContaDestinatario & {
   preferenciasNotificacao: { email: boolean; inApp: boolean }[];
 };
 
-async function listarDestinatarios(evento: EventoNotificacao, usuarioIds: string[]) {
+/**
+ * Dados já lidos por quem dispara muitos eventos seguidos (a régua de prazo), para não repetir as mesmas consultas a cada item:
+ * as preferências do evento e as contas ativas de todos os destinatários possíveis (quem não está no mapa não recebe).
+ */
+type DadosPreCarregados = {
+  preferencias?: PreferenciaNotificacao[];
+  usuarios?: Map<string, ContaDestinatario>;
+};
+
+const SELECAO_CONTA_DESTINATARIO = { id: true, nome: true, email: true, perfil: true } as const;
+
+/** Preferências que habilitam algum canal para os eventos dados. */
+function lerPreferenciasComCanal(eventos: EventoNotificacao[]) {
+  return prisma.preferenciaNotificacao.findMany({
+    where: { evento: { in: eventos }, OR: [{ email: true }, { inApp: true }] },
+  });
+}
+
+async function listarDestinatarios(evento: EventoNotificacao, usuarioIds: string[], preCarregados: DadosPreCarregados = {}) {
   // Evita consultas quando o evento não tem destinatários possíveis.
   if (usuarioIds.length === 0) return [];
   // Preferências válidas definem quais perfis podem receber este evento por algum canal.
-  const preferencias = await prisma.preferenciaNotificacao.findMany({
-    where: { evento, OR: [{ email: true }, { inApp: true }] },
-  });
+  const preferencias = preCarregados.preferencias ?? await lerPreferenciasComCanal([evento]);
   // Só os perfis para os quais o aviso existe (lista única da Fase 6.3): fora dela, nem a preferência ligada faz o aviso sair.
   const perfis = preferencias.map((preferencia) => preferencia.perfil).filter((perfil) => avisoValeParaPerfil(evento, perfil));
-  // Deduplica ids e limita a consulta a contas ativas dos perfis com preferência configurada.
-  const usuarios = await prisma.usuario.findMany({
-    where: {
-      ativo: true,
-      id: { in: [...new Set(usuarioIds)] },
-      perfil: { in: perfis },
-    },
-    select: {
-      id: true,
-      nome: true,
-      email: true,
-      perfil: true,
-    },
-  });
+  // Deduplica ids e limita a contas ativas dos perfis com preferência configurada.
+  const ids = [...new Set(usuarioIds)];
+  const contas = preCarregados.usuarios;
+  const usuarios = contas
+    ? ids.flatMap((id) => {
+      const conta = contas.get(id);
+      return conta && perfis.includes(conta.perfil) ? [conta] : [];
+    })
+    : await prisma.usuario.findMany({
+      where: { ativo: true, id: { in: ids }, perfil: { in: perfis } },
+      select: SELECAO_CONTA_DESTINATARIO,
+    });
   return usuarios.map((usuario) => ({
     ...usuario,
     preferenciasNotificacao: preferencias.filter((preferencia) => preferencia.perfil === usuario.perfil),
@@ -72,14 +89,14 @@ async function listarDestinatarios(evento: EventoNotificacao, usuarioIds: string
 }
 
 /** B6 — dispara in-app e e-mail sem deixar a integração externa bloquear a ação. */
-export async function dispararEventoNotificacao(evento: EventoNotificacao, dados: DadosEvento) {
+export async function dispararEventoNotificacao(evento: EventoNotificacao, dados: DadosEvento, preCarregados: DadosPreCarregados = {}) {
   // Métricas retornadas ao chamador indicam o resultado de cada canal sem interromper a ação original.
   const metricas = { emailsEnviados: 0, inAppCriadas: 0, falhas: 0 };
   // O resumo tem conteúdo e controle de entrega próprios no agendador.
   if (evento === "RESUMO_MENSAL") return metricas;
   try {
     // Destinatários são derivados no servidor; o formulário não controla canais ou perfis.
-    const destinatarios = await listarDestinatarios(evento, dados.usuarioIds);
+    const destinatarios = await listarDestinatarios(evento, dados.usuarioIds, preCarregados);
     await Promise.all(destinatarios.map(async (destinatario: Destinatario) => {
       const preferencia = destinatario.preferenciasNotificacao[0];
       if (!preferencia) return;
@@ -289,6 +306,17 @@ type ItemNaRegua = ItemDaRegua & {
 
 const CONTA_DO_RESPONSAVEL = { select: { id: true, nome: true, perfil: true, ativo: true } } as const;
 
+/** Quantos itens da régua são avisados ao mesmo tempo: corta o tempo do job sem esgotar o pool do Prisma nem a cota do Resend. */
+const CONCORRENCIA_DA_REGUA = 5;
+
+/** Executa `tarefa` para cada item com no máximo `limite` execuções simultâneas. */
+async function paraCadaComConcorrencia<T>(itens: T[], limite: number, tarefa: (item: T) => Promise<void>) {
+  let proximo = 0;
+  await Promise.all(Array.from({ length: Math.min(limite, itens.length) }, async () => {
+    while (proximo < itens.length) await tarefa(itens[proximo++]);
+  }));
+}
+
 /** Configuração da régua lida do banco, com os padrões quando a linha ainda não existe. */
 export async function lerConfiguracaoDaRegua() {
   const configuracao = await prisma.configuracaoNotificacao.findUnique({ where: { id: 1 } });
@@ -370,9 +398,35 @@ export async function dispararReguaDePrazo(hoje = new Date()) {
   const escaladasIniciais: string[] = [];
   const totais = { encontradas: 0, processadas: 0, emailsEnviados: 0, inAppCriadas: 0, falhas: 0 };
 
-  for (const item of itens) {
-    const marcos = marcosDoDia(calcularDiasRestantes(item.prazo, hoje), item.antecedencia, regua);
-    if (marcos.length === 0) continue;
+  // Preferências e contas não mudam durante o job: são lidas uma vez (uma consulta cada) e repassadas a cada aviso.
+  const itensComMarcos = itens
+    .map((item) => ({ item, marcos: marcosDoDia(calcularDiasRestantes(item.prazo, hoje), item.antecedencia, regua) }))
+    .filter(({ marcos }) => marcos.length > 0);
+  const idsEnvolvidos = [...new Set([
+    ...administradores,
+    ...itensComMarcos.flatMap(({ item }) => (item.responsavel ? [item.responsavel.id] : [])),
+  ])];
+  const [preferenciasDosPrazos, contas] = itensComMarcos.length === 0 && !primeiraExecucao
+    ? [[], []]
+    : await Promise.all([
+      lerPreferenciasComCanal([EventoNotificacao.PRAZO_PROXIMO, EventoNotificacao.PRAZO_VENCIDO]),
+      idsEnvolvidos.length === 0 ? [] : prisma.usuario.findMany({
+        where: { ativo: true, id: { in: idsEnvolvidos } },
+        select: SELECAO_CONTA_DESTINATARIO,
+      }),
+    ]);
+  const usuarios = new Map(contas.map((conta) => [conta.id, conta]));
+  const preCarregadosPorEvento = (evento: EventoNotificacao): DadosPreCarregados => ({
+    preferencias: preferenciasDosPrazos.filter((preferencia) => preferencia.evento === evento),
+    usuarios,
+  });
+  const preCarregados = {
+    [EventoNotificacao.PRAZO_PROXIMO]: preCarregadosPorEvento(EventoNotificacao.PRAZO_PROXIMO),
+    [EventoNotificacao.PRAZO_VENCIDO]: preCarregadosPorEvento(EventoNotificacao.PRAZO_VENCIDO),
+  };
+
+  // Itens são independentes (cada marco tem chave própria); os marcos de um mesmo item seguem em ordem.
+  await paraCadaComConcorrencia(itensComMarcos, CONCORRENCIA_DA_REGUA, async ({ item, marcos }) => {
     totais.encontradas += 1;
     let enviouAlgo = false;
     for (const marco of marcos) {
@@ -388,8 +442,9 @@ export async function dispararReguaDePrazo(hoje = new Date()) {
         // O aviso vai ao responsável com conta ativa; sem ele, vai à administração.
         destinatarios = item.responsavel ? [item.responsavel.id] : administradores;
       }
+      const evento = marco.tipo === "atraso" || marco.tipo === "escalada" ? EventoNotificacao.PRAZO_VENCIDO : EventoNotificacao.PRAZO_PROXIMO;
       const metricas = await dispararEventoNotificacao(
-        marco.tipo === "atraso" || marco.tipo === "escalada" ? EventoNotificacao.PRAZO_VENCIDO : EventoNotificacao.PRAZO_PROXIMO,
+        evento,
         {
           ...textoDoAviso({ tipo: item.tipo, nome: item.nome, prazo: item.prazo, marco, responsavel: item.responsavel?.nome }),
           url: item.url,
@@ -398,6 +453,7 @@ export async function dispararReguaDePrazo(hoje = new Date()) {
           dedupeKey: chave,
           usuarioIds: destinatarios,
         },
+        preCarregados[evento],
       );
       totais.emailsEnviados += metricas.emailsEnviados;
       totais.inAppCriadas += metricas.inAppCriadas;
@@ -405,7 +461,7 @@ export async function dispararReguaDePrazo(hoje = new Date()) {
       if (metricas.emailsEnviados + metricas.inAppCriadas > 0) enviouAlgo = true;
     }
     if (enviouAlgo) totais.processadas += 1;
-  }
+  });
 
   if (primeiraExecucao) {
     if (escaladasIniciais.length > 0) {
@@ -421,7 +477,7 @@ export async function dispararReguaDePrazo(hoje = new Date()) {
         url: "/tarefas?situacao=atrasado",
         dedupeKey: `escalada-inicial:${inicio.toISOString().slice(0, 10)}`,
         usuarioIds: administradores,
-      });
+      }, preCarregados[EventoNotificacao.PRAZO_VENCIDO]);
       totais.emailsEnviados += metricas.emailsEnviados;
       totais.inAppCriadas += metricas.inAppCriadas;
       totais.falhas += metricas.falhas;
