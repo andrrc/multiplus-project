@@ -187,13 +187,23 @@ export type IndicadorConclusao = { total: number; concluidas: number; percentual
 
 /** RF-048/RN-014 — conclusão ignora registros desativados e cancelados. */
 export function calcularPercentualConclusao(registros: readonly RegistroParaConclusao[]): IndicadorConclusao {
+  return calcularPercentualConclusaoPorContagem(registros.map((registro) => ({ ...registro, quantidade: 1 })));
+}
+
+export type ContagemParaConclusao = RegistroParaConclusao & { quantidade: number };
+
+/** Mesma regra de `calcularPercentualConclusao`, a partir de contagens agrupadas por `ativo`/`status` (ex.: `groupBy`). */
+export function calcularPercentualConclusaoPorContagem(contagens: readonly ContagemParaConclusao[]): IndicadorConclusao {
   // Cancelados e desativados ficam fora tanto do total quanto da porcentagem concluída.
-  const elegiveis = registros.filter((registro) => registro.ativo && registro.status !== "CANCELADO" && registro.status !== "Cancelado");
-  const concluidas = elegiveis.filter((registro) => registro.status === "CONCLUIDO" || registro.status === "Concluído").length;
+  const elegiveis = contagens.filter((registro) => registro.ativo && registro.status !== "CANCELADO" && registro.status !== "Cancelado");
+  const total = elegiveis.reduce((soma, registro) => soma + registro.quantidade, 0);
+  const concluidas = elegiveis
+    .filter((registro) => registro.status === "CONCLUIDO" || registro.status === "Concluído")
+    .reduce((soma, registro) => soma + registro.quantidade, 0);
   return {
-    total: elegiveis.length,
+    total,
     concluidas,
-    percentual: elegiveis.length === 0 ? null : Math.round((concluidas / elegiveis.length) * 100),
+    percentual: total === 0 ? null : Math.round((concluidas / total) * 100),
   };
 }
 

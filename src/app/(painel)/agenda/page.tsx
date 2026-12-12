@@ -3,7 +3,7 @@
  * de cliente, projeto e visitas. A apresentação é a de `visao-agenda.tsx`, compartilhada com `/minha-agenda`.
  */
 import { exigirAcessoARota } from "@/server/auth/contexto";
-import { contarAtrasadosAnterioresAgenda, listarClientesParaProjeto, listarItensAgenda, listarProjetos, listarResponsaveisParaFiltro } from "@/lib/projetos-tarefas";
+import { contarAtrasadosAnterioresAgenda, listarClientesParaProjeto, listarItensAgenda, listarProjetosParaFiltro, listarResponsaveisParaFiltro } from "@/lib/projetos-tarefas";
 import { buscarLimitesSemaforo } from "@/lib/semaforo";
 import { FiltrosAgenda } from "./filtros-agenda";
 import { intervaloDoMes, VisaoAgenda, type ParametrosAgenda } from "./visao-agenda";
@@ -15,7 +15,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
   // Carrega itens, opções de filtro e limites do semáforo em paralelo.
   const [itens, projetos, clientes, limites, responsaveis, totalAtrasadosAnteriores] = await Promise.all([
     listarItensAgenda(ctx, periodo.inicio, periodo.fim, { projetoId: filtros.projeto, clienteId: filtros.cliente, responsavel: filtros.responsavel, visitas: filtros.visitas === "1" }),
-    listarProjetos(ctx),
+    listarProjetosParaFiltro(ctx),
     listarClientesParaProjeto(ctx),
     buscarLimitesSemaforo(ctx),
     listarResponsaveisParaFiltro(ctx, "tarefas", { projetoId: filtros.projeto, clienteId: filtros.cliente, pendentes: false }),

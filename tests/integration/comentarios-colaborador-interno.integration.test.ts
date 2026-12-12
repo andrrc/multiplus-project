@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { criarComentario, listarComentarios, listarUsuariosMencionaveis } from "@/lib/comentarios";
+import { carregarComentariosDasSubtarefas, criarComentario, listarComentarios, listarUsuariosMencionaveis } from "@/lib/comentarios";
 import { comoUsuario, ownerDb, limparFixtures, fecharConexoes, type ContextoUsuario } from "./setup/helpers";
 
 let projetoId: string;
@@ -99,5 +99,23 @@ describe("comentários do colaborador interno nos níveis da tarefa e do projeto
     // O interno menciona a administração, e a menção vale (o id precisa estar entre os mencionáveis).
     await expect(criarComentario(interno, { tarefaId }, "Veja isto, @admin.", null, null, [admin.usuarioId])).resolves.toBeTruthy();
     await expect(criarComentario(interno, { tarefaId }, "Veja isto, @externo.", null, null, [externo.usuarioId])).rejects.toThrow(/não tem acesso/);
+  });
+
+  it("a carga em lote das subtarefas devolve, para cada uma, o mesmo que a leitura individual", async () => {
+    const outraSubtarefaId = (await ownerDb.subtarefa.create({ data: { tarefaId, titulo: "Outra subtarefa" } })).id;
+    const vaziaId = (await ownerDb.subtarefa.create({ data: { tarefaId, titulo: "Subtarefa sem comentários" } })).id;
+    await criarComentario(admin, { subtarefaId: outraSubtarefaId }, "Primeiro, @interno.", null, null, [interno.usuarioId]);
+    await criarComentario(interno, { subtarefaId: outraSubtarefaId }, "Segundo.");
+    await criarComentario(interno, { subtarefaId }, "Na primeira subtarefa.");
+    const ids = [subtarefaId, outraSubtarefaId, vaziaId];
+    for (const ctx of [admin, interno, internoAlheio, externo, cliente]) {
+      const { porSubtarefa, usuariosMencionaveis } = await carregarComentariosDasSubtarefas(ctx, ids);
+      for (const id of ids) {
+        expect(porSubtarefa.get(id), `comentários de ${id} para ${ctx.perfil}`).toEqual(await listarComentarios(ctx, { subtarefaId: id }));
+        expect(usuariosMencionaveis, `mencionáveis de ${id} para ${ctx.perfil}`).toEqual(await listarUsuariosMencionaveis(ctx, { subtarefaId: id }));
+      }
+    }
+    expect((await carregarComentariosDasSubtarefas(admin, [outraSubtarefaId])).porSubtarefa.get(outraSubtarefaId)?.map((c) => c.texto)).toEqual(["Primeiro, @interno.", "Segundo."]);
+    expect(await carregarComentariosDasSubtarefas(admin, [])).toEqual({ porSubtarefa: new Map(), usuariosMencionaveis: [] });
   });
 });

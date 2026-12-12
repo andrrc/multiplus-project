@@ -6,7 +6,6 @@ import { exigirAcessoARota } from "@/server/auth/contexto";
 import { listarClientesParaProjeto, listarProjetos } from "@/lib/projetos-tarefas";
 import { formatarMoeda } from "@/lib/formatacao";
 import { buscarLimitesSemaforo } from "@/lib/semaforo";
-import { calcularPercentualConclusao } from "@/lib/regras-projetos-tarefas";
 import { CHAVES_ORDEM_PROJETOS, ORDEM_PADRAO_PROJETOS, prepararListaProjetos } from "@/lib/lista-projetos";
 import { hrefDeOrdenacao, interpretarOrdem } from "@/lib/ordenacao-lista";
 import { urlExportacaoPdf } from "@/lib/filtro-responsavel";
@@ -83,7 +82,7 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
       ) : (
         <TabelaLista rotulo="Tabela de projetos" colunas={colunas}>
           {visiveis.map(({ projeto: p }) => {
-            const conclusao = calcularPercentualConclusao(p.tarefas);
+            const { conclusao } = p;
             return (
               <LinhaLista key={p.id}>
                 <CelulaLista larga>

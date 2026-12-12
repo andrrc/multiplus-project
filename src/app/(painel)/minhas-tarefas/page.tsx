@@ -10,7 +10,7 @@ import { AbasMinhasTarefas } from "./abas";
 import { BotaoConcluir } from "./botao-concluir";
 import { TelaEquipe, type ParametrosEquipe } from "./tela-equipe";
 import { selecionarMinhas, type ParametrosMinhas, type SubtarefaMinha, type TarefaMinha } from "@/lib/minhas-tarefas-selecao";
-import { listarItensDaEquipe, selecionarItensDaEquipe } from "@/lib/itens-da-equipe";
+import { contarItensDaEquipeAbertos, listarItensDaEquipe, selecionarItensDaEquipe } from "@/lib/itens-da-equipe";
 import { botaoSecundario, botaoSecundarioPequeno } from "@/ui/botoes";
 import { urlExportacaoPdf } from "@/lib/filtro-responsavel";
 import Link from "next/link";
@@ -113,16 +113,19 @@ export default async function MinhasTarefasPage({ searchParams }: { searchParams
 
   const interno = ctx.perfil === "ADMIN_INTERNO";
   const naEquipe = interno && interpretarAba(parametros.aba) === "equipe";
-  // As duas abas mostram a contagem uma da outra, então as duas listas são carregadas juntas.
-  const [tarefas, subtarefasDoColaborador, itensDaEquipe, limites] = await Promise.all([
+  // As duas abas mostram a contagem uma da outra. A lista da equipe só é carregada na aba dela; na aba "Minhas" basta a contagem.
+  const [tarefas, subtarefasDoColaborador, itensDaEquipe, contagemEquipe, limites] = await Promise.all([
     listarTarefasAtribuidas(ctx),
     interno ? listarSubtarefasAtribuidas(ctx) : Promise.resolve([]),
-    interno ? listarItensDaEquipe(ctx) : Promise.resolve([]),
+    naEquipe ? listarItensDaEquipe(ctx) : Promise.resolve([]),
+    interno && !naEquipe ? contarItensDaEquipeAbertos(ctx) : Promise.resolve(0),
     buscarLimitesSemaforo(ctx),
   ]);
   const contagensAbas = {
     minhas: selecionarMinhas(tarefas, subtarefasDoColaborador, SEM_FILTROS, limites.diasAmareloAte).visiveis.length,
-    equipe: selecionarItensDaEquipe(itensDaEquipe, { ...SEM_FILTROS, responsavel: undefined, mostrarConcluidas: false }, limites.diasAmareloAte).visiveis.length,
+    equipe: naEquipe
+      ? selecionarItensDaEquipe(itensDaEquipe, { ...SEM_FILTROS, responsavel: undefined, mostrarConcluidas: false }, limites.diasAmareloAte).visiveis.length
+      : contagemEquipe,
   };
 
   const busca = interpretarBuscaLista(buscaParametro);

@@ -3,6 +3,7 @@
  * decidido no compartilhamento do Drive. A leitura passa pelo RLS de `pastas_drive_cliente` (administração,
  * o próprio cliente e o interno que enxerga o cliente; nunca o externo). Só a administração grava.
  */
+import { cache } from "react";
 import { comContextoDeUsuario, type ContextoUsuario } from "@/lib/prisma-app";
 import { normalizarLinkPastaDrive, type PastasDoCliente } from "@/lib/pasta-drive-regras";
 
@@ -61,6 +62,17 @@ export async function definirPastaDrive(ctx: ContextoUsuario, clienteId: string,
  */
 export async function buscarPastasDriveDoCliente(ctx: ContextoUsuario): Promise<PastasDoCliente> {
   if (ctx.perfil !== "CLIENTE") return { empresa: null, unidades: [] };
+  return buscarPastasDriveDoClienteMemoizado(ctx.usuarioId, ctx.perfil, ctx.somenteLeitura);
+}
+
+// `cache()` compara argumentos por identidade: a chave são os campos do contexto, e não o objeto, para que o layout e a
+// página compartilhem a mesma leitura na renderização.
+const buscarPastasDriveDoClienteMemoizado = cache(async (
+  usuarioId: string,
+  perfil: ContextoUsuario["perfil"],
+  somenteLeitura: ContextoUsuario["somenteLeitura"],
+): Promise<PastasDoCliente> => {
+  const ctx: ContextoUsuario = somenteLeitura ? { usuarioId, perfil, somenteLeitura } : { usuarioId, perfil };
   const [empresa, unidades] = await Promise.all([
     buscarPastaDriveDoCliente(ctx),
     comContextoDeUsuario(ctx, (tx) => tx.pastaDriveUnidade.findMany({
@@ -70,7 +82,7 @@ export async function buscarPastasDriveDoCliente(ctx: ContextoUsuario): Promise<
     })),
   ]);
   return { empresa, unidades: unidades.map((pasta) => ({ id: pasta.unidade.id, nome: pasta.unidade.nome, url: pasta.url })) };
-}
+});
 
 /** Fase 5.2b — cadastra, troca ou remove (texto vazio) o link de uma unidade ativa. Quem e quando vêm do banco. */
 export async function definirPastaDriveUnidade(ctx: ContextoUsuario, clienteId: string, unidadeId: string, entrada: string) {

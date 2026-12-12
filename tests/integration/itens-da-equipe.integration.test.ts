@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { listarItensDaEquipe, podeConferirNaEquipe } from "@/lib/itens-da-equipe";
+import { contarItensDaEquipeAbertos, listarItensDaEquipe, podeConferirNaEquipe, selecionarItensDaEquipe } from "@/lib/itens-da-equipe";
 import { comoUsuario, ownerDb, limparFixtures, fecharConexoes, type ContextoUsuario } from "./setup/helpers";
 
 let projetoA: string;
@@ -132,6 +132,25 @@ describe("aba Da equipe: o que o interno lê dos projetos dele", () => {
 
   it("recusa quem não é colaborador interno", async () => {
     for (const ctx of [admin, externo, cliente]) await expect(listarItensDaEquipe(ctx), ctx.perfil).rejects.toThrow("Visão exclusiva do colaborador interno.");
+    for (const ctx of [admin, externo, cliente]) await expect(contarItensDaEquipeAbertos(ctx), ctx.perfil).rejects.toThrow("Visão exclusiva do colaborador interno.");
+  });
+
+  it("a contagem da aba é a mesma da seleção sem filtros, sem carregar a lista", async () => {
+    const semFiltros = { busca: "", clienteId: "", projetoId: "", tipo: "todos", responsavel: undefined, situacao: "todos", mostrarConcluidas: false } as const;
+    for (const ctx of [interno, internoAlheio, colega]) {
+      const esperado = selecionarItensDaEquipe(await listarItensDaEquipe(ctx), semFiltros, 7).visiveis.length;
+      expect(await contarItensDaEquipeAbertos(ctx)).toBe(esperado);
+    }
+    // A tarefa concluída fica fora da contagem, como na lista sem "Mostrar concluídas".
+    expect((await listarItensDaEquipe(interno)).map((i) => i.id)).toContain(tarefaConcluida);
+  });
+
+  it("filtra por projeto na consulta, com o mesmo resultado de filtrar a lista inteira", async () => {
+    for (const projetoId of [projetoA, projetoB]) {
+      const todos = (await listarItensDaEquipe(colega)).filter((i) => i.projeto.id === projetoId);
+      expect(await listarItensDaEquipe(colega, { projetoId })).toEqual(todos);
+    }
+    expect(await listarItensDaEquipe(interno, { projetoId: projetoB })).toEqual([]);
   });
 
   it("deixa de mostrar o projeto quando o cliente é desativado (RF-039)", async () => {

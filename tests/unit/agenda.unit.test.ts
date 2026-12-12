@@ -6,7 +6,7 @@ vi.mock("@/server/auth/contexto", () => ({ exigirAcessoARota: vi.fn(async () => 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/lib/semaforo", () => ({ buscarLimitesSemaforo: vi.fn(async () => ({ diasAmareloAte: 5 })) }));
 vi.mock("@/lib/projetos-tarefas", () => ({
-  listarClientesParaProjeto: vi.fn(async () => []), listarProjetos: vi.fn(async () => []),
+  listarClientesParaProjeto: vi.fn(async () => []), listarProjetos: vi.fn(async () => []), listarProjetosParaFiltro: vi.fn(async () => []),
   listarItensAgenda: vi.fn(async () => []), listarResponsaveisParaFiltro: vi.fn(async () => []),
   contarAtrasadosAnterioresAgenda: vi.fn(async () => 0),
 }));

@@ -1,10 +1,14 @@
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { auth } from "./index";
 import { comContextoDeUsuario, type ContextoUsuario } from "@/lib/prisma-app";
 import { perfilPodeAcessar, telaInicial } from "@/lib/navegacao";
 
-/** Contexto do usuário logado, no formato que `comContextoDeUsuario` espera. */
-export async function obterContexto(): Promise<ContextoUsuario> {
+/**
+ * Contexto do usuário logado, no formato que `comContextoDeUsuario` espera. Memoizado por requisição com `cache()`:
+ * layout, guarda de rota e componentes da mesma renderização compartilham uma única revalidação no banco.
+ */
+export const obterContexto = cache(async (): Promise<ContextoUsuario> => {
   const session = await auth();
   if (!session) throw new Error("Sessão não encontrada.");
 
@@ -24,7 +28,7 @@ export async function obterContexto(): Promise<ContextoUsuario> {
   }
 
   return { usuarioId: usuario.id, perfil: usuario.perfil };
-}
+});
 
 /**
  * Para ações que usam a role dona das tabelas (bypassa RLS) — ex. criar/bloquear

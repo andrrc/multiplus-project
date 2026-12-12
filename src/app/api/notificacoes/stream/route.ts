@@ -1,13 +1,11 @@
-import { Client } from "pg";
 import { auth } from "@/server/auth";
 import { obterContexto } from "@/server/auth/contexto";
 import { buscarNotificacaoNaoLidaParaToast, listarNotificacoesNaoLidasDesde } from "@/lib/notificacoes";
-import { sinalNotificacaoDoUsuario } from "@/lib/notificacoes-toasts";
+import { assinarNotificacoes, type SinalNotificacao } from "@/lib/notificacoes-canal";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const canal = "notificacoes_novas";
 const codificarCursor = (data: Date, id: string) => Buffer.from(`${data.toISOString()}|${id}`).toString("base64url");
 
 function decodificarCursor(valor: string | null) {
@@ -33,12 +31,19 @@ export async function GET(request: Request) {
   if (ctx.perfil === "CLIENTE") return new Response("Sem acesso.", { status: 403 });
   if (!process.env.APP_DATABASE_URL) return new Response("Canal indisponível.", { status: 503 });
 
-  const cliente = new Client({ connectionString: process.env.APP_DATABASE_URL });
+  // Ligados em `start`, que roda de forma síncrona no construtor do stream, sem `await` desde a assinatura.
+  let aoSinal: (sinal: SinalNotificacao) => void = () => undefined;
+  let encerrar: (sessaoExpirada: boolean) => void = () => undefined;
+  let removerAssinante: () => void;
   try {
-    await cliente.connect();
-    await cliente.query(`LISTEN ${canal}`);
+    removerAssinante = await assinarNotificacoes({
+      usuarioId: ctx.usuarioId,
+      versaoSessao: session.user.versaoSessao,
+      tokenExpiraEm: session.tokenExpiraEm ? session.tokenExpiraEm * 1000 : Infinity,
+      aoSinal: (sinal) => aoSinal(sinal),
+      encerrar: (sessaoExpirada) => encerrar(sessaoExpirada),
+    });
   } catch (erro) {
-    await cliente.end().catch(() => undefined);
     console.error("[notificacoes] não foi possível abrir SSE:", erro);
     return new Response("Canal indisponível.", { status: 503 });
   }
@@ -73,10 +78,7 @@ export async function GET(request: Request) {
         escrever(`id: ${cursorEvento}\nevent: notificacao\ndata: ${dados}\n\n`);
       };
 
-      const aoReceberNotificacao = (mensagem: { channel?: string; payload?: string }) => {
-        if (mensagem.channel !== canal || !mensagem.payload) return;
-        const sinal = sinalNotificacaoDoUsuario(mensagem.payload, ctx.usuarioId);
-        if (!sinal) return;
+      aoSinal = (sinal) => {
         if (sinal.lida) {
           enviados.delete(sinal.id);
           escrever(`event: notificacao-lida\ndata: ${JSON.stringify({ id: sinal.id })}\n\n`);
@@ -86,41 +88,24 @@ export async function GET(request: Request) {
         }
       };
 
-      const aoFalhar = (erro: Error) => {
-        console.error("[notificacoes] conexão SSE encerrada:", erro);
-        limpar();
-      };
-
       const limpar = () => {
         if (encerrado) return;
         encerrado = true;
         clearInterval(heartbeat);
-        clearInterval(validacaoSessao);
-        cliente.removeListener("notification", aoReceberNotificacao);
-        cliente.removeListener("error", aoFalhar);
-        void cliente.query(`UNLISTEN ${canal}`).catch(() => undefined).finally(() => cliente.end().catch(() => undefined));
+        removerAssinante();
         try {
           controller.close();
         } catch {
           // O navegador pode encerrar o stream entre o evento e o fechamento.
         }
       };
+      encerrar = (sessaoExpirada) => {
+        if (sessaoExpirada) escrever("event: sessao-expirada\ndata: {}\n\n");
+        limpar();
+      };
       cancelarStream = limpar;
       const heartbeat = setInterval(() => escrever(": keepalive\n\n"), 20_000);
-      const validacaoSessao = setInterval(() => {
-        void obterContexto().then((atual) => {
-          if (atual.usuarioId !== ctx.usuarioId || atual.perfil === "CLIENTE") {
-            escrever("event: sessao-expirada\ndata: {}\n\n");
-            limpar();
-          }
-        }).catch(() => {
-          escrever("event: sessao-expirada\ndata: {}\n\n");
-          limpar();
-        });
-      }, 60_000);
 
-      cliente.on("notification", aoReceberNotificacao);
-      cliente.on("error", aoFalhar);
       escrever("retry: 3000\n: conectado\n\n");
 
       // Inscreve primeiro e só então recupera o intervalo, evitando perder criações concorrentes.

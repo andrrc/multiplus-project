@@ -11,6 +11,7 @@ import {
   listarItensAgenda,
   listarPrazos,
   listarProjetos,
+  listarProjetosParaFiltro,
   listarResponsaveisParaFiltro,
   listarSubtarefasPrazos,
   listarTarefasParaFiltro,
@@ -442,7 +443,7 @@ async function gerarExportacaoProjetosPdf(ctx: ContextoUsuario, params: URLSearc
   ].join("  ·  ");
 
   const linhas: Linha[] = visiveis.map(({ projeto: p }) => {
-    const conclusao = calcularPercentualConclusao(p.tarefas);
+    const { conclusao } = p;
     return [
       { texto: p.nome, negrito: true },
       { texto: p.cliente.razaoSocial },
@@ -536,7 +537,7 @@ async function gerarExportacaoAgendaPdf(ctx: ContextoUsuario, params: URLSearchP
   const [itens, clientes, projetos, responsaveisOpcoes, limites] = await Promise.all([
     listarItensAgenda(ctx, periodo.inicio, periodo.fim, { clienteId, projetoId, responsavel, visitas: apenasVisitas }),
     listarClientesParaProjeto(ctx),
-    listarProjetos(ctx),
+    listarProjetosParaFiltro(ctx),
     listarResponsaveisParaFiltro(ctx, "tarefas", { clienteId, projetoId, pendentes: false }),
     buscarLimitesSemaforo(ctx),
   ]);
@@ -596,7 +597,7 @@ export async function gerarExportacaoTarefasPdf(ctx: ContextoUsuario, params: UR
   const baseResponsaveis: FiltrosPrazos = { ...filtrosConsulta, responsavel: undefined };
   const [clientes, projetos, tarefasFiltro, responsaveis, limites] = await Promise.all([
     listarClientesParaProjeto(ctx),
-    listarProjetos(ctx),
+    listarProjetosParaFiltro(ctx),
     listarTarefasParaFiltro(ctx),
     listarResponsaveisParaFiltro(ctx, tipo, baseResponsaveis),
     buscarLimitesSemaforo(ctx),

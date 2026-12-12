@@ -14,6 +14,8 @@ declare module "next-auth" {
       clienteId: string | null;
       versaoSessao: number;
     } & DefaultSession["user"];
+    // `exp` (segundos) do JWT desta requisição; streams longos o usam para encerrar quando o token vence.
+    tokenExpiraEm?: number;
   }
 
   interface User {

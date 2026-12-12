@@ -161,7 +161,7 @@ async function exportarMeuProjeto(ctx: ContextoUsuario, params: URLSearchParams)
   if (!id) throw new Error("O filtro id é obrigatório.");
   const [projeto, limites] = await Promise.all([buscarProjetoAtribuido(ctx, id), buscarLimitesSemaforo(ctx)]);
   if (!projeto) throw new Error("O filtro id não corresponde a um projeto ativo.");
-  const itens = (await listarItensDaEquipe(ctx)).filter((item) => item.projeto.id === id);
+  const itens = await listarItensDaEquipe(ctx, { projetoId: id });
   const conclusao = calcularPercentualConclusao(projeto.tarefas);
   const resumo = [
     `Cliente: ${projeto.cliente.razaoSocial}`,

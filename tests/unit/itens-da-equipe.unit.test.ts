@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { montarResponsaveis, podeConferirNaEquipe, type LinhaResponsavel, type ResponsavelDoItem } from "@/lib/itens-da-equipe";
+import { agruparContasPorItem, montarResponsaveis, podeConferirNaEquipe, type LinhaResponsavel, type ResponsavelDoItem } from "@/lib/itens-da-equipe";
 import { urlFiltrosListagens } from "@/lib/filtro-responsavel";
 import { interpretarAba } from "@/lib/minhas-tarefas-lista";
 
@@ -57,5 +57,25 @@ describe("conferir na aba da equipe", () => {
     expect(podeConferirNaEquipe({ emConferenciaDesde: enviado, responsaveis: [interno] })).toBe(false);
     expect(podeConferirNaEquipe({ emConferenciaDesde: null, responsaveis: [externo] })).toBe(false);
     expect(podeConferirNaEquipe({ emConferenciaDesde: enviado, responsaveis: [] })).toBe(false);
+  });
+});
+
+describe("agrupamento das contas por item", () => {
+  it("agrupa por tipo e id do item, mantendo a ordem original dentro de cada grupo", () => {
+    const linhas = [
+      conta("u1", "Bia"),
+      conta("u2", "Ana", { tipo: "SUBTAREFA", item_id: "t1" }),
+      conta("u3", "Caio", { item_id: "t2" }),
+      conta("u4", "Duda"),
+    ];
+    const porItem = agruparContasPorItem(linhas);
+    expect(porItem.get("TAREFA:t1")).toEqual([linhas[0], linhas[3]]);
+    expect(porItem.get("SUBTAREFA:t1")).toEqual([linhas[1]]);
+    expect(porItem.get("TAREFA:t2")).toEqual([linhas[2]]);
+    expect(porItem.get("TAREFA:t3")).toBeUndefined();
+    // Mesmo resultado da busca linear que ele substitui.
+    for (const [tipo, id] of [["TAREFA", "t1"], ["SUBTAREFA", "t1"], ["TAREFA", "t2"]] as const) {
+      expect(porItem.get(`${tipo}:${id}`)).toEqual(linhas.filter((c) => c.tipo === tipo && c.item_id === id));
+    }
   });
 });
