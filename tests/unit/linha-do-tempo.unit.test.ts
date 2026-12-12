@@ -39,6 +39,14 @@ describe("linha do tempo: junção, filtro e corte", () => {
     expect(itens.map((item) => item.id)).toEqual(["c", "b", "a"]);
   });
 
+  it("com só os comentários mais novos lidos, usa o total informado para contar e dizer que há mais", () => {
+    const resultado = juntarLinhaDoTempo([comentario("c2", "12:00")], eventos, { limite: 3, totalDeComentarios: 5 });
+    expect(resultado.itens.map((item) => item.id)).toEqual(["e2", "c2", "e1"]);
+    expect(resultado).toMatchObject({ total: 7, temMais: true });
+    expect(juntarLinhaDoTempo([comentario("c2", "12:00")], eventos, { filtro: "comentarios", limite: 3, totalDeComentarios: 5 })).toMatchObject({ total: 5, temMais: true });
+    expect(juntarLinhaDoTempo([comentario("c2", "12:00")], eventos, { filtro: "historico", limite: 3, totalDeComentarios: 5 })).toMatchObject({ total: 2, temMais: false });
+  });
+
   it("sem nada, devolve lista vazia", () => {
     expect(juntarLinhaDoTempo([], [])).toEqual({ itens: [], total: 0, temMais: false });
   });

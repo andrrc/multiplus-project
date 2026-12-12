@@ -689,6 +689,23 @@ export async function buscarProjeto(ctx: ContextoUsuario, projetoId: string, inc
   });
 }
 
+/** Campos do projeto lidos pelos formulários de editar, duplicar e nova tarefa, sem a árvore de tarefas. */
+export async function buscarProjetoParaFormulario(ctx: ContextoUsuario, projetoId: string, incluirDesativados = false) {
+  exigirAdministrador(ctx);
+  return comContextoDeUsuario(ctx, (tx) =>
+    tx.projeto.findFirst({
+      where: { id: projetoId, ...(incluirDesativados ? {} : { ativo: true }) },
+      select: {
+        id: true, nome: true, status: true, descricao: true, dataInicio: true, dataPrevistaConclusao: true,
+        numeroProposta: true, clienteId: true, unidadeId: true,
+        cliente: { select: { id: true, razaoSocial: true, tipo: true, unidades: OPCOES_UNIDADE } },
+        unidade: { select: { id: true, nome: true, ativo: true } },
+        valorContratado: { select: { valorContratado: true, quantidadeParcelas: true } },
+      },
+    }),
+  );
+}
+
 /** Busca tarefa, subtarefas e responsáveis para o detalhe ou edição administrativa. */
 export async function buscarTarefa(ctx: ContextoUsuario, tarefaId: string, incluirDesativados = false) {
   exigirAdministrador(ctx);

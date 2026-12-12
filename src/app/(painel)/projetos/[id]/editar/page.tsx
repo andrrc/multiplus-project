@@ -3,7 +3,7 @@
  */
 import { notFound } from "next/navigation";
 import { exigirAcessoARota } from "@/server/auth/contexto";
-import { buscarProjeto } from "@/lib/projetos-tarefas";
+import { buscarProjetoParaFormulario } from "@/lib/projetos-tarefas";
 import { atualizarProjetoERedirecionarAction } from "../../actions";
 import { Campo, SecaoNumerada, inputClass } from "@/ui/campo";
 import { CampoValorMonetario } from "@/ui/campo-valor-monetario";
@@ -15,7 +15,7 @@ const partesProposta = (valor: string | null) => {
   return { numero, ano };
 };
 export default async function EditarProjetoPage({ params }: { params: Promise<{ id: string }> }) {
-  const ctx = await exigirAcessoARota("/projetos"); const { id } = await params; const p = await buscarProjeto(ctx, id, true); if (!p) notFound();
+  const ctx = await exigirAcessoARota("/projetos"); const { id } = await params; const p = await buscarProjetoParaFormulario(ctx, id, true); if (!p) notFound();
   const proposta = partesProposta(p.numeroProposta);
   return <div className="w-full max-w-[820px]"><h1 className="text-[28px]">Editar projeto</h1><p className="mt-1.5 text-[15px] text-cinza">{p.cliente.razaoSocial}</p><form action={atualizarProjetoERedirecionarAction.bind(null, id)} className="mt-8 space-y-8"><SecaoNumerada numero="01" titulo="Identificação e contrato"><Campo label="Nome do projeto" obrigatorio><input name="nome" required defaultValue={p.nome} className={inputClass} /></Campo>
     {p.cliente.tipo === "PESSOA_JURIDICA" && (

@@ -66,7 +66,15 @@ export async function listarUsuariosMencionaveis(ctx: ContextoUsuario, alvo: Alv
 }
 
 export async function listarComentarios(ctx: ContextoUsuario, alvo: AlvoComentario) {
-  return carregarComentarios(ctx, alvo);
+  return (await carregarComentarios(ctx, alvo)).comentarios;
+}
+
+/**
+ * Os `limite` comentários mais novos do alvo (do mais novo para o mais antigo) e o total que a RLS deixa ler, para a linha do
+ * tempo: ela mostra no máximo `limite` itens, então os comentários mais antigos que esses nunca chegam à tela.
+ */
+export async function listarComentariosRecentes(ctx: ContextoUsuario, alvo: AlvoComentario, limite: number) {
+  return carregarComentarios(ctx, alvo, limite);
 }
 
 export type ComentarioListado = Awaited<ReturnType<typeof listarComentarios>>[number];
@@ -75,7 +83,7 @@ export type ComentarioListado = Awaited<ReturnType<typeof listarComentarios>>[nu
 export async function listarComentariosDasSubtarefas(ctx: ContextoUsuario, subtarefaIds: string[]): Promise<Map<string, ComentarioListado[]>> {
   const porSubtarefa = new Map<string, ComentarioListado[]>(subtarefaIds.map((id) => [id, []]));
   if (!subtarefaIds.length) return porSubtarefa;
-  for (const comentario of await carregarComentarios(ctx, { subtarefaId: { in: subtarefaIds } })) {
+  for (const comentario of (await carregarComentarios(ctx, { subtarefaId: { in: subtarefaIds } })).comentarios) {
     if (comentario.subtarefaId) porSubtarefa.get(comentario.subtarefaId)?.push(comentario);
   }
   return porSubtarefa;
@@ -93,15 +101,20 @@ export async function carregarComentariosDasSubtarefas(ctx: ContextoUsuario, sub
   return { porSubtarefa, usuariosMencionaveis };
 }
 
-async function carregarComentarios(ctx: ContextoUsuario, where: Prisma.ComentarioWhereInput) {
+/** Sem `limite`, lê todos em ordem de criação; com ele, só os `limite` mais novos, e conta o total no banco. */
+async function carregarComentarios(ctx: ContextoUsuario, where: Prisma.ComentarioWhereInput, limite?: number) {
   // A RLS decide quais comentários do alvo o usuário atual pode consultar. O nome do autor vem de uma função do banco,
   // porque quem não é administrador só lê a própria linha de usuários e a relação voltaria nula.
-  const { comentarios, nomesDosAutores } = await comContextoDeUsuario(ctx, async (tx) => {
-    const lidos = await tx.comentario.findMany({ where, orderBy: { criadoEm: "asc" } });
+  const { comentarios, total, nomesDosAutores } = await comContextoDeUsuario(ctx, async (tx) => {
+    const lidos = limite === undefined
+      ? await tx.comentario.findMany({ where, orderBy: { criadoEm: "asc" } })
+      : await tx.comentario.findMany({ where, orderBy: [{ criadoEm: "desc" }, { id: "desc" }], take: limite });
+    // Se a página não encheu, as linhas lidas já são todas.
+    const total = limite === undefined || lidos.length < limite ? lidos.length : await tx.comentario.count({ where });
     const autores = lidos.length
       ? await tx.$queryRaw<{ comentario_id: string; nome: string }[]>`SELECT comentario_id, nome FROM nomes_dos_autores_de_comentarios(${lidos.map((c) => c.id)}::text[])`
       : [];
-    return { comentarios: lidos, nomesDosAutores: new Map(autores.map((a) => [a.comentario_id, a.nome])) };
+    return { comentarios: lidos, total, nomesDosAutores: new Map(autores.map((a) => [a.comentario_id, a.nome])) };
   });
   // Busca nomes apenas para os ids citados e remove repetições antes da consulta.
   const usuarioIds = [...new Set(comentarios.flatMap((comentario) => comentario.mencoesUsuarioIds))];
@@ -110,11 +123,14 @@ async function carregarComentarios(ctx: ContextoUsuario, where: Prisma.Comentari
     : [];
   const nomesPorId = new Map(usuarios.map((usuario) => [usuario.id, usuario.nome]));
   // Converte os ids salvos em nomes atuais e omite usuários que já não existem.
-  return comentarios.map((comentario) => ({
-    ...comentario,
-    autor: { nome: nomesDosAutores.get(comentario.id) ?? "Colaborador" },
-    nomesMencionados: comentario.mencoesUsuarioIds.map((id) => nomesPorId.get(id)).filter((nome): nome is string => Boolean(nome)),
-  }));
+  return {
+    comentarios: comentarios.map((comentario) => ({
+      ...comentario,
+      autor: { nome: nomesDosAutores.get(comentario.id) ?? "Colaborador" },
+      nomesMencionados: comentario.mencoesUsuarioIds.map((id) => nomesPorId.get(id)).filter((nome): nome is string => Boolean(nome)),
+    })),
+    total,
+  };
 }
 
 /**

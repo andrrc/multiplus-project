@@ -3,7 +3,7 @@
  * novo para o mais antigo, com o filtro Tudo / Comentários / Histórico e o "Mostrar mais". O filtro e o limite vêm da URL.
  */
 import Link from "next/link";
-import { listarComentarios, listarUsuariosMencionaveis, podeMarcarVisivelAoCliente } from "@/lib/comentarios";
+import { listarComentariosRecentes, listarUsuariosMencionaveis, podeMarcarVisivelAoCliente } from "@/lib/comentarios";
 import { formatarDataHoraBrasilia } from "@/lib/datas";
 import {
   FILTROS_DA_LINHA, LIMITE_INICIAL_DA_LINHA, filtroDaLinha, juntarLinhaDoTempo, limiteDaLinha, listarEventosDaLinhaDoTempo,
@@ -65,12 +65,12 @@ export async function LinhaDoTempo({ alvo, nivel, entidadeId, criadoEm, caminho,
   const ctx = await obterContexto();
   const filtro = filtroDaLinha(parametros.linha);
   const limite = limiteDaLinha(parametros.limite);
-  const [comentarios, usuariosMencionaveis, eventos] = await comTransacaoCompartilhada(ctx, () => Promise.all([
-    listarComentarios(ctx, alvo),
+  const [{ comentarios, total: totalDeComentarios }, usuariosMencionaveis, eventos] = await comTransacaoCompartilhada(ctx, () => Promise.all([
+    listarComentariosRecentes(ctx, alvo, limite),
     listarUsuariosMencionaveis(ctx, alvo),
     listarEventosDaLinhaDoTempo(ctx, alvo),
   ]));
-  const { itens, temMais } = juntarLinhaDoTempo(comentarios, eventos, { filtro, limite });
+  const { itens, temMais } = juntarLinhaDoTempo(comentarios, eventos, { filtro, limite, totalDeComentarios });
 
   const href = (novoFiltro: FiltroDaLinha, novoLimite: number) => {
     const busca = new URLSearchParams();
@@ -86,7 +86,7 @@ export async function LinhaDoTempo({ alvo, nivel, entidadeId, criadoEm, caminho,
   return (
     <Cartao
       id="linha-do-tempo"
-      titulo={<>Comentários e histórico{nivel === "tarefa" ? " da tarefa" : ""} <span className="rounded-full bg-papel px-2 py-px text-xs font-semibold tabular-nums text-ink">{comentarios.length + eventos.length}</span></>}
+      titulo={<>Comentários e histórico{nivel === "tarefa" ? " da tarefa" : ""} <span className="rounded-full bg-papel px-2 py-px text-xs font-semibold tabular-nums text-ink">{totalDeComentarios + eventos.length}</span></>}
       acao={
         <div role="group" aria-label="Filtrar comentários e histórico" className="flex gap-1">
           {FILTROS_DA_LINHA.map((aba) => (

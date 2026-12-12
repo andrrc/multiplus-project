@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { nomeDoProjetoDuplicado } from "@/lib/duplicar-projeto";
-import { buscarProjeto } from "@/lib/projetos-tarefas";
+import { buscarProjetoParaFormulario } from "@/lib/projetos-tarefas";
 import { exigirAcessoARota } from "@/server/auth/contexto";
 import { botaoSecundario } from "@/ui/botoes";
 import { duplicarProjetoAction } from "./actions";
@@ -10,7 +10,7 @@ import { SeletorUnidade } from "../../seletor-unidade";
 export default async function DuplicarProjetoPage({ params }: { params: Promise<{ id: string }> }) {
   const ctx = await exigirAcessoARota("/projetos");
   const { id } = await params;
-  const projeto = await buscarProjeto(ctx, id);
+  const projeto = await buscarProjetoParaFormulario(ctx, id);
 
   return (
     <div className="w-full max-w-2xl">

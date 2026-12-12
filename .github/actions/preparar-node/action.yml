@@ -1,17 +1,36 @@
 name: Preparar Node e dependências
-description: Node 20 com cache do npm, `npm ci` e o cliente do Prisma. Usado por todos os jobs do CI.
+description: Node 20 com cache de dependências instaladas e geração do cliente do Prisma.
 
 runs:
   using: composite
   steps:
     - uses: actions/setup-node@v4
+      id: node
       with:
         # Mesma major do runtime de produção (ver Dockerfile, node:20-alpine).
         node-version: "20"
-        cache: npm
+
+    - id: imagem
+      run: echo "os=${ImageOS}" >> "$GITHUB_OUTPUT"
+      shell: bash
+
+    - uses: actions/cache/restore@v4
+      id: dependencias
+      with:
+        path: node_modules
+        key: node-modules-${{ runner.os }}-${{ runner.arch }}-${{ steps.imagem.outputs.os }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('package.json', 'package-lock.json') }}
 
     - run: npm ci
+      if: steps.dependencias.outputs.cache-hit != 'true'
+      env:
+        PRISMA_SKIP_POSTINSTALL_GENERATE: "true"
       shell: bash
+
+    - uses: actions/cache/save@v4
+      if: steps.dependencias.outputs.cache-hit != 'true'
+      with:
+        path: node_modules
+        key: ${{ steps.dependencias.outputs.cache-primary-key }}
 
     - run: npx prisma generate
       shell: bash
