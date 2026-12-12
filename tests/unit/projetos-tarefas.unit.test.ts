@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { StatusTarefa } from "@prisma/client";
 import {
   calcularPercentualConclusao,
+  calcularPercentualConclusaoPorContagem,
   calcularUltimaAtualizacaoProjeto,
   calcularPercentualEmDia,
   calcularProximaOcorrencia,
@@ -31,6 +32,22 @@ describe("RF-048/RN-014 — percentual de conclusão", () => {
     expect(calcularPercentualConclusao([{ ativo: true, status: "EM_ANDAMENTO" }]).percentual).toBe(0);
     expect(calcularPercentualConclusao([{ ativo: true, status: "CONCLUIDO" }, { ativo: true, status: "A_INICIAR" }]).percentual).toBe(50);
     expect(calcularPercentualConclusao([{ ativo: true, status: "CONCLUIDO" }]).percentual).toBe(100);
+  });
+
+  it("dá o mesmo resultado a partir de contagens agrupadas", () => {
+    const registros = [
+      ...Array.from({ length: 3 }, () => ({ ativo: true, status: "CONCLUIDO" })),
+      ...Array.from({ length: 2 }, () => ({ ativo: true, status: "EM_ANDAMENTO" })),
+      ...Array.from({ length: 4 }, () => ({ ativo: true, status: "CANCELADO" })),
+      ...Array.from({ length: 5 }, () => ({ ativo: false, status: "CONCLUIDO" })),
+    ];
+    expect(calcularPercentualConclusaoPorContagem([
+      { ativo: true, status: "CONCLUIDO", quantidade: 3 },
+      { ativo: true, status: "EM_ANDAMENTO", quantidade: 2 },
+      { ativo: true, status: "CANCELADO", quantidade: 4 },
+      { ativo: false, status: "CONCLUIDO", quantidade: 5 },
+    ])).toEqual(calcularPercentualConclusao(registros));
+    expect(calcularPercentualConclusaoPorContagem([])).toEqual({ total: 0, concluidas: 0, percentual: null });
   });
 });
 

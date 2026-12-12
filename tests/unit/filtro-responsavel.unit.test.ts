@@ -10,7 +10,7 @@ vi.mock("@/lib/semaforo", () => ({ buscarLimitesSemaforo: async () => ({}) }));
 vi.mock("@/ui/indicador-dias-restantes", () => ({ IndicadorSemaforoProjeto: () => null }));
 vi.mock("@/lib/projetos-tarefas", () => ({
   listarPrazos: vi.fn(async () => [{ id: "t1", nome: "Tarefa da equipe", projeto: { id: "p1", nome: "Projeto", cliente: { id: "c1", razaoSocial: "Cliente" } }, responsavel: null, responsavelUsuario: { nome: "Responsável da equipe" }, _count: { subtarefas: 0 }, progressoSubtarefas: { concluidas: 2, total: 6 }, status: "EM_ANDAMENTO" }]),
-  listarProjetos: async () => [], listarClientesParaProjeto: async () => [], listarTarefasParaFiltro: async () => [], listarResponsaveisParaFiltro: async () => [],
+  listarProjetos: async () => [], listarProjetosParaFiltro: async () => [], listarClientesParaProjeto: async () => [], listarTarefasParaFiltro: async () => [], listarResponsaveisParaFiltro: async () => [],
 }));
 
 describe("responsável na URL", () => {

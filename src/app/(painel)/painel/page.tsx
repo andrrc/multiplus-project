@@ -9,9 +9,8 @@ import { exigirAcessoARota } from "@/server/auth/contexto";
 import { PainelInterno } from "./painel-interno";
 import { PedidosPrazoPendentes } from "./pedidos-prazo-pendentes";
 import { listarPedidosPrazoPendentes } from "@/lib/pedidos-prazo";
-import { listarPrazos, listarProjetos, listarSolicitacoesConclusaoPendentes, listarSubtarefasPrazos } from "@/lib/projetos-tarefas";
+import { listarPrazos, listarProjetosEmAndamento, listarSolicitacoesConclusaoPendentes, listarSubtarefasPrazos } from "@/lib/projetos-tarefas";
 import { buscarLimitesSemaforo, type LimitesSemaforo } from "@/lib/semaforo";
-import { calcularPercentualConclusao } from "@/lib/regras-projetos-tarefas";
 import { agruparPorDia, percentualEmDia, quandoEnviado, rotuloDiaPainel, separarItensPainel, textosJanelaVencimentos, ultimoDiaDaJanela, type ItemPainel, type ItemPainelComDias } from "@/lib/painel";
 import { decidirSolicitacaoConclusaoFormAction } from "@/app/(painel)/projetos/actions";
 import { IndicadorSemaforoProjeto } from "@/ui/indicador-dias-restantes";
@@ -31,6 +30,8 @@ const diaMes = (d: Date) => new Intl.DateTimeFormat("pt-BR", { day: "2-digit", m
 
 /** Quantos vencimentos o cartão mostra; o resto fica na agenda ("Ver todos na agenda"). */
 const LIMITE_PROXIMOS = 10;
+/** Quantos projetos em andamento o cartão mostra; o resto fica em Projetos ("Ver todos"). */
+const LIMITE_PROJETOS = 6;
 const linkCartao = "text-[13px] font-medium text-azul-esc hover:underline";
 
 function IconePessoa() {
@@ -72,11 +73,11 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
     return <PainelInterno ctx={ctx} nome={sessao?.user?.name ?? ""} parametros={await searchParams} />;
   }
   const agora = new Date();
-  const [tarefas, subtarefas, solicitacoes, projetos, limites, pedidosPrazo] = await Promise.all([
+  const [tarefas, subtarefas, solicitacoes, emAndamento, limites, pedidosPrazo] = await Promise.all([
     listarPrazos(ctx, { pendentes: true }),
     listarSubtarefasPrazos(ctx, { pendentes: true }),
     listarSolicitacoesConclusaoPendentes(ctx),
-    listarProjetos(ctx),
+    listarProjetosEmAndamento(ctx, LIMITE_PROJETOS),
     buscarLimitesSemaforo(ctx),
     listarPedidosPrazoPendentes(ctx),
   ]);
@@ -102,7 +103,6 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
   const emDia = percentualEmDia(itens.length, atrasados.length);
   // O cartão mostra os primeiros vencimentos; o total continua no indicador e no selo do título.
   const gruposProximos = agruparPorDia(proximos.slice(0, LIMITE_PROXIMOS) as Array<ItemPainelComDias & { prazo: Date }>);
-  const emAndamento = projetos.filter((p) => p.ativo && p.status === "EM_ANDAMENTO");
 
   const indicadores = [
     { rotulo: "Atrasados", valor: String(atrasados.length), cor: atrasados.length > 0 ? "text-critico" : "text-ink", detalhe: "tarefas e subtarefas vencidas", href: "/tarefas?situacao=atrasado" },
@@ -200,8 +200,8 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
         >
           {emAndamento.length === 0 ? <p className="px-5 py-8 text-center text-sm text-cinza">Nenhum projeto em andamento.</p> : (
             <ul>
-              {emAndamento.slice(0, 6).map((p) => {
-                const conclusao = calcularPercentualConclusao(p.tarefas);
+              {emAndamento.map((p) => {
+                const { conclusao } = p;
                 return (
                   <li key={p.id} className="relative border-t border-linha px-5 py-3.5 first:border-t-0 hover:bg-cabecalho">
                     <div className="flex items-start justify-between gap-3">

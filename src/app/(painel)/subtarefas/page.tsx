@@ -6,7 +6,7 @@ import Link from "next/link";
 import { StatusSubtarefa } from "@prisma/client";
 import { ROTULO_SITUACAO_SUBTAREFA } from "@/lib/situacao-subtarefa";
 import { exigirAcessoARota } from "@/server/auth/contexto";
-import { indicadorDePrazosSubtarefas, listarClientesParaProjeto, listarProjetos, listarSubtarefasPrazos, listarTarefasParaFiltro, listarResponsaveisParaFiltro, listarSolicitacoesConclusaoPendentes } from "@/lib/projetos-tarefas";
+import { indicadorDePrazosSubtarefas, listarClientesParaProjeto, listarProjetosParaFiltro, listarSubtarefasPrazos, listarTarefasParaFiltro, listarResponsaveisParaFiltro, listarSolicitacoesConclusaoPendentes } from "@/lib/projetos-tarefas";
 import { Etiqueta, inputClass } from "@/ui/campo";
 import { botaoPerigo, botaoPrimario, botaoSecundario } from "@/ui/botoes";
 import { FiltrosListagens } from "../filtros-listagens";
@@ -61,7 +61,7 @@ export default async function SubtarefasPage({ searchParams }: { searchParams: P
   // Os dados, contadores, opções de filtro e solicitações pendentes são carregados em paralelo.
   const [subtarefas, projetos, clientes, tarefasFiltro, limites, responsaveis, solicitacoes, catalogoEtiquetas] = await Promise.all([
     listarSubtarefasPrazos(ctx, { projetoId: filtros.projeto, clienteId: filtros.cliente, tarefaId: filtros.tarefa, responsavel: filtros.responsavel, pendentes }),
-    listarProjetos(ctx),
+    listarProjetosParaFiltro(ctx),
     listarClientesParaProjeto(ctx),
     listarTarefasParaFiltro(ctx),
     buscarLimitesSemaforo(ctx),
