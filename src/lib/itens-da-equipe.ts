@@ -67,11 +67,26 @@ const projetoDoItem = {
   select: { id: true, nome: true, numeroLocal: true, cliente: { select: { id: true, razaoSocial: true, numeroIdentificacao: true } } },
 } as const;
 
-export async function listarItensDaEquipe(ctx: ContextoUsuario) {
+/** Agrupa as linhas de `responsaveis_da_equipe` por item numa passada só, mantendo a ordem em que a função as devolveu. */
+export function agruparContasPorItem(contas: readonly LinhaResponsavel[]): Map<string, LinhaResponsavel[]> {
+  const porItem = new Map<string, LinhaResponsavel[]>();
+  for (const conta of contas) {
+    const chave = `${conta.tipo}:${conta.item_id}`;
+    const grupo = porItem.get(chave);
+    if (grupo) grupo.push(conta);
+    else porItem.set(chave, [conta]);
+  }
+  return porItem;
+}
+
+/** Itens que a aba "Da equipe" mostra sem filtro: os abertos (concluídos e cancelados só aparecem com "Mostrar concluídas"). */
+const STATUS_FECHADOS = ["CONCLUIDO", "CANCELADO"] as const;
+
+export async function listarItensDaEquipe(ctx: ContextoUsuario, opcoes: { projetoId?: string } = {}) {
   if (ctx.perfil !== "ADMIN_INTERNO") throw new Error("Visão exclusiva do colaborador interno.");
   return comContextoDeUsuario(ctx, async (tx) => {
     const tarefas = await tx.tarefa.findMany({
-      where: { ativo: true, projeto: { ativo: true } },
+      where: { ativo: true, projeto: { ativo: true }, ...(opcoes.projetoId ? { projetoId: opcoes.projetoId } : {}) },
       select: {
         id: true,
         numeroLocal: true,
@@ -102,7 +117,8 @@ export async function listarItensDaEquipe(ctx: ContextoUsuario) {
     const contas = tarefas.length
       ? await tx.$queryRaw<LinhaResponsavel[]>`SELECT tipo, item_id, usuario_id, nome, externo, pessoa_envolvida_id FROM responsaveis_da_equipe(${tarefas.map((t) => t.id)}::text[])`
       : [];
-    const contasDoItem = (tipo: LinhaResponsavel["tipo"], id: string) => contas.filter((c) => c.tipo === tipo && c.item_id === id);
+    const contasPorItem = agruparContasPorItem(contas);
+    const contasDoItem = (tipo: LinhaResponsavel["tipo"], id: string) => contasPorItem.get(`${tipo}:${id}`) ?? [];
 
     return tarefas.flatMap((tarefa) => {
       const daTarefa = montarResponsaveis(ctx.usuarioId, contasDoItem("TAREFA", tarefa.id), tarefa.responsavel);
@@ -152,6 +168,21 @@ export async function listarItensDaEquipe(ctx: ContextoUsuario) {
       });
       return [linhaDaTarefa, ...subtarefas];
     });
+  });
+}
+
+/**
+ * Contagem da aba "Da equipe" sem filtro nenhum, sem carregar a lista: os mesmos itens de `listarItensDaEquipe` (tarefas ativas
+ * de projetos ativos e as subtarefas ativas delas, pela RLS do colaborador) que `selecionarItensDaEquipe` deixa visíveis sem
+ * filtros, ou seja, os que não estão concluídos nem cancelados.
+ */
+export async function contarItensDaEquipeAbertos(ctx: ContextoUsuario): Promise<number> {
+  if (ctx.perfil !== "ADMIN_INTERNO") throw new Error("Visão exclusiva do colaborador interno.");
+  return comContextoDeUsuario(ctx, async (tx) => {
+    const daTarefa = { ativo: true, projeto: { ativo: true } };
+    const tarefas = await tx.tarefa.count({ where: { ...daTarefa, status: { notIn: [...STATUS_FECHADOS] } } });
+    const subtarefas = await tx.subtarefa.count({ where: { ativo: true, status: { notIn: [...STATUS_FECHADOS] }, tarefa: daTarefa } });
+    return tarefas + subtarefas;
   });
 }
 
