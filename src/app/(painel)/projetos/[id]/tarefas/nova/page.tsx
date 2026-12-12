@@ -3,7 +3,7 @@
  */
 import { notFound } from "next/navigation";
 import { exigirAcessoARota } from "@/server/auth/contexto";
-import { buscarProjeto, listarPessoasParaProjeto } from "@/lib/projetos-tarefas";
+import { buscarProjetoParaFormulario, listarPessoasParaProjeto } from "@/lib/projetos-tarefas";
 import { criarTarefaERedirecionarAction } from "../../../actions";
 import { Campo, SecaoNumerada, inputClass } from "@/ui/campo";
 import { CamposComprovante } from "@/ui/campos-comprovante";
@@ -12,7 +12,7 @@ import { CamposRecorrencia } from "@/app/(painel)/projetos/campos-recorrencia";
 export default async function NovaTarefaPage({ params }: { params: Promise<{ id: string }> }) {
   const ctx = await exigirAcessoARota("/projetos");
   const { id } = await params;
-  const projeto = await buscarProjeto(ctx, id);
+  const projeto = await buscarProjetoParaFormulario(ctx, id);
   if (!projeto) notFound();
   const { pessoas: pessoasCliente, usuarios } = await listarPessoasParaProjeto(ctx, projeto.clienteId);
   const pessoas = [...pessoasCliente, ...usuarios.map(u => ({ id: `usuario:${u.id}`, nome: `${u.nome} · ${u.perfil === "ADMIN" ? "Administração" : "Equipe"}`, temAcesso: false }))];
