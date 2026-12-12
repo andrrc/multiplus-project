@@ -152,6 +152,48 @@ describe("atualizações", () => {
   });
 });
 
+describe("funções em lote do portal", () => {
+  const semProjeto = (linhas: object[]) =>
+    linhas.map((linha) => Object.fromEntries(Object.entries(linha).filter(([chave]) => chave !== "projeto_id")));
+
+  it("devolvem, por projeto e por tarefa, o mesmo que as funções escalares, com o limite por projeto", async () => {
+    const projetos = [projetoA, projetoB];
+    const tarefas = Object.values(t);
+    for (const ctx of [clienteA, clienteB, admin, interno]) {
+      await comoUsuario(ctx, async (tx) => {
+        const ultimas = await tx.$queryRaw<Array<{ projeto_id: string; em: Date | null }>>`SELECT * FROM ultimas_atualizacoes_portal(${projetos}::text[])`;
+        const etapas = await tx.$queryRaw<Array<{ projeto_id: string }>>`SELECT * FROM etapas_portal_lote(${projetos}::text[])`;
+        const atualizacoes = await tx.$queryRaw<Array<{ projeto_id: string }>>`SELECT * FROM atualizacoes_portal_lote(${projetos}::text[], 3)`;
+        for (const projeto of projetos) {
+          const [{ em }] = await tx.$queryRaw<Array<{ em: Date | null }>>`SELECT ultima_atualizacao_portal(${projeto}) AS em`;
+          expect(ultimas.find((linha) => linha.projeto_id === projeto)?.em ?? null).toEqual(em);
+          expect(semProjeto(etapas.filter((linha) => linha.projeto_id === projeto)))
+            .toEqual(await tx.$queryRaw`SELECT * FROM etapas_portal(${projeto})`);
+          expect(semProjeto(atualizacoes.filter((linha) => linha.projeto_id === projeto)))
+            .toEqual(await tx.$queryRaw`SELECT * FROM atualizacoes_portal(${projeto}, 3)`);
+        }
+        const contagens = await tx.$queryRaw<Array<{ tarefa_id: string; total: number; concluidas: number }>>`SELECT * FROM contar_subtarefas_portal_lote(${tarefas}::text[])`;
+        const nomes = await tx.$queryRaw<Array<{ tarefa_id: string; nome: string | null }>>`SELECT * FROM responsaveis_nome_portal(${tarefas}::text[])`;
+        for (const tarefa of tarefas) {
+          const [escalar] = await tx.$queryRaw<Array<{ total: number; concluidas: number }>>`SELECT * FROM contar_subtarefas_portal(${tarefa})`;
+          const contagem = contagens.find((linha) => linha.tarefa_id === tarefa);
+          expect({ total: contagem?.total ?? 0, concluidas: contagem?.concluidas ?? 0 }).toEqual(escalar);
+          const [{ nome }] = await tx.$queryRaw<Array<{ nome: string | null }>>`SELECT responsavel_nome_portal(${tarefa}) AS nome`;
+          expect(nomes.find((linha) => linha.tarefa_id === tarefa)?.nome ?? null).toEqual(nome);
+        }
+        if (ctx === clienteA) {
+          expect(etapas.length).toBe(5);
+          expect(atualizacoes.length).toBe(3);
+          expect(contagens.find((linha) => linha.tarefa_id === t["Relatório"])).toMatchObject({ total: 1, concluidas: 0 });
+          expect(nomes.find((linha) => linha.tarefa_id === t["Coleta pela empresa"])?.nome).toBe("Carlos da Empresa");
+        } else {
+          expect([...etapas, ...atualizacoes, ...contagens, ...nomes]).toEqual([]);
+        }
+      });
+    }
+  });
+});
+
 describe("marcação \"Visível ao cliente\"", () => {
   it("o externo não marca: recusado na aplicação e no banco", async () => {
     await expect(criarComentario(externo, { tarefaId: t["Relatório"] }, "Enviei", null, null, [], true))
