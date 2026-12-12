@@ -16,7 +16,7 @@ cp .env.example .env
 # gere um AUTH_SECRET: npx auth secret
 # ajuste as senhas de POSTGRES_PASSWORD / MINIO_ROOT_PASSWORD se quiser
 
-docker compose up -d postgres minio
+docker compose -f docker-compose.yml -f docker-compose.local.yml up -d postgres minio
 npm install
 npm run db:migrate   # aplica as migrations (schema + políticas de RLS)
 ```
@@ -30,8 +30,8 @@ docker exec multiplus-postgres-1 psql -U multiplus -d multiplus \
   -c "ALTER ROLE multiplus_app WITH PASSWORD 'sua-senha-aqui';"
 ```
 
-Use a mesma senha em `APP_DATABASE_URL` no `.env`. Essa role não fica em nenhuma
-migration versionada de propósito (senha não vai pro git).
+Use a mesma senha em `APP_DATABASE_URL` no `.env`. A migration de RLS cria a role
+`multiplus_app` sem senha; só a senha é definida separadamente e não vai pro Git.
 
 Crie o usuário ADMIN inicial (Talita) e rode o app:
 
@@ -52,7 +52,8 @@ ADMIN, e faça login.
 | `npm run db:migrate` | Aplica migrations do Prisma (`prisma migrate dev`) |
 | `npm run db:seed` | Cria o usuário ADMIN inicial, se ainda não existir |
 | `npm run db:studio` | Prisma Studio (inspecionar o banco) |
-| `npm run test` | Suíte completa de testes (integration + smoke) |
+| `npm test` | Suíte completa (unitários, integração e smoke) |
+| `npm run test:unit` | Só os testes unitários, sem banco de dados |
 | `npm run test:integration` | Só os testes de integração (RLS/permissões) |
 | `npm run test:smoke` | Só os smoke tests (fluxo crítico ponta a ponta) |
 
@@ -77,13 +78,16 @@ projeto(s) atribuído(s)). O check de subtarefa (RF-021/RN-004) tem uma trigger 
 (`subtarefas_enforce_rn004`) além da política de RLS, porque RLS sozinho não consegue
 comparar valor antigo x novo de uma coluna específica em um UPDATE.
 
-Deliberadamente fora do escopo desta sprint: UPDATE de tarefas por ADMIN_EXTERNO
-("finalizar"/comentar — RF-019), que entra junto com o módulo de Comentários/Notificações.
+O ADMIN_EXTERNO pode comentar em itens aos quais tem acesso (`criarComentarioAction`)
+e concluir tarefas elegíveis (`concluirTarefaAction` chama a função SQL
+`concluir_tarefa`, que verifica a permissão). Concluir não dá acesso à edição geral
+da tarefa nem à escolha de outros status (RF-019/RN-007).
 
 ## Testes
 
-Segue `docs/padrao-testes-por-sprint-multiplus.md`. Da Sprint 1:
+Segue `docs/padrao-testes-por-sprint-multiplus.md`:
 
+- `tests/unit/` — regras de negócio e validações, sem Postgres.
 - `tests/integration/` — cascata de permissões dos 4 perfis (RNF-001, RF-018, RF-019) e
   a trigger do RN-004 (check de subtarefa), rodando contra Postgres de verdade
   autenticado como a role `multiplus_app` — não a role dona das tabelas, pra testar
@@ -92,29 +96,28 @@ Segue `docs/padrao-testes-por-sprint-multiplus.md`. Da Sprint 1:
   (RF-014, RF-030 a RF-032), chamando o código real de produção (não é teste de UI).
 
 ```bash
-npm run test              # tudo
+npm test                 # tudo
+npm run test:unit        # sem banco
 npm run test:integration
 npm run test:smoke
 ```
 
-Os dois sobem/migram sozinhos um banco `multiplus_test` separado (nunca tocam no banco
+A integração e os smoke tests criam/migram um banco `multiplus_test` separado (nunca tocam no banco
 de dev — ver `tests/integration/setup/global-setup.ts`), usando a mesma senha de
 `multiplus_app` já configurada em `APP_DATABASE_URL`. Requer `postgres` rodando
-(`docker compose up -d postgres`) e `TEST_DATABASE_URL`/`TEST_APP_DATABASE_URL` no
+com o override local do setup acima e `TEST_DATABASE_URL`/`TEST_APP_DATABASE_URL` no
 `.env` (já no `.env.example`).
 
-Convenção de arquivo: `[modulo].[categoria].test.ts` (`.integration.test.ts` ou
-`.smoke.test.ts`), com o RF/RN coberto no comentário do topo — igual ao Padrão de
-Testes por Sprint pede. Ainda pendentes do Definition of Done da Sprint 1 (Seção 3 do
-documento): gate de CI (GitHub Actions bloqueando deploy com teste quebrado) e
-healthcheck pós-deploy — ficam pra quando a sprint tocar deploy real na Contabo.
+Convenção de arquivo: `[modulo].[categoria].test.ts`, com o RF/RN coberto no comentário
+do topo. No GitHub Actions, typecheck, lint e suíte completa precisam passar antes
+do deploy automático; o workflow confere `/api/health` depois do deploy.
 
 ## Infraestrutura
 
-`docker-compose.yml` sobe Postgres, MinIO, o app (via `Dockerfile`, build standalone) e
-Caddy (reverse proxy + SSL automático) — é o mesmo compose usado na VPS Contabo em
-produção. Em dev local, normalmente só `postgres` e `minio` rodam em Docker; o Next.js
-roda direto com `npm run dev`.
+O compose de produção sobe Postgres, MinIO, o app (build standalone) e Caddy
+(reverse proxy + SSL automático). No `docker-compose.yml`, só o Caddy publica portas
+no host; para usar um Caddy compartilhado, ver [Operação na VPS](ops/README.md).
 
-Portas: o Postgres deste projeto publica em `5434` no host (não `5432`) para não colidir
-com outros bancos locais.
+Em dev, o Next.js roda com `npm run dev` e o override `docker-compose.local.yml`
+publica o Postgres em `127.0.0.1:5434` e o MinIO em `127.0.0.1:9000` (API) e
+`127.0.0.1:9001` (console). O Postgres continua na porta `5432` dentro do container.

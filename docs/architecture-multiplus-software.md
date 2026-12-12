@@ -64,63 +64,77 @@ hierarquia Cliente → Projeto → Tarefa → Subtarefa:
 | Perfil                      | Atribuído em nível de        | Visualiza                                                  |
 | --------------------------- | ------------------------------ | ---------------------------------------------------------- |
 | Administrador (Talita)      | — (acesso total)              | Tudo                                                       |
-| Colaborador Interno         | **Projeto**              | Todas as tarefas/subtarefas do(s) projeto(s) atribuído(s) |
-| Colaborador Externo         | **Tarefa**               | Apenas a(s) tarefa(s) específica(s) atribuída(s)         |
+| Colaborador Interno         | **Projeto**, ou responsabilidade por tarefa/subtarefa | Projetos atribuídos e seus itens, ou itens sob sua responsabilidade com o contexto necessário |
+| Colaborador Externo         | **Tarefa**, ou responsabilidade por tarefa/subtarefa | Tarefas atribuídas ou itens sob sua responsabilidade com o contexto necessário |
 | Check de subtarefa (RN-004) | **Subtarefa**            | Só quem está atribuído àquela subtarefa, ou Talita     |
 | Cliente                     | **Cliente** (implícito) | Apenas os próprios projetos, somente leitura              |
 
 **Consequência direta:** não dá pra resolver isso com uma única tabela de "role" simples.
 Precisa de uma tabela de **atribuições** (`atribuicoes`) separada, que registra *quem* tem
-acesso a *qual entidade* (projeto, tarefa ou subtarefa), e as políticas de RLS do Postgres
-precisam consultar essa tabela em cascata.
+acesso a *qual projeto ou tarefa*. A responsabilidade por tarefa ou subtarefa é
+registrada na própria entidade, e a RLS do Postgres combina os dois caminhos.
 
 ### 3.1 Esboço de Modelo de Dados (simplificado)
 
 ```mermaid
 erDiagram
     USUARIO {
-        uuid id PK
+        string id PK
         string email
-        string perfil "admin, admin_interno, admin_externo, cliente"
+        string perfil "ADMIN, ADMIN_INTERNO, ADMIN_EXTERNO, CLIENTE"
+        string clienteId FK "opcional"
     }
     CLIENTE {
-        uuid id PK
+        string id PK
         string razao_social
     }
     PROJETO {
-        uuid id PK
-        uuid cliente_id FK
+        string id PK
+        string clienteId FK
         string status
     }
     TAREFA {
-        uuid id PK
-        uuid projeto_id FK
+        string id PK
+        string projetoId FK
         string status
+        string responsavelId FK "Pessoa Envolvida, opcional"
+        string responsavelUsuarioId FK "Usuario, opcional"
     }
     SUBTAREFA {
-        uuid id PK
-        uuid tarefa_id FK
-        string etiqueta
-        uuid atribuido_a FK "usuário responsável pelo check"
+        string id PK
+        string tarefaId FK
+        string atribuidoAId FK "Pessoa Envolvida, opcional"
+        string atribuidoAUsuarioId FK "Usuario, opcional"
     }
     ATRIBUICAO {
-        uuid id PK
-        uuid usuario_id FK
-        string entidade_tipo "projeto ou tarefa"
-        uuid entidade_id "projeto_id ou tarefa_id, conforme o tipo"
+        string id PK
+        string usuarioId FK
+        string entidadeTipo "PROJETO ou TAREFA"
+        string entidadeId "ID do projeto ou tarefa, conforme o tipo"
+    }
+    PESSOA_ENVOLVIDA {
+        string id PK
+        string clienteId FK
     }
 
     USUARIO ||--o{ ATRIBUICAO : "recebe"
     CLIENTE ||--o{ PROJETO : "possui"
     PROJETO ||--o{ TAREFA : "possui"
     TAREFA ||--o{ SUBTAREFA : "possui"
-    USUARIO ||--o{ CLIENTE : "é (perfil cliente)"
+    CLIENTE o|--o{ USUARIO : "vincula (perfil cliente)"
+    CLIENTE ||--o{ PESSOA_ENVOLVIDA : "possui"
+    PESSOA_ENVOLVIDA o|--o{ TAREFA : "responde por"
+    USUARIO o|--o{ TAREFA : "responde por"
+    PESSOA_ENVOLVIDA o|--o{ SUBTAREFA : "responde por"
+    USUARIO o|--o{ SUBTAREFA : "responde por"
 ```
 
-**Nota técnica:** `ATRIBUICAO` é uma tabela polimórfica simples (`entidade_tipo` + `entidade_id`)
+**Nota técnica:** os IDs são strings; o padrão no Prisma é `cuid()`. Tarefas e
+subtarefas têm FKs opcionais e mutuamente exclusivas para Pessoa Envolvida e
+Usuário. `ATRIBUICAO` é uma tabela polimórfica simples (`entidadeTipo` + `entidadeId`)
 em vez de duas tabelas separadas (`atribuicao_projeto`, `atribuicao_tarefa`) — mais fácil de
 consultar numa política de RLS única, ao custo de não ter FK nativa do Postgres apontando pra
-`entidade_id` (validação de integridade fica na aplicação, não no banco).
+`entidadeId` (validação de integridade fica na aplicação, não no banco).
 
 **Nota sobre desativação (RF-039/ADR-008):** o esboço acima continua simplificado de
 propósito. As colunas `ativo`, `desativado_em` e `desativado_por` existem em `CLIENTE`,
@@ -134,13 +148,14 @@ forma das relações que sustentam a RLS, não para duplicá-lo.
 As políticas de RLS do Postgres precisam checar, em cascata:
 
 1. **Administrador:** bypass total (política sempre verdadeira)
-2. **Cliente:** `projeto.cliente_id = usuario.cliente_id` (já previsto)
-3. **Colaborador Interno:** existe registro em `ATRIBUICAO` com `entidade_tipo = 'projeto'`
-   e `entidade_id = projeto.id` para aquele usuário
-4. **Colaborador Externo:** existe registro em `ATRIBUICAO` com `entidade_tipo = 'tarefa'`
-   e `entidade_id = tarefa.id` para aquele usuário (e, por herança, a subtarefa dessa tarefa)
-5. **Check de subtarefa (RN-004):** política adicional, mais restritiva, só na operação de
-   marcar `concluida = true` — verifica `subtarefa.atribuido_a = usuario.id` OU perfil admin
+2. **Cliente:** acesso de leitura vinculado ao `clienteId` do usuário
+3. **Colaborador Interno:** atribuição ao projeto dá acesso às tarefas e subtarefas dele
+4. **Colaborador Externo:** atribuição à tarefa dá acesso às suas subtarefas
+5. **Acesso contextual dos colaboradores:** ser responsável por tarefa ou subtarefa
+   (diretamente ou pela Pessoa Envolvida vinculada ao usuário) também libera a leitura
+   do item e dos seus ancestrais, sem liberar os demais itens do projeto
+6. **Check de subtarefa (RN-004):** política de RLS e trigger restringem a conclusão
+   ao responsável com acesso ao sistema ou ao Administrador
 
 Isso é mais complexo que RLS de um único nível (cliente vs equipe), mas ainda é resolvível
 com Postgres puro — não precisa de biblioteca de autorização externa (ex. Casbin, OPA) nessa
@@ -154,13 +169,13 @@ escala.
 | ------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | Frontend + Backend  | **Next.js** (App Router, TypeScript)                                               | Monolito full-stack; melhor stack pra Claude Code trabalhar com coerência                                                            |
 | Banco de dados      | **PostgreSQL self-hosted** (Docker)                                                | RLS nativo cobre RF-014/RF-015; portável, sem lock-in                                                                                |
-| Auth                | **Auth.js (NextAuth) + adapter Postgres**                                          | Login por credenciais, cobre os 4 perfis (admin, admin interno, admin externo, cliente) via RLS + tabela de atribuições (Seção 3) |
+| Auth                | **Auth.js (NextAuth), credenciais e sessão JWT**                                   | Sem adapter de banco; definição e recuperação de senha usam `TokenAcesso` (Seção 3 para permissões) |
 | Storage de imagens  | **MinIO self-hosted** (Docker, S3-compatible)                                      | RF-017 — mantém imagem fora do Postgres; roda no mesmo VPS, alinhado à preferência de controle total                              |
 | Reverse proxy / SSL | **Caddy**                                                                          | HTTPS automático via Let's Encrypt, config mínima pra manter sozinho                                                                |
-| Orquestração      | **Docker Compose**                                                                 | App + Postgres + MinIO + Caddy num único`docker-compose.yml`                                                                       |
-| Jobs/Recorrência   | **Cron do próprio VPS** (node-cron ou cron do sistema)                            | RF-006 (recorrência) e RF-007 (notificação de prazo)                                                                               |
+| Orquestração      | **Docker Compose**                                                                 | App, Postgres, MinIO e Caddy; override para usar Caddy compartilhado |
+| Jobs/Recorrência   | **Endpoint de avisos de prazo + recorrência na conclusão**                        | O job de avisos (RF-007) requer um agendador externo à aplicação. A recorrência é materializada na conclusão e projetada na agenda (ADR-009) |
 | E-mail transacional | **Resend**                                                                         | Independe da hospedagem; free tier cobre o volume esperado                                                                            |
-| Backup              | **Cron + pg_dump** → Cloudflare R2 (banco) + sync do bucket MinIO → R2 (imagens) | Sem isso, falha no VPS apaga tudo                                                                                                     |
+| Backup              | **`ops/backup.sh` + `rclone`** | Dump do Postgres, arquivo do volume MinIO e checksums; cópia para R2/S3 quando configurada |
 | Monitoramento       | **UptimeRobot** (free)                                                             | Alerta de queda sem depender de provedor gerenciado                                                                                   |
 | CI/CD               | **GitHub Actions** → deploy via SSH                                               | Testes rodam antes do deploy (ver padrão de testes por sprint)                                                                       |
 
@@ -187,7 +202,7 @@ graph TD
         API[API Routes / Server Actions]
         AUTH[Auth.js]
         BL[Regras de Negócio<br/>indicador % em dia, recorrência]
-        CRON[Jobs de Recorrência e Notificação]
+        JOB[Endpoint de avisos de prazo]
     end
 
     subgraph Data["Dados (VPS Contabo)"]
@@ -198,7 +213,7 @@ graph TD
     subgraph External["Serviços Externos"]
         CNPJAPI[Consulta CNPJ<br/>ex. BrasilAPI]
         EMAIL[Resend<br/>e-mail transacional]
-        R2[Cloudflare R2<br/>backup externo]
+        R2[R2/S3<br/>backup externo]
         MONITOR[UptimeRobot]
     end
 
@@ -209,10 +224,11 @@ graph TD
     BL --> DB
     BL --> MINIO
     API --> CNPJAPI
-    CRON --> BL
-    CRON --> EMAIL
-    DB -.backup diário.-> R2
-    MINIO -.sync.-> R2
+    JOB --> BL
+    BL --> EMAIL
+    DB -->|dump| BACKUP["ops/backup.sh"]
+    MINIO -->|arquivo do volume| BACKUP
+    BACKUP -.->|rclone: dump, arquivo e checksums| R2
     MONITOR -.healthcheck.-> WEB
 ```
 
@@ -225,29 +241,38 @@ graph LR
     end
 
     subgraph VPS["VPS Contabo"]
-        CADDY[Caddy<br/>reverse proxy + SSL]
+        CADDY[Caddy do projeto<br/>modo standalone]
+        CADDY_EXT[Caddy compartilhado<br/>modo external]
         NEXT[Next.js App<br/>container Docker]
         PG[(PostgreSQL<br/>container Docker)]
         MINIOC[MinIO<br/>container Docker]
     end
 
     subgraph External["Externos"]
-        R2EXT[Cloudflare R2]
+        R2EXT[R2/S3]
         RESENDEXT[Resend]
         CNPJEXT[API de CNPJ]
         UPTIME[UptimeRobot]
     end
 
-    USER -->|HTTPS| CADDY
-    CADDY --> NEXT
+    USER -->|HTTPS: standalone| CADDY
+    USER -->|HTTPS: external| CADDY_EXT
+    CADDY -->|app:3000 na rede interna| NEXT
+    CADDY_EXT -->|multiplus-app:3000 na somma_default| NEXT
     NEXT --> PG
     NEXT --> MINIOC
     NEXT --> RESENDEXT
     NEXT --> CNPJEXT
-    PG -.cron pg_dump.-> R2EXT
-    MINIOC -.sync.-> R2EXT
-    UPTIME -.ping.-> CADDY
+    PG -->|dump| BACKUP["ops/backup.sh"]
+    MINIOC -->|arquivo do volume| BACKUP
+    BACKUP -.->|rclone, quando configurado| R2EXT
+    UPTIME -.->|HTTPS /api/health| CADDY
+    UPTIME -.->|HTTPS /api/health| CADDY_EXT
 ```
+
+Só um dos dois caminhos HTTPS é usado por deploy. Em modo externo, só o app do
+projeto entra na rede compartilhada; Postgres e MinIO ficam na rede interna.
+Ver [Operação na VPS](../ops/README.md).
 
 ### 5.3 Fluxo de Dados — Comentário com Imagem em Subtarefa (RF-016/RF-017)
 
@@ -255,19 +280,30 @@ graph LR
 sequenceDiagram
     actor U as Usuário (equipe interna)
     participant FE as Frontend (Next.js)
-    participant API as API Routes
-    participant MINIO as MinIO
+    participant ACTION as criarComentarioAction
+    participant MINIO as MinIO privado
     participant DB as PostgreSQL
+    participant ROTA as Rota de leitura da imagem
 
     U->>FE: Escreve comentário + anexa imagem
-    FE->>API: POST /subtarefa/:id/comentarios (texto + arquivo)
-    API->>MINIO: Upload da imagem
-    MINIO-->>API: URL do objeto
-    API->>DB: Salva comentário (texto + URL da imagem)
-    DB-->>API: Comentário criado
-    API-->>FE: 201 Created
-    FE-->>U: Comentário exibido com imagem
+    FE->>ACTION: Envia FormData com texto e arquivo
+    ACTION->>MINIO: Armazena a imagem
+    MINIO-->>ACTION: Objeto gravado
+    ACTION->>DB: Prisma grava texto e imagemChave sob RLS
+    DB-->>ACTION: Comentário criado
+    ACTION-->>FE: Revalida a página
+    FE->>ROTA: GET /api/comentarios/imagem/[id]
+    ROTA->>DB: Busca imagemChave sob RLS
+    DB-->>ROTA: Chave do comentário visível
+    ROTA->>MINIO: Lê o objeto privado
+    MINIO-->>ROTA: Dados da imagem
+    ROTA-->>FE: Responde com a imagem
 ```
+
+O formulário chama a Server Action `criarComentarioAction`; não há rota própria
+de upload. O banco guarda a chave do objeto, não uma URL pública. A rota
+`GET /api/comentarios/imagem/[id]` exige sessão e só lê o MinIO depois de encontrar
+o comentário sob RLS.
 
 ---
 
@@ -337,7 +373,7 @@ controle total, aceitando conscientemente o trade-off de responsabilidade operac
 - Negativas: sem SLA — qualquer falha de infra é responsabilidade do André; exige disciplina
   de backup e monitoramento
 - Ações necessárias:
-  - [ ] Backup automático (pg_dump + sync MinIO → Cloudflare R2)
+  - [ ] Agendar e validar na VPS o backup de Postgres e MinIO para R2/S3 (`ops/backup.sh`)
   - [ ] Monitoramento externo (UptimeRobot)
   - [ ] Documentar processo de recuperação de desastre (runbook simples)
 
@@ -362,21 +398,23 @@ comentários de subtarefa. Era necessário decidir onde/como armazenar essas ima
 
 **Opção 2: MinIO self-hosted (S3-compatible)**
 
-- ✅ Banco continua leve — só guarda a URL de referência
+- ✅ Banco continua leve — só guarda a chave do objeto
 - ✅ Alinhado à preferência de controle total (roda no mesmo VPS)
 - ❌ Mais um container pra manter e fazer backup
 
-**Decisão:** Escolhemos MinIO self-hosted. Banco de dados guarda apenas metadados e URL;
-o arquivo em si fica no MinIO, com sync periódico pro Cloudflare R2 como backup externo.
+**Decisão:** Escolhemos MinIO self-hosted. O banco guarda os metadados e a chave do
+objeto (`imagemChave`); o arquivo fica no bucket privado. O script de backup
+empacota o volume MinIO e copia o arquivo, o dump do Postgres e os checksums via
+`rclone` quando `BACKUP_S3_URI` está configurado.
 
 **Consequências:**
 
 - Positivas: Postgres permanece leve e rápido; backups do banco continuam pequenos
 - Negativas: mais um serviço no Docker Compose pra monitorar e atualizar
 - Ações necessárias:
-  - [ ] Adicionar MinIO ao `docker-compose.yml`
-  - [ ] Definir tamanho máximo por upload de imagem (evitar abuso de espaço em disco)
-  - [ ] Incluir bucket do MinIO na rotina de backup
+  - [x] Adicionar MinIO ao `docker-compose.yml`
+  - [x] Limitar imagens a 10 MB na aplicação
+  - [x] Incluir o volume do MinIO no script de backup
 
 ---
 
@@ -445,8 +483,6 @@ vínculo no schema, levando a cadastro duplicado sem rastreabilidade.
 **Opção 2: Fundir `PessoaOperacional` e `Usuario` numa única entidade com login opcional**
 
 - ✅ Uma única fonte de verdade por pessoa
-- ❌ Conflita com o schema que o Auth.js espera de uma tabela de usuário — mesmo tipo de
-  atrito já resolvido no ADR-003/004 com o adapter
 - ❌ Mistura responsabilidades (registro de contato vs. identidade de autenticação) numa
   tabela só, dificultando RLS e queries que só precisam do contato, sem autenticação
 
@@ -689,8 +725,10 @@ e `20260916190000_rls_heranca_projetos_tarefas` (herança até Projeto, Tarefa e
 
 ### ADR-009: Projeção visual de ocorrências recorrentes na agenda
 
-**Contexto:** o RF-036 exige que a agenda mostre ocorrências recorrentes, mas o RF-006 só as
-cria quando a anterior é concluída ou vence — meses futuros ficariam vazios.
+**Contexto:** o RF-036 exige que a agenda mostre ocorrências recorrentes. Na implementação,
+`concluir_tarefa` materializa a próxima ocorrência na conclusão de uma tarefa de série ativa;
+o simples vencimento não dispara um cron de recorrência. Sem projeção, meses futuros
+poderiam ficar vazios.
 
 **Opção escolhida:** calcular e exibir as ocorrências futuras em tempo de renderização, sem
 persistir. São itens indicativos, não editáveis.
@@ -702,8 +740,8 @@ poluir o Painel de Prazos com tarefas que ninguém criou.
 **Consequência que exige teste:** a função de projeção precisa de teste unitário para cada
 periodicidade, incluindo o caso-limite de meses com menos dias (prazo 31/01 mensal → 28/02).
 
-**Status:** decisão registrada; implementação na Sprint 4, junto do módulo de Projetos e
-Tarefas.
+**Status:** implementado na Sprint 4: `projetarOcorrenciasFuturas` calcula os itens
+indicativos exibidos na agenda sem criar registros no banco.
 
 ---
 
