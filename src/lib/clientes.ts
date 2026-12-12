@@ -1,9 +1,8 @@
 /**
  * Biblioteca de domínio `clientes`. Reúne funções reutilizáveis desta área; os comentários junto às funções explicam validações, decisões e efeitos específicos de cada operação.
  */
-import { StatusSubtarefa, StatusTarefa, type Prisma } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
 import { dataDeHojeEmSaoPaulo } from "@/lib/datas";
-import { SEM_CONFERENCIA_EM_ANDAMENTO } from "@/lib/prazo-em-conferencia";
 import { salvarLaudoNaTransacao } from "@/lib/laudos-tecnicos";
 import { validarDadosLaudo, type DadosLaudoInput } from "@/lib/validacao-laudo";
 import { comContextoDeUsuario, type ContextoUsuario } from "@/lib/prisma-app";
@@ -194,7 +193,7 @@ export async function listarClientes(
   const cnpjBusca = termo && /^[a-z0-9./-]+$/i.test(termo) ? normalizarCnpj(termo) : "";
   const digitosCpf = termo ? normalizarCpf(termo) : "";
   const idDoCliente = termo && /^\d{1,9}$/.test(termo) ? Number(termo) : null;
-  const clientes = await comContextoDeUsuario(ctx, (tx) =>
+  const [clientes, atrasos] = await comContextoDeUsuario(ctx, (tx) => Promise.all([
     tx.cliente.findMany({
       where: {
         AND: [
@@ -222,8 +221,8 @@ export async function listarClientes(
       },
       orderBy: { numeroIdentificacao: "asc" },
     }),
-  );
-  const atrasos = await comContextoDeUsuario(ctx, (tx) => atrasosPorCliente(tx));
+    atrasosPorCliente(tx),
+  ]));
   return clientes.map(({ usuarios, _count, ...cliente }) => ({
     ...cliente,
     projetosAtivos: _count.projetos,
@@ -240,24 +239,41 @@ export async function listarClientes(
  * colaborador só enxerga o atraso do que a RLS já mostra a ele.
  */
 async function atrasosPorCliente(tx: Prisma.TransactionClient): Promise<Map<string, number>> {
-  const hoje = new Date(dataDeHojeEmSaoPaulo());
-  const projetoAtivo = { ativo: true, cliente: { ativo: true } };
-  // Item em conferência (pedido pendente com comprovante) não conta atraso: o prazo dele está parado.
-  const [tarefas, subtarefas] = await Promise.all([
-    tx.tarefa.findMany({
-      where: { ativo: true, projeto: projetoAtivo, status: { notIn: [StatusTarefa.CONCLUIDO, StatusTarefa.CANCELADO] }, prazo: { lt: hoje }, ...SEM_CONFERENCIA_EM_ANDAMENTO },
-      select: { projeto: { select: { clienteId: true } } },
-    }),
-    tx.subtarefa.findMany({
-      where: { ativo: true, tarefa: { ativo: true, projeto: projetoAtivo }, status: { in: [StatusSubtarefa.A_INICIAR, StatusSubtarefa.EM_ANDAMENTO] }, prazo: { lt: hoje }, ...SEM_CONFERENCIA_EM_ANDAMENTO },
-      select: { tarefa: { select: { projeto: { select: { clienteId: true } } } } },
-    }),
-  ]);
-  const contagem = new Map<string, number>();
-  for (const clienteId of [...tarefas.map((t) => t.projeto.clienteId), ...subtarefas.map((s) => s.tarefa.projeto.clienteId)]) {
-    contagem.set(clienteId, (contagem.get(clienteId) ?? 0) + 1);
-  }
-  return contagem;
+  const hoje = new Date(dataDeHojeEmSaoPaulo()).toISOString().slice(0, 10);
+  // Contagem no banco, uma linha por cliente. Mesmos filtros de antes: item e projeto ativos, cliente ativo, item aberto,
+  // prazo vencido e fora de conferência (pedido pendente com comprovante não conta atraso: o prazo dele está parado,
+  // a mesma regra de SEM_CONFERENCIA_EM_ANDAMENTO). Os status são os valores gravados no banco (@map do enum).
+  // Roda no `tx` de quem pergunta, então a RLS de cada tabela continua valendo.
+  const linhas = await tx.$queryRaw<Array<{ clienteId: string; atrasos: number }>>`
+    SELECT itens."clienteId", count(*)::int AS atrasos
+    FROM (
+      SELECT p."clienteId"
+      FROM "tarefas" t
+      JOIN "projetos" p ON p."id" = t."projetoId" AND p."ativo"
+      JOIN "clientes" c ON c."id" = p."clienteId" AND c."ativo"
+      WHERE t."ativo"
+        AND t."status" NOT IN ('Concluído', 'Cancelado')
+        AND t."prazo" < ${hoje}::timestamp
+        AND NOT EXISTS (
+          SELECT 1 FROM "solicitacoes_conclusao" sc
+          WHERE sc."tarefaId" = t."id" AND sc."status" = 'PENDENTE' AND sc."quantidadeArquivos" > 0
+        )
+      UNION ALL
+      SELECT p."clienteId"
+      FROM "subtarefas" s
+      JOIN "tarefas" t ON t."id" = s."tarefaId" AND t."ativo"
+      JOIN "projetos" p ON p."id" = t."projetoId" AND p."ativo"
+      JOIN "clientes" c ON c."id" = p."clienteId" AND c."ativo"
+      WHERE s."ativo"
+        AND s."status" IN ('A_INICIAR', 'EM_ANDAMENTO')
+        AND s."prazo" < ${hoje}::timestamp
+        AND NOT EXISTS (
+          SELECT 1 FROM "solicitacoes_conclusao" sc
+          WHERE sc."subtarefaId" = s."id" AND sc."status" = 'PENDENTE' AND sc."quantidadeArquivos" > 0
+        )
+    ) itens
+    GROUP BY itens."clienteId"`;
+  return new Map(linhas.map((linha) => [linha.clienteId, linha.atrasos]));
 }
 
 /** Segmentos que já têm cliente ativo cadastrado, para o filtro da lista. */
@@ -361,7 +377,7 @@ export async function listarClientesContextuais(ctx: ContextoUsuario) {
     throw new Error("Visão exclusiva de colaboradores.");
   }
 
-  const clientes = await comContextoDeUsuario(ctx, (tx) =>
+  const [clientes, atrasos] = await comContextoDeUsuario(ctx, (tx) => Promise.all([
     tx.cliente.findMany({
       where: { ativo: true },
       select: {
@@ -381,8 +397,8 @@ export async function listarClientesContextuais(ctx: ContextoUsuario) {
       },
       orderBy: { razaoSocial: "asc" },
     }),
-  );
-  const atrasos = await comContextoDeUsuario(ctx, (tx) => atrasosPorCliente(tx));
+    atrasosPorCliente(tx),
+  ]));
   return clientes.map((cliente) => ({ ...cliente, emAtraso: atrasos.has(cliente.id) }));
 }
 
