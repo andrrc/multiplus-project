@@ -74,6 +74,22 @@ describe("agenda do colaborador interno", () => {
     expect(JSON.stringify(itens)).not.toMatch(/@teste\.local/);
   });
 
+  it("lê do banco só o mês, as séries e as abertas anteriores, mas os filtros seguem todo o histórico do escopo", async () => {
+    const antigo = await ownerDb.usuario.create({ data: { nome: "Antigo agenda", email: "antigo.agenda@teste.local", perfil: "ADMIN_INTERNO" } });
+    const pessoa = await ownerDb.pessoaEnvolvida.create({ data: { clienteId: cliente.id, nome: "Pessoa agenda" } });
+    await ownerDb.tarefa.create({ data: { projetoId: projetoDoInterno.id, nome: "Concluída de 2028", prazo: data("2028-05-10"), status: "CONCLUIDO", responsavelUsuarioId: antigo.id } });
+    await ownerDb.tarefa.create({ data: { projetoId: projetoDoInterno.id, nome: "Cancelada de 2028", prazo: data("2028-06-10"), status: "CANCELADO", responsavelId: pessoa.id } });
+    const { itens, anteriores, responsaveis } = await carregarAgendaColaborador(ctxInterno(), inicio, fim);
+    expect(itens.map((item) => item.nome)).toEqual(["Prazo do interno", "Prazo do colega"]);
+    expect(anteriores.map((item) => item.nome)).toEqual(["Atrasada de dezembro"]);
+    expect(responsaveis).toEqual([
+      { valor: `usuario:${antigo.id}`, nome: "Antigo agenda" },
+      { valor: `usuario:${colega.id}`, nome: "Colega agenda" },
+      { valor: `usuario:${interno.id}`, nome: "Interno agenda (você)" },
+      { valor: `pessoa:${pessoa.id}`, nome: "Pessoa agenda" },
+    ]);
+  });
+
   it("a administração continua vendo todos os prazos na própria agenda", async () => {
     const itens = await listarItensAgenda(ctxAdmin(), inicio, fim);
     expect(itens.map((item) => item.nome)).toEqual(["Prazo do interno", "Prazo do colega", "Prazo de outra equipe"]);
