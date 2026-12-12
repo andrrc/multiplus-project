@@ -71,7 +71,7 @@ async function entrar(page: Page) {
   await expect(page.getByRole("heading", { name: /^(Bom dia|Boa tarde|Boa noite), Colaborador$/, level: 1 })).toBeVisible();
 }
 
-test("o interno vê o que é da equipe, só para leitura, e comenta na tarefa e no projeto", async ({ page }) => {
+test("o interno vê o que é da equipe, conclui só o que é dele e comenta na tarefa e no projeto", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await entrar(page);
 
@@ -87,14 +87,18 @@ test("o interno vê o que é da equipe, só para leitura, e comenta na tarefa e 
   await expect(abas.getByRole("link", { name: "Da equipe" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("link", { name: nome("Tarefa do colega") })).toBeVisible();
   await expect(page.getByRole("link", { name: nome("Tarefa do externo") })).toBeVisible();
-  await expect(page.getByText("Responsável: Colega de Equipe")).toBeVisible();
-  await expect(page.getByText("Responsável: Carlos Externo (externo)")).toBeVisible();
-  await expect(page.getByText("Responsável: Você")).toBeVisible();
+  // Coluna Responsável: o nome e o papel de cada um; o próprio colaborador aparece como "Você".
+  const tabela = page.getByRole("region", { name: "Tabela de itens da equipe" });
+  await expect(tabela.getByText("Colega de Equipe", { exact: true })).toBeVisible();
+  await expect(tabela.getByText("Carlos Externo", { exact: true })).toBeVisible();
+  await expect(tabela.getByText("Colaborador externo", { exact: true })).toBeVisible();
+  await expect(tabela.getByText("Você", { exact: true })).toBeVisible();
   expect(await semRolagemLateral(page), "aba Da equipe a 375 px").toBe(true);
 
-  // Só leitura: o "Conferir" aparece só no item do externo com comprovante, e não existe "Concluir" nem "Cobrar".
+  // "Conferir" só no item do externo com comprovante; "Concluir" só no item dele; nada atrasado, então sem "Cobrar".
   await expect(page.getByRole("link", { name: "Conferir" })).toHaveCount(1);
-  await expect(page.getByRole("button", { name: "Concluir" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Concluir / })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: `Concluir ${nome("Tarefa minha")}` })).toBeVisible();
   await expect(page.getByText("Cobrar")).toHaveCount(0);
 
   // O filtro por responsável mantém a aba, e "Limpar filtros" também.

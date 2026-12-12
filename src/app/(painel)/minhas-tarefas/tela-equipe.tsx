@@ -1,15 +1,17 @@
 import Link from "next/link";
 import { interpretarBuscaLista } from "@/lib/busca-lista";
 import { podeCobrarNaEquipe } from "@/lib/cobranca-regras";
-import { codigoDoItem, listarItensDaEquipe, podeConferirNaEquipe, selecionarItensDaEquipe, textoDosResponsaveis } from "@/lib/itens-da-equipe";
+import { codigoDoItem, papelNaEquipe, podeConferirNaEquipe, selecionarItensDaEquipe, type ItemDaEquipe } from "@/lib/itens-da-equipe";
 import { interpretarTipoLista, ROTULOS_STATUS_LISTA } from "@/lib/minhas-tarefas-lista";
-import type { ContextoUsuario } from "@/lib/prisma-app";
+import { ROTULO_PERIODICIDADE } from "@/lib/projeto-detalhe-regras";
 import type { LimitesSemaforo } from "@/lib/semaforo";
 import { interpretarSituacao, rotulosSituacao } from "@/lib/situacao-prazo";
-import { botaoSecundarioPequeno } from "@/ui/botoes";
+import { botaoPrimarioPequeno, botaoSecundarioPequeno } from "@/ui/botoes";
 import { CelulaLista, CelulaPrazo, LinhaLista, StatusPonto, TabelaLista, TextoPrincipal, TextoSecundario, TituloLinha, Vazio } from "@/ui/lista";
+import { concluirSubtarefaFormAction, concluirTarefaFormAction } from "@/app/(painel)/projetos/actions";
 import { BotaoCobrar } from "../cobranca/botao-cobrar";
 import { FiltrosListagens } from "../filtros-listagens";
+import { BotaoConcluir } from "./botao-concluir";
 
 export type ParametrosEquipe = {
   situacao?: string | string[];
@@ -21,22 +23,23 @@ export type ParametrosEquipe = {
   todos?: string;
 };
 
+// Como no protótipo: a coluna de ação não tem título.
 const COLUNAS = [
-  { titulo: "Item", largura: "34%" },
-  { titulo: "Projeto e cliente", largura: "23%" },
-  { titulo: "Prazo", largura: "14%" },
-  { titulo: "Status", largura: "16%" },
-  { titulo: "Ação", largura: "13%" },
+  { titulo: "Item", largura: "28%" },
+  { titulo: "Projeto e cliente", largura: "19%" },
+  { titulo: "Responsável", largura: "14%" },
+  { titulo: "Prazo", largura: "13%" },
+  { titulo: "Status", largura: "15%" },
+  { titulo: "", largura: "11%" },
 ];
 
 /**
- * Aba "Da equipe" de Minhas tarefas: tarefas e subtarefas abertas nos projetos do colaborador interno, de todos os responsáveis,
- * só para leitura. As ações são "Conferir", que abre a página do item (onde a conferência já existe) quando um colaborador
- * externo enviou comprovante, e "Cobrar", só no item atrasado cujo responsável tem conta (Fase 4b-1, decisão 5 da análise).
- * Concluir não existe aqui: é da aba "Minhas".
+ * Aba "Da equipe" de Minhas tarefas: tarefas e subtarefas abertas nos projetos do colaborador interno, de todos os responsáveis.
+ * Nos itens de outras pessoas ele só consulta, confere ("Conferir", quando um colaborador externo enviou comprovante) e cobra
+ * ("Cobrar", no item atrasado cujo responsável tem conta, Fase 4b-1). Nos itens em que ele é o responsável há o mesmo
+ * "Concluir" da aba "Minhas" (decisão de 11/12/2026, protótipo `colaborador-interno/02-minhas-tarefas`).
  */
-export async function TelaEquipe({ ctx, parametros, limites }: { ctx: ContextoUsuario; parametros: ParametrosEquipe; limites: LimitesSemaforo }) {
-  const todos = await listarItensDaEquipe(ctx);
+export function TelaEquipe({ todos, parametros, limites }: { todos: readonly ItemDaEquipe[]; parametros: ParametrosEquipe; limites: LimitesSemaforo }) {
   const busca = interpretarBuscaLista(parametros.busca);
   const clienteId = typeof parametros.cliente === "string" ? parametros.cliente : "";
   const projetoId = typeof parametros.projeto === "string" ? parametros.projeto : "";
@@ -83,35 +86,57 @@ export async function TelaEquipe({ ctx, parametros, limites }: { ctx: ContextoUs
         />
       ) : (
         <TabelaLista rotulo="Tabela de itens da equipe" colunas={COLUNAS}>
-          {visiveis.map(({ item, situacao }) => (
-            <LinhaLista key={item.chave}>
-              <CelulaLista larga>
-                <TituloLinha href={`/minhas-tarefas/${item.tarefaId}`}>{item.titulo}</TituloLinha>
-                <TextoSecundario>
-                  <span className="tabular-nums text-faint">{codigoDoItem(item)}</span>
-                  {item.tarefaNome && <span> · Subtarefa de {item.tarefaNome}</span>}
-                </TextoSecundario>
-                <TextoSecundario>Responsável: {textoDosResponsaveis(item)}</TextoSecundario>
-              </CelulaLista>
-              <CelulaLista larga>
-                <TextoPrincipal>{item.projeto.nome}</TextoPrincipal>
-                <TextoSecundario>{item.cliente.razaoSocial}</TextoSecundario>
-              </CelulaLista>
-              <CelulaLista rotulo="Prazo"><CelulaPrazo prazo={item.prazo} status={item.status} ativo limites={limites} emConferenciaDesde={item.emConferenciaDesde} /></CelulaLista>
-              <CelulaLista rotulo="Status"><StatusPonto status={item.status}>{ROTULOS_STATUS_LISTA[item.status] ?? item.status}</StatusPonto></CelulaLista>
-              <CelulaLista rotulo="Ação">
-                {/* Acima do link esticado do título, para o botão continuar clicável. */}
-                <div className="relative z-10">
-                  {podeConferirNaEquipe(item) && (
-                    <Link href={`/minhas-tarefas/${item.tarefaId}`} className={botaoSecundarioPequeno} title="Um colaborador externo enviou comprovantes: abra o item para conferir.">Conferir</Link>
-                  )}
-                  {podeCobrarNaEquipe({ atrasado: situacao === "atrasado", emConferenciaDesde: item.emConferenciaDesde, responsaveis: item.responsaveis }) && (
-                    <BotaoCobrar tarefaId={item.tarefaId} tipo={item.tipo === "tarefa" ? "TAREFA" : "SUBTAREFA"} itemId={item.id} rotulo="Cobrar" pequeno />
-                  )}
-                </div>
-              </CelulaLista>
-            </LinhaLista>
-          ))}
+          {visiveis.map(({ item, situacao }) => {
+            const voce = item.responsaveis.some((r) => r.voce);
+            return (
+              <LinhaLista key={item.chave}>
+                <CelulaLista larga>
+                  <TituloLinha href={`/minhas-tarefas/${item.tarefaId}${item.tipo === "subtarefa" ? `?subtarefa=${item.id}#subtarefa-${item.id}` : ""}`}>
+                    <span className="mr-1.5 text-[11px] font-semibold uppercase tracking-[0.04em] text-faint">{item.tipo === "tarefa" ? "Tarefa" : "Subtarefa"}</span>{" "}
+                    {item.titulo}
+                  </TituloLinha>
+                  <TextoSecundario>
+                    <span className="tabular-nums text-faint">{codigoDoItem(item)}</span>
+                    {item.tarefaNome && <span> · em {item.tarefaNome}</span>}
+                    {item.progresso && <span className="tabular-nums"> · {item.progresso.concluidas}/{item.progresso.total} subtarefas</span>}
+                    {item.periodicidade && <span> · Recorrente: {ROTULO_PERIODICIDADE[item.periodicidade].toLowerCase()}</span>}
+                  </TextoSecundario>
+                </CelulaLista>
+                <CelulaLista larga>
+                  <TextoPrincipal>{item.projeto.nome}</TextoPrincipal>
+                  <TextoSecundario>{item.cliente.razaoSocial}</TextoSecundario>
+                </CelulaLista>
+                <CelulaLista rotulo="Responsável">
+                  {item.responsaveis.length === 0 ? <TextoSecundario>Sem responsável</TextoSecundario> : item.responsaveis.map((r) => (
+                    <span key={r.valor} className="block min-w-0">
+                      <span className="block truncate text-ink max-md:whitespace-normal">{r.voce ? <b className="font-semibold">Você</b> : r.nome}</span>
+                      <TextoSecundario>{papelNaEquipe(r)}</TextoSecundario>
+                    </span>
+                  ))}
+                </CelulaLista>
+                <CelulaLista rotulo="Prazo"><CelulaPrazo prazo={item.prazo} status={item.status} ativo limites={limites} emConferenciaDesde={item.emConferenciaDesde} /></CelulaLista>
+                <CelulaLista rotulo="Status"><StatusPonto status={item.status}>{ROTULOS_STATUS_LISTA[item.status] ?? item.status}</StatusPonto></CelulaLista>
+                <CelulaLista alinharADireita>
+                  {/* Acima do link esticado do título, para os botões continuarem clicáveis. */}
+                  <div className="relative z-10 flex flex-wrap items-center justify-end gap-1.5 max-md:justify-start">
+                    {podeConferirNaEquipe(item) && (
+                      <Link href={`/minhas-tarefas/${item.tarefaId}`} className={botaoPrimarioPequeno} title="Um colaborador externo enviou comprovantes: abra o item para conferir.">Conferir</Link>
+                    )}
+                    {podeCobrarNaEquipe({ atrasado: situacao === "atrasado", emConferenciaDesde: item.emConferenciaDesde, responsaveis: item.responsaveis }) && (
+                      <BotaoCobrar tarefaId={item.tarefaId} tipo={item.tipo === "tarefa" ? "TAREFA" : "SUBTAREFA"} itemId={item.id} rotulo="Cobrar" comoLink />
+                    )}
+                    {item.acao === "concluir" && (
+                      <BotaoConcluir titulo={item.titulo} concluir={(item.tipo === "tarefa" ? concluirTarefaFormAction : concluirSubtarefaFormAction).bind(null, item.id)} />
+                    )}
+                    {item.acao === "comprovante" && (
+                      <Link href={`/minhas-tarefas/${item.tarefaId}`} className={botaoSecundarioPequeno} title="Este item exige comprovante: envie os arquivos na página dele.">Enviar comprovante</Link>
+                    )}
+                    {voce && item.pedidoPendente && <span className="text-[12.5px] text-cinza">Aguardando confirmação</span>}
+                  </div>
+                </CelulaLista>
+              </LinhaLista>
+            );
+          })}
         </TabelaLista>
       )}
     </>

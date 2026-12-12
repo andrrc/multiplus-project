@@ -76,7 +76,7 @@ async function exportarMinhasTarefas(ctx: ContextoUsuario, params: URLSearchPara
       textoDaBusca(busca),
     ].join("  ·  ");
     const linhas: Linha[] = selecao.visiveis.map(({ item }) => [
-      { texto: item.titulo, negrito: true, ...(item.tarefaNome ? { detalhe: `Subtarefa de ${item.tarefaNome}` } : {}) },
+      { texto: item.titulo, negrito: true, ...(item.tarefaNome ? { detalhe: `em ${item.tarefaNome}` } : {}) },
       { texto: codigoDoItem(item), centralizada: true, algarismos: true },
       { texto: item.projeto.nome },
       { texto: item.cliente.razaoSocial },
@@ -89,12 +89,13 @@ async function exportarMinhasTarefas(ctx: ContextoUsuario, params: URLSearchPara
 
   const [tarefas, subtarefas] = await Promise.all([listarTarefasAtribuidas(ctx), listarSubtarefasAtribuidas(ctx)]);
   const soAguardando = valorUnico(params, "aguardando") === "1";
-  const selecao = selecionarMinhas(tarefas, subtarefas, { busca, clienteId, projetoId, tipo, situacao, soAguardando }, limites.diasAmareloAte);
+  const selecao = selecionarMinhas(tarefas, subtarefas, { busca, clienteId, projetoId, tipo, situacao, soAguardando, mostrarConcluidas }, limites.diasAmareloAte);
   const resumo = [
     "Aba: Minhas",
     `Cliente: ${rotuloDe(clienteId, selecao.clientes.map((c) => ({ id: c.id, nome: c.razaoSocial })), "Todos")}`,
     `Projeto: ${rotuloDe(projetoId, selecao.projetos, "Todos")}`,
     `Itens: ${rotuloTipo}`,
+    `Situação: ${mostrarConcluidas ? "Todas" : "Pendentes"}`,
     ...(soAguardando ? ["Só aguardando outras pessoas"] : []),
     ...(rotuloSituacao ? [`Situação do prazo: ${rotuloSituacao}`] : []),
     textoDaBusca(busca),
@@ -109,7 +110,7 @@ async function exportarMinhasTarefas(ctx: ContextoUsuario, params: URLSearchPara
       { texto: STATUS_TAREFA[item.tarefa.status] ?? item.tarefa.status },
     ]
     : [
-      { texto: item.subtarefa.titulo, negrito: true, detalhe: `Subtarefa de ${item.subtarefa.tarefa.nome}` },
+      { texto: item.subtarefa.titulo, negrito: true, detalhe: `em ${item.subtarefa.tarefa.nome}` },
       { texto: codigoSubtarefa(item.subtarefa.tarefa.projeto.cliente.numeroIdentificacao, item.subtarefa.tarefa.projeto.numeroLocal, item.subtarefa.tarefa.numeroLocal, item.subtarefa.numeroLocal), centralizada: true, algarismos: true },
       { texto: item.subtarefa.tarefa.projeto.nome },
       { texto: item.subtarefa.tarefa.projeto.cliente.razaoSocial },

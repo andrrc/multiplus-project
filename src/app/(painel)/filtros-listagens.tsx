@@ -66,7 +66,7 @@ export function FiltrosListagens({
   ocultarResponsavel?: boolean;
   /** Botão "Aguardando outras pessoas" ao lado da situação do prazo (Minhas tarefas). */
   botaoAguardando?: { total: number; ativoInicial: boolean };
-  /** Botões "Tarefas e subtarefas", "Só tarefas" e "Só subtarefas" com contagem (Minhas tarefas do colaborador interno). */
+  /** Seletor "Tarefas e subtarefas", "Só tarefas" e "Só subtarefas" na linha dos filtros (Minhas tarefas do colaborador interno). */
   tipoLista?: { inicial: TipoLista; contagens: Record<TipoLista, number> };
   /** Aba de Minhas tarefas em que a lista está; os filtros e o "Limpar filtros" a preservam. */
   aba?: "minhas" | "equipe";
@@ -176,6 +176,22 @@ export function FiltrosListagens({
             {tarefasVisiveis.map((item) => <option key={item.id} value={item.id}>{item.projeto.nome} · {item.nome}</option>)}
           </select>
         </label>}
+        {tipoLista && <label className="w-full min-w-0 md:w-auto">
+          <span className="sr-only">Tipo</span>
+          <select
+            name="tipo"
+            value={tipo}
+            disabled={pendente}
+            onChange={(event) => {
+              const valor = event.target.value as TipoLista;
+              setTipo(valor);
+              aplicarFiltros({ cliente, projeto, tarefa, responsavel, mostrarConcluidas, situacao }, busca, aguardando, valor);
+            }}
+            className={`${campoClasse} md:max-w-[220px]`}
+          >
+            {ROTULOS_TIPO_LISTA.map(([valor, rotulo]) => <option key={valor} value={valor}>{rotulo} ({tipoLista.contagens[valor]})</option>)}
+          </select>
+        </label>}
         {!ocultarResponsavel && <label className="w-full min-w-0 md:w-auto">
           <span className="sr-only">Responsável</span>
           <select name="responsavel" value={responsavel} disabled={pendente} onChange={(event) => alterarResponsavel(event.target.value)} className={`${campoClasse} md:max-w-[220px]`}>
@@ -218,29 +234,6 @@ export function FiltrosListagens({
                 <span className="ml-1 font-medium tabular-nums text-faint">{botaoAguardando.total}</span>
               </button>
             )}
-          </div>
-        </div>
-      )}
-
-      {tipoLista && (
-        <div className="mb-3">
-          <div role="group" aria-label="Tipo de item" className="inline-flex overflow-hidden rounded-controle border border-linha-forte bg-branco max-md:flex max-md:w-full max-md:overflow-x-auto">
-            {ROTULOS_TIPO_LISTA.map(([valor, rotulo]) => (
-              <button
-                key={valor}
-                type="button"
-                aria-pressed={tipo === valor}
-                disabled={pendente}
-                onClick={() => {
-                  setTipo(valor);
-                  aplicarFiltros({ cliente, projeto, tarefa, responsavel, mostrarConcluidas, situacao }, busca, aguardando, valor);
-                }}
-                className="h-11 whitespace-nowrap border-l border-linha px-3 font-[family-name:var(--font-interface)] text-[13px] font-medium text-cinza first:border-l-0 hover:bg-papel hover:text-ink aria-pressed:bg-selecionado aria-pressed:font-semibold aria-pressed:text-ink max-md:flex-1 md:h-9"
-              >
-                {rotulo}
-                <span className="ml-1 font-medium tabular-nums text-faint">{tipoLista.contagens[valor]}</span>
-              </button>
-            ))}
           </div>
         </div>
       )}

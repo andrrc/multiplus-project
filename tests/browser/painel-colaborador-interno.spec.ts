@@ -127,8 +127,12 @@ test("o interno confere, cobra, vê as menções e trabalha Fazer agora por praz
   await expect(fazerAgora.getByRole("link", { name: item(nomes.hoje) })).toBeVisible();
   await expect(fazerAgora.getByRole("link", { name: item(nomes.atrasada) })).toHaveCount(0);
 
-  // Concluir na linha envia o pedido; o item sai de "Fazer agora" porque já está com a administração.
+  // Concluir na linha abre a janela com o comentário opcional e envia o pedido; o item sai de "Fazer agora" porque já está
+  // com a administração.
   await fazerAgora.getByRole("button", { name: `Concluir ${nomes.hoje}` }).click();
+  const janela = page.getByRole("dialog", { name: `Concluir "${nomes.hoje}"` });
+  await janela.getByLabel("Comentário (opcional)").fill("Feito pelo painel.");
+  await janela.getByRole("button", { name: "Enviar para confirmação" }).click();
   await expect(fazerAgora.getByRole("link", { name: item(nomes.hoje) })).toHaveCount(0);
   await expect(fazerAgora.getByText("Nada neste filtro.")).toBeVisible();
 

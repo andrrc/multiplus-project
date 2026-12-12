@@ -9,7 +9,7 @@ import { correspondeABusca } from "@/lib/busca-lista";
 import { interpretarResponsavel } from "@/lib/filtro-responsavel";
 import { codigoSubtarefa, codigoTarefa } from "@/lib/identificadores-hierarquicos";
 import { situacaoDoItem } from "@/lib/lista-tarefas";
-import { tipoNaLista, type TipoLista } from "@/lib/minhas-tarefas-lista";
+import { acaoDaLinha, tipoNaLista, type TipoLista } from "@/lib/minhas-tarefas-lista";
 import { comContextoDeUsuario, type ContextoUsuario } from "@/lib/prisma-app";
 import { contarSituacoes, type FiltroSituacao } from "@/lib/situacao-prazo";
 import { emConferenciaDesde, PEDIDO_PENDENTE_PARA_PRAZO } from "@/lib/prazo-em-conferencia";
@@ -51,6 +51,13 @@ export function montarResponsaveis(
   return [...lista.values()].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 }
 
+/** Papel de quem responde, na coluna "Responsável": quem olha a lista é "Você"; a pessoa do cliente sem conta não entra no sistema. */
+export function papelNaEquipe(responsavel: ResponsavelDoItem): string {
+  if (responsavel.voce) return "Colaborador interno";
+  if (responsavel.externo) return "Colaborador externo";
+  return responsavel.valor.startsWith("pessoa:") ? "Sem acesso ao sistema" : "Equipe Múltiplus";
+}
+
 /** Conferir comprovante: o item está em conferência e quem o responde é colaborador externo (a decisão é do interno do projeto). */
 export function podeConferirNaEquipe(item: { emConferenciaDesde: Date | null; responsaveis: readonly ResponsavelDoItem[] }): boolean {
   return item.emConferenciaDesde !== null && item.responsaveis.some((responsavel) => responsavel.externo);
@@ -71,6 +78,7 @@ export async function listarItensDaEquipe(ctx: ContextoUsuario) {
         nome: true,
         prazo: true,
         status: true,
+        periodicidade: true,
         comprovanteExigido: true,
         responsavel: { select: { id: true, nome: true } },
         projeto: projetoDoItem,
@@ -113,8 +121,15 @@ export async function listarItensDaEquipe(ctx: ContextoUsuario) {
         status: tarefa.status as string,
         emConferenciaDesde: emConferenciaDesde(tarefa.solicitacoesConclusao),
         responsaveis: daTarefa,
+        periodicidade: tarefa.periodicidade,
+        progresso: tarefa.subtarefas.length > 0 ? { concluidas: tarefa.subtarefas.filter((s) => s.status === "CONCLUIDO").length, total: tarefa.subtarefas.length } : null,
+        pedidoPendente: tarefa.solicitacoesConclusao.length > 0,
+        // Concluir só no item em que quem olha é o responsável, como na aba "Minhas"; o banco confere de novo ao pedir.
+        acao: acaoDaLinha({ tipo: "tarefa", meu: daTarefa.some((r) => r.voce), status: tarefa.status, ativo: true, comprovanteExigido: tarefa.comprovanteExigido, pedidoPendente: tarefa.solicitacoesConclusao.length > 0 }),
       };
-      const subtarefas = tarefa.subtarefas.map((sub) => ({
+      const subtarefas = tarefa.subtarefas.map((sub) => {
+        const responsaveis = montarResponsaveis(ctx.usuarioId, contasDoItem("SUBTAREFA", sub.id), sub.atribuidoA);
+        return {
         chave: `subtarefa:${sub.id}`,
         tipo: "subtarefa" as const,
         id: sub.id,
@@ -128,8 +143,13 @@ export async function listarItensDaEquipe(ctx: ContextoUsuario) {
         prazo: sub.prazo,
         status: sub.status as string,
         emConferenciaDesde: emConferenciaDesde(sub.solicitacoesConclusao),
-        responsaveis: montarResponsaveis(ctx.usuarioId, contasDoItem("SUBTAREFA", sub.id), sub.atribuidoA),
-      }));
+        responsaveis,
+        periodicidade: null as typeof tarefa.periodicidade,
+        progresso: null as { concluidas: number; total: number } | null,
+        pedidoPendente: sub.solicitacoesConclusao.length > 0,
+        acao: acaoDaLinha({ tipo: "subtarefa", meu: responsaveis.some((r) => r.voce), status: sub.status, ativo: true, comprovanteExigido: sub.comprovanteExigido, pedidoPendente: sub.solicitacoesConclusao.length > 0 }),
+        };
+      });
       return [linhaDaTarefa, ...subtarefas];
     });
   });
@@ -141,11 +161,6 @@ export type ItemDaEquipe = Awaited<ReturnType<typeof listarItensDaEquipe>>[numbe
 export const codigoDoItem = (item: ItemDaEquipe) => item.tipo === "tarefa"
   ? codigoTarefa(item.cliente.numeroIdentificacao, item.projeto.numeroLocal, item.numeroLocal)
   : codigoSubtarefa(item.cliente.numeroIdentificacao, item.projeto.numeroLocal, item.tarefaNumeroLocal, item.numeroLocal);
-
-/** Quem responde pelo item, no texto da linha: "Você", o nome, e "(externo)" quando é colaborador externo. */
-export const textoDosResponsaveis = (item: ItemDaEquipe) => item.responsaveis.length === 0
-  ? "sem responsável"
-  : item.responsaveis.map((r) => (r.voce ? "Você" : r.externo ? `${r.nome} (externo)` : r.nome)).join(", ");
 
 export type ParametrosSelecaoEquipe = {
   busca: string;

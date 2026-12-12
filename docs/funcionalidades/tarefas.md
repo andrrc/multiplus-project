@@ -28,7 +28,7 @@ as tarefas ligadas a eles.
 | Ver a lista de todas as tarefas (`/tarefas`) | Sim | Não | Não | Não |
 | Exportar a lista de `/tarefas` em PDF | Sim | Não | Não | Não |
 | Ver as próprias tarefas (`/minhas-tarefas`) | — | Sim | Sim | Não |
-| Ver o que está aberto nos projetos dele, de todos os responsáveis (aba "Da equipe"), só leitura | — | **Sim** | Não | Não |
+| Ver o que está aberto nos projetos dele, de todos os responsáveis (aba "Da equipe"); nos itens dele, o mesmo "Concluir" da aba "Minhas" | — | **Sim** | Não | Não |
 | Exportar PDF das próprias listas e do projeto atribuído | Sim (as listas da administração) | **Sim** (só o que a tela dele mostra) | Não | Não |
 | Solicitar conclusão da tarefa | Sim (conclui diretamente) | Se for responsável ou estiver atribuído ao **projeto** | Se for responsável ou estiver atribuído à **tarefa** | Não |
 | Confirmar ou rejeitar pedido | Sim | Não | Não | Não |
@@ -362,7 +362,7 @@ O colaborador externo conversa com a equipe dentro do item (tarefa ou subtarefa)
 
 ### Aba "Da equipe" e PDF do colaborador (Fase 3)
 
-**Como funciona.** Em `/minhas-tarefas` o colaborador interno tem duas abas: **Minhas** (como antes) e **Da equipe** (`?aba=equipe`), que traz as tarefas e subtarefas ativas de **todos os projetos atribuídos a ele**, de qualquer responsável. Cada linha mostra o responsável ("Você", o nome do colega ou "Nome (externo)"; pessoa do cliente sem conta aparece só pelo nome). É **só leitura**: a única ação é **Conferir**, que abre a página do item quando um colaborador externo enviou comprovante. Concluir é da aba "Minhas", e o **Cobrar** não existe ainda (Fase 4). Concluídas e canceladas só aparecem com "Mostrar concluídas e canceladas". Os filtros (cliente, projeto, responsável, tipo, situação do prazo e busca) e o "Limpar filtros" preservam a aba.
+**Como funciona.** Em `/minhas-tarefas` o colaborador interno tem duas abas: **Minhas** (como antes) e **Da equipe** (`?aba=equipe`), que traz as tarefas e subtarefas ativas de **todos os projetos atribuídos a ele**, de qualquer responsável. A coluna **Responsável** mostra o nome e o papel de cada um: "Você" (colaborador interno), "Colaborador externo", "Equipe Múltiplus" ou, para a pessoa do cliente sem conta, "Sem acesso ao sistema". Nos itens de outras pessoas ele consulta, **confere** (botão escuro, quando um colaborador externo enviou comprovante) e **cobra** (link discreto, só no item atrasado, Fase 4b-1). Desde 11/12/2026, nos itens em que ele é o responsável há o mesmo **Concluir** da aba "Minhas" (antes a aba era só leitura); a permissão não mudou, porque o pedido de conclusão já era dele. Concluídas e canceladas só aparecem com "Mostrar concluídas e canceladas". Os filtros (cliente, projeto, responsável, tipo, situação do prazo e busca) e o "Limpar filtros" preservam a aba.
 
 O botão **Exportar PDF** (Minhas tarefas, Meus projetos e a página do projeto) gera o documento com **exatamente o que a tela mostra**, na aba e com os filtros ativos. O documento não leva valor contratado, número da proposta, laudo, e-mail nem telefone. A administração continua exportando as listas dela; o interno não acessa essas listagens, e a administração não acessa as dele.
 
@@ -548,6 +548,7 @@ registro de quem criou e quando.
 
 | Data | Commit | Alteração |
 |---|---|---|
+| 2026-12-11 | este commit | Minhas tarefas do interno alinhada ao protótipo `02-minhas-tarefas`: contagem nas abas, filtro de tipo em lista de seleção, rótulo TAREFA/SUBTAREFA, "em <tarefa>", progresso e recorrência na linha; "Minhas" esconde concluídas e canceladas por padrão (`todos=1` mostra) e põe o item que aguarda confirmação depois dos abertos; Concluir abre uma janela com comentário opcional (Minhas, Da equipe e Painel); "Da equipe" ganha a coluna Responsável com o papel e o Concluir nos itens dele |
 | 2026-12-10 | este commit | Faixa de resumo do detalhe da tarefa mais compacta: proporções do protótipo `05-tarefa`, "Cobrar responsável" como link na linha do rótulo e "Não recorrente" sem destaque. A faixa do projeto ganhou as proporções do `04-projeto`. |
 | 2026-12-10 | e5085e5 | Documentos de apoio da tarefa (`documentos.tarefaId`, cliente sem leitura, levados à próxima ocorrência) e "Duplicar tarefa" pela administração (`duplicar_tarefa`), conforme a análise aprovada. |
 | 2026-12-10 | este commit | Lista de tarefas como no protótipo `03-listas-projetos-tarefas`: subtarefas concluídas e recorrência em toda linha, sem o seletor de tarefa, projeto com o cliente no seletor, ícone no "Exportar PDF" e conteúdo com 1216 px úteis. |
