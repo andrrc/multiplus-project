@@ -40,6 +40,11 @@ describe("hardening de funções SECURITY DEFINER", () => {
         'contar_subtarefas_portal(text)',
         'ultima_atualizacao_portal(text)',
         'responsavel_nome_portal(text)',
+        'ultimas_atualizacoes_portal(text[])',
+        'etapas_portal_lote(text[])',
+        'atualizacoes_portal_lote(text[],integer)',
+        'contar_subtarefas_portal_lote(text[])',
+        'responsaveis_nome_portal(text[])',
         'preencher_nome_criador()',
         'herdar_permissao_tarefa_recorrente()'
       ]) AS assinatura
@@ -58,6 +63,11 @@ describe("hardening de funções SECURITY DEFINER", () => {
       "contar_subtarefas_portal(text)",
       "ultima_atualizacao_portal(text)",
       "responsavel_nome_portal(text)",
+      "ultimas_atualizacoes_portal(text[])",
+      "etapas_portal_lote(text[])",
+      "atualizacoes_portal_lote(text[],integer)",
+      "contar_subtarefas_portal_lote(text[])",
+      "responsaveis_nome_portal(text[])",
     ]) {
       expect(permissoes.get(nome), `${nome} precisa estar executável pela role da aplicação`).toBe(true);
     }
