@@ -164,6 +164,15 @@ describe("CRUD protegido no servidor", () => {
     expect(await ownerDb.etiqueta.findUnique({ where: { id: criada.id } })).toBeNull();
   });
 
+  it("contagem de uso usa a mesma normalização de caixa do catálogo, inclusive sigma final", async () => {
+    const criada = await criarEtiquetaGerenciada(ctxAdmin(), { nome: `A4 ${Date.now()} ΟΣ`, cor: "#DBEAFE" });
+    etiquetasGerenciadasNoTeste.push(criada.id);
+    await criarSubtarefa(ctxAdmin(), { tarefaId: tarefa.id, titulo: "Etiqueta com sigma final", etiquetas: [criada.nome], atribuidoAId: pessoa.id });
+
+    expect((await listarEtiquetasGerenciadas(ctxAdmin())).find((item) => item.id === criada.id)).toMatchObject({ quantidadeSubtarefas: 1 });
+    expect(await excluirEtiquetaGerenciada(ctxAdmin(), criada.id)).toMatchObject({ quantidadeSubtarefas: 1 });
+  });
+
   it("Administrador pode atribuir uma subtarefa à Talita ou a integrante ativa da equipe", async () => {
     const subtarefa = await criarSubtarefa(ctxAdmin(), {
       tarefaId: tarefa.id,
