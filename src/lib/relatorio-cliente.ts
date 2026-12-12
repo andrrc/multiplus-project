@@ -5,7 +5,7 @@
  */
 import type { DadosResumoMensal } from "@/lib/resumo-mensal-regras";
 import { comContextoDeUsuario, type ContextoUsuario } from "@/lib/prisma-app";
-import { projetosAtivosDoCliente, trilhaDoProjeto } from "@/lib/portal-cliente";
+import { projetosAtivosDoCliente, trilhasDosProjetos } from "@/lib/portal-cliente";
 import { lerObrigacoesDoCliente } from "@/lib/painel-cliente";
 import { pendenciasDaEmpresa, situacaoGeral, type Pendencia, type SituacaoGeral } from "@/lib/painel-cliente-regras";
 import {
@@ -13,6 +13,7 @@ import {
   type LinhaEntrega, type LinhaProjeto, type LinhaVencimento, type PeriodoRelatorio, type ProjetoDoRelatorio, type SecaoRelatorio,
 } from "@/lib/relatorio-cliente-regras";
 import { dataDeHojeEmSaoPaulo } from "@/lib/datas";
+import type { TrilhaDeEtapas } from "@/lib/etapas-portal-regras";
 
 function exigirCliente(ctx: ContextoUsuario) {
   if (ctx.perfil !== "CLIENTE") throw new Error("Visão exclusiva do cliente.");
@@ -77,17 +78,22 @@ export async function montarRelatorioCliente(ctx: ContextoUsuario, parametros: P
       select: { id: true, nome: true, status: true, dataPrevistaConclusao: true, unidade: { select: { nome: true } } },
       orderBy: [{ nome: "asc" }, { id: "asc" }],
     });
-    const comTrilha: ProjetoDoRelatorio[] = await Promise.all(projetos.map(async (projeto) => ({
-      id: projeto.id,
-      nome: projeto.nome,
-      status: projeto.status,
-      unidade: projeto.unidade?.nome ?? null,
-      dataPrevistaConclusao: projeto.dataPrevistaConclusao,
-      trilha: await trilhaDoProjeto(tx, projeto.id),
-    })));
+    const secoes = parametros.secoes;
+    // A trilha só alimenta projetos, entregas e vencimentos; sem essas seções, nenhuma etapa é lida.
+    const usaTrilha = secoes.includes("projetos") || secoes.includes("entregas") || secoes.includes("vencimentos");
+    const trilhas = usaTrilha ? await trilhasDosProjetos(tx, projetos.map(({ id }) => id)) : new Map<string, TrilhaDeEtapas>();
+    const comTrilha: ProjetoDoRelatorio[] = usaTrilha
+      ? projetos.map((projeto) => ({
+        id: projeto.id,
+        nome: projeto.nome,
+        status: projeto.status,
+        unidade: projeto.unidade?.nome ?? null,
+        dataPrevistaConclusao: projeto.dataPrevistaConclusao,
+        trilha: trilhas.get(projeto.id)!,
+      }))
+      : [];
 
     const intervalo = intervaloDoPeriodo(parametros.periodo, agora);
-    const secoes = parametros.secoes;
     // Situação geral e pendências mostram o dia da geração, como projetos e vencimentos (decisão 2a da 5.4).
     const obrigacoes = secoes.includes("situacao") || secoes.includes("pendencias")
       ? await lerObrigacoesDoCliente(tx, unidade?.id ?? null, agora)
