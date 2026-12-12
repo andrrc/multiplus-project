@@ -37,6 +37,8 @@ export const authConfig: NextAuthConfig = {
       session.user.perfil = token.perfil;
       session.user.clienteId = token.clienteId;
       session.user.versaoSessao = token.versaoSessao;
+      // `session.expires` é renovado a cada leitura; o vencimento real do JWT recebido vem de `exp`.
+      session.tokenExpiraEm = token.exp;
       return session;
     },
   },
