@@ -17,7 +17,7 @@ import { EtiquetasSubtarefa } from "@/ui/etiquetas-subtarefa";
 import { codigoSubtarefa, codigoTarefa } from "@/lib/identificadores-hierarquicos";
 import { IndicadorSemaforoProjeto } from "@/ui/indicador-dias-restantes";
 import { botaoPerigoPequeno, botaoPrimario, botaoPrimarioPequeno, botaoSecundario, botaoSecundarioPequeno } from "@/ui/botoes";
-import { Avatar, BlocoLateral, Cartao, CartaoLateral, CelulaResumo, FaixaResumo, ListaChaveValor, Trilha } from "@/ui/cartao";
+import { Avatar, BlocoLateral, Cartao, CartaoLateral, CelulaResumo, COR_DO_AVATAR_POR_PERFIL, FaixaResumo, ListaChaveValor, Trilha } from "@/ui/cartao";
 import { DocumentosDoProjeto } from "@/app/(painel)/projetos/[id]/documentos-projeto";
 import { CelulaPrazo, StatusPonto } from "@/ui/lista";
 import { EnviosComprovantes } from "@/app/(painel)/projetos/envios-comprovantes";
@@ -41,6 +41,8 @@ import { proximaOcorrenciaDaTarefa } from "@/lib/regras-projetos-tarefas";
 import { papelNaEquipe } from "@/lib/itens-da-equipe";
 import { descricaoDaExigencia } from "@/lib/comprovantes-arquivos";
 import { BotaoConcluir } from "../botao-concluir";
+import { listarAcessosDaTarefaParaInterno } from "@/lib/acessos-tarefa-interno";
+import { descreverAcessoATarefa } from "@/lib/acessos-tarefa-interno-regras";
 
 const status: Record<StatusSubtarefa, string> = ROTULO_SITUACAO_SUBTAREFA;
 const data = (v: Date | null) => v ? new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" }).format(v) : null;
@@ -58,9 +60,10 @@ export default async function MinhaTarefaDetalhePage({ params, searchParams }: {
   if (!t) notFound();
   // O colaborador externo não lê comentários (a conversa dele são as mensagens do item).
   const subtarefasComComentarios = ctx.perfil !== "ADMIN_EXTERNO" ? t.subtarefas.map((s) => s.id) : [];
-  const [catalogoEtiquetas, pedidosPrazo, mensagens, comentarios, { subtarefa: subtarefaSelecionada, linha, limite }] = await Promise.all([
+  const [catalogoEtiquetas, pedidosPrazo, mensagens, comentarios, acessos, { subtarefa: subtarefaSelecionada, linha, limite }] = await Promise.all([
     listarEtiquetas(ctx), carregarPedidosPrazo(ctx, id, t.subtarefas.map((s) => s.id)),
-    carregarMensagens(ctx, id, t.subtarefas.map((s) => s.id)), carregarComentariosDasSubtarefas(ctx, subtarefasComComentarios), searchParams,
+    carregarMensagens(ctx, id, t.subtarefas.map((s) => s.id)), carregarComentariosDasSubtarefas(ctx, subtarefasComComentarios),
+    t.internoDoProjeto ? listarAcessosDaTarefaParaInterno(ctx, id) : Promise.resolve([]), searchParams,
   ]);
   const subtarefasSemResponsavel = t.subtarefas.filter(s => s.status !== StatusSubtarefa.CANCELADO && !s.atribuidoAId && !s.atribuidoAUsuarioId);
   const subtarefasConcluidas = t.subtarefas.filter(s => s.status === StatusSubtarefa.CONCLUIDO).length;
@@ -345,6 +348,21 @@ export default async function MinhaTarefaDetalhePage({ params, searchParams }: {
               { rotulo: "Responsável externo pode criar subtarefas", valor: t.colaboradorPodeCriarSubtarefas ? "Sim" : "Não" },
             ]} />
           </BlocoLateral>
+          {acessos.length > 0 && (
+            <BlocoLateral titulo="Quem acessa esta tarefa">
+              <ul aria-label="Pessoas com acesso à tarefa" className="grid gap-2.5">
+                {acessos.map((pessoa, indice) => (
+                  <li key={indice} className="flex min-w-0 items-center gap-2.5 text-[13.5px] leading-[1.3]">
+                    <Avatar nome={pessoa.nome} tamanho={28} cor={COR_DO_AVATAR_POR_PERFIL[pessoa.perfil]} />
+                    <div className="min-w-0 break-words">
+                      <p>{pessoa.voce ? "Você" : pessoa.nome}</p>
+                      <p className="text-xs text-cinza">{descreverAcessoATarefa(pessoa)}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </BlocoLateral>
+          )}
           {documentosDeApoio}
         </CartaoLateral>
       ) : <>

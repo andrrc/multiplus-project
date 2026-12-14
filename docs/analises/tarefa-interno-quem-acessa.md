@@ -1,8 +1,8 @@
 # Quem acessa esta tarefa na visão do colaborador interno
 
-**Aguardando aprovação.**
+**Aprovada por André em 14/12/2026 e implementada.**
 
-O [protótipo 05-tarefa](../../telas-novas/colaborador-interno/05-tarefa.html) mostra quem acessa a tarefa e por qual vínculo. Hoje, [a consulta nominal da tarefa](../../src/lib/acesso-projeto.ts) é exclusiva da administração. A [decisão para o detalhe do projeto](projeto-interno-quem-acessa.md) permite ao interno com atribuição explícita ao projeto inteiro ver a lista reduzida do projeto. O bloco da tarefa acrescentaria uma informação diferente: o alcance de cada pessoa nesta tarefa e nas suas subtarefas.
+O [protótipo 05-tarefa](../../telas-novas/colaborador-interno/05-tarefa.html) mostra quem acessa a tarefa e por qual vínculo. Antes desta entrega, [a consulta nominal da tarefa](../../src/lib/acesso-projeto.ts) era exclusiva da administração. A [decisão para o detalhe do projeto](projeto-interno-quem-acessa.md) já permitia ao interno com atribuição explícita ao projeto inteiro ver a lista reduzida do projeto. O bloco da tarefa mostra o alcance de cada pessoa nesta tarefa e nas suas subtarefas.
 
 ## Recomendação
 
@@ -19,9 +19,9 @@ Mostrar nome de exibição, papel e o vínculo mais amplo em uma linha por pesso
 
 O resumo do portal indica a leitura da etapa e omite os nomes individuais e a contagem de contas. O bloco também omite contatos, identificadores pessoais, nomes de subtarefas e links de cadastro. Contas de outros projetos e contas sem acesso efetivo à tarefa ou às suas subtarefas ficam fora.
 
-## Implementação após aprovação
+## Implementação
 
-Usar uma função de consulta restrita no PostgreSQL, nos moldes da consulta de acessos do projeto. A função deve conferir a sessão, o perfil, a atribuição explícita e os estados dos registros ao receber o ID da tarefa. O servidor usa o contexto restrito e o retorno nominal contém apenas os campos do cartão. A montagem dos vínculos deve seguir as políticas e funções de leitura vigentes, incluindo acessos decorrentes de responsabilidade direta, vínculos de pessoa envolvida com conta e as restrições da empresa do externo. A lista administrativa de tarefa e as políticas gerais de usuários e atribuições ficam como estão.
+A função `acessos_da_tarefa_para_interno` confere a sessão, o perfil, a atribuição explícita e os estados dos registros ao receber o ID da tarefa. O servidor usa o contexto restrito e o retorno nominal contém apenas os campos do cartão. A montagem dos vínculos leva em conta a responsabilidade direta, os vínculos de pessoa envolvida com conta e as restrições da empresa do externo.
 
 ## Aceite
 
@@ -29,4 +29,4 @@ Usar uma função de consulta restrita no PostgreSQL, nos moldes da consulta de 
 - Testar interno com acesso só por tarefa ou subtarefa, interno alheio, colaborador externo, cliente e sessão ausente pela página e pela função de consulta. Nomes e contagens ficam indisponíveis nesses casos.
 - Revogar a atribuição ao projeto ou desativar conta, cliente, projeto, tarefa ou subtarefa e verificar o efeito correspondente na consulta. Conferir os campos retornados pelo banco e a lateral no celular.
 
-**Decisão solicitada.** Aprovar a lista nominal reduzida somente para o interno atribuído ao projeto inteiro, com os vínculos descritos acima e o portal agrupado por empresa.
+**Decisão de 14/12/2026.** André aprovou a lista nominal reduzida para o interno atribuído ao projeto inteiro. A consulta valida a conta e a atribuição no banco em cada leitura. A linha da empresa acompanha a trilha de etapas do portal, que exclui tarefas canceladas. Vínculos já válidos de externos de prestadores, inclusive prestadores desativados, continuam contando enquanto as contas estão ativas.

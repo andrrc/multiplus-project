@@ -482,7 +482,7 @@ O botão **Exportar PDF** (Minhas tarefas, Meus projetos e a página do projeto)
 - A trilha leva a **Meus projetos**, à ficha do cliente e ao projeto. O cabeçalho reúne o menu de status intermediários, **Editar** e **Mais ações** com duplicação e cancelamento conforme as regras vigentes.
 - Pedir conclusão sem comprovante abre um diálogo com comentário opcional. O prazo continua contando nesse caso. O item com comprovante exigido usa o formulário de envio. Durante a conferência, cada pedido que o interno já pode decidir aparece em uma faixa com atalho para o item, rejeição com motivo e confirmação.
 - O resumo mostra prazo e aviso antecipado, responsáveis, subtarefas atrasadas e próxima ocorrência quando aplicável. A lista de subtarefas destaca pedidos de conclusão, a resposta esperada nas conversas e a última cobrança. O rodapé da série mostra as ocorrências anteriores que o interno pode ler.
-- A lateral agrupa descrição, configuração e documentos de apoio. A consulta nominal de **Quem acessa esta tarefa** segue na administração e tem [análise própria](../analises/tarefa-interno-quem-acessa.md) para o perfil interno.
+- A lateral agrupa descrição, configuração e documentos de apoio. **Quem acessa esta tarefa** aparece para o interno explicitamente atribuído ao projeto inteiro. A lista mostra nome, papel e o vínculo mais amplo por conta ativa, com **Você** na sessão atual e contagem de subtarefas apenas para quem acessa só por elas. O portal aparece em uma linha da empresa quando há conta ativa e a tarefa aparece como etapa. A função `acessos_da_tarefa_para_interno` confere o acesso no banco. [Análise aprovada](../analises/tarefa-interno-quem-acessa.md)
 
 ### T9. Aviso de prazo próximo (RF-007)
 

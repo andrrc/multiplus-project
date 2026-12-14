@@ -37,6 +37,7 @@ import { enviarEmail } from "@/lib/email";
 import { prisma } from "@/lib/prisma";
 import { campoDaPreferencia } from "@/lib/avisos-por-perfil";
 import { atualizarPreferenciasNotificacao, listarAvisosQueVoceRecebe } from "@/lib/notificacoes";
+import { listarAcessosDaTarefaParaInterno } from "@/lib/acessos-tarefa-interno";
 
 const emailMock = vi.mocked(enviarEmail);
 
@@ -163,6 +164,11 @@ describe("criar usuário interno → convite → definir senha → login → tel
     expect(await buscarUsuario(ctxJoana, ctxJoana.usuarioId)).toMatchObject({ telefone: "(11) 98765-4321" });
     const clientesQueEnxerga = await listarClientesContextuais(ctxJoana);
     expect(clientesQueEnxerga.map((c) => c.id)).toEqual([cliente.id]);
+
+    const tarefa = await ownerDb.tarefa.create({ data: { projetoId: projeto.id, nome: "Verificar documentos" } });
+    expect(await listarAcessosDaTarefaParaInterno(ctxJoana, tarefa.id)).toContainEqual({
+      nome: "Joana Colaboradora", perfil: "ADMIN_INTERNO", voce: true, alcance: "PROJETO", subtarefas: 0,
+    });
 
     // 6. E a listagem de usuários agora a mostra como ativa.
     const depois = (await listarUsuarios(ctxAdmin)).find((u) => u.id === criacao.usuarioId);
