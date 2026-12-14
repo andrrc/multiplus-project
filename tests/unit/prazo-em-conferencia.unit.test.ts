@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { classeDoItemAgenda, contarAtrasadosAnteriores } from "@/lib/agenda-itens";
 import { filtrarPorSituacao, situacaoDoItem } from "@/lib/lista-tarefas";
-import { contarMinhasPendencias, tarefasAtrasadas } from "@/lib/lista-meus-projetos";
+import { contarMinhasPendencias } from "@/lib/lista-meus-projetos";
 import { separarItensPainel, percentualEmDia, type ItemPainel } from "@/lib/painel";
 import { emConferenciaDesde, rotuloEnviadoEm } from "@/lib/prazo-em-conferencia";
 import { calcularPercentualEmDia } from "@/lib/regras-projetos-tarefas";
@@ -157,10 +157,7 @@ describe("minhas atrasadas (Meus projetos)", () => {
       { ativo: true, status: "EM_ANDAMENTO", prazo: VENCIDO },
     ];
     expect(contarMinhasPendencias(tarefas, [], HOJE)).toEqual({ pendencias: 2, atrasadas: 1 });
-    vi.useFakeTimers();
-    vi.setSystemTime(HOJE);
-    expect(tarefasAtrasadas({ tarefas })).toBe(1);
-    vi.useRealTimers();
+    expect(contarMinhasPendencias([tarefas[0]], [], HOJE)).toEqual({ pendencias: 1, atrasadas: 0 });
   });
 });
 

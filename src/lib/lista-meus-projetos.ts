@@ -3,7 +3,7 @@
  * situação com contagem e ordenação. Trabalha sobre os projetos que a consulta já entregou ao colaborador pela RLS;
  * não amplia nenhum acesso.
  */
-import { calcularDiasRestantes } from "@/lib/datas";
+import { calcularDiasRestantes, dataDeHojeEmSaoPaulo } from "@/lib/datas";
 import { correspondeABusca } from "@/lib/busca-lista";
 import { codigoProjeto } from "@/lib/identificadores-hierarquicos";
 import { ordenarLista, type OrdemLista } from "@/lib/ordenacao-lista";
@@ -17,6 +17,7 @@ const ORDENS: OrdemMeusProjetos[] = ["prazo", "nome", "abertas", "minhas"];
 
 type TarefaDoProjeto = { ativo: boolean; status: string; prazo: Date | null; emConferenciaDesde?: Date | null };
 type ProjetoDaLista = {
+  id: string;
   nome: string;
   status: string;
   clienteId: string;
@@ -25,7 +26,8 @@ type ProjetoDaLista = {
   cliente: { razaoSocial: string; numeroIdentificacao: number };
   tarefas: TarefaDoProjeto[];
   /** Itens abertos do próprio colaborador no projeto (tarefas e subtarefas em que ele é o responsável). */
-  minhasPendencias?: number;
+  minhasPendencias: number;
+  minhasAtrasadas: number;
 };
 
 type ItemDoResponsavel = { ativo: boolean; status: string; prazo: Date | null; emConferenciaDesde?: Date | null };
@@ -80,39 +82,44 @@ export function descricaoSemProximaEntrega(abertas: readonly TarefaDoProjeto[]):
   return "Há tarefas abertas sem prazo";
 }
 
-/** Tarefas em aberto cujo prazo já passou. */
-export const tarefasAtrasadas = (projeto: { tarefas: TarefaDoProjeto[] }) =>
-  projeto.tarefas.filter((tarefa) => tarefaEmAberto(tarefa) && !tarefa.emConferenciaDesde && tarefa.prazo && calcularDiasRestantes(tarefa.prazo) < 0).length;
-
 const projetoAtivo = (projeto: { status: string }) => projeto.status !== "CONCLUIDO" && projeto.status !== "CANCELADO";
+
+const compararNome = new Intl.Collator("pt-BR", { sensitivity: "base", numeric: true });
+
+function compararMinhasPendencias(a: ProjetoDaLista, b: ProjetoDaLista): number {
+  return b.minhasAtrasadas - a.minhasAtrasadas ||
+    b.minhasPendencias - a.minhasPendencias ||
+    compararNome.compare(a.nome, b.nome) ||
+    a.id.localeCompare(b.id, "en");
+}
 
 export function prepararMeusProjetos<P extends ProjetoDaLista>(
   projetos: readonly P[],
   { busca, clienteId, situacao, ordem }: { busca: string; clienteId: string; situacao: SituacaoMeusProjetos; ordem: OrdemMeusProjetos },
+  agora = new Date(),
 ): { contagens: Record<SituacaoMeusProjetos, number>; visiveis: P[] } {
   // As contagens das abas valem para a busca e o cliente escolhidos, antes de a aba filtrar.
   const base = projetos.filter((p) =>
     (!clienteId || p.clienteId === clienteId) &&
     correspondeABusca(busca, [p.nome, p.cliente.razaoSocial, codigoProjeto(p.cliente.numeroIdentificacao, p.numeroLocal)]));
-  const contagens = {
-    ativos: base.filter(projetoAtivo).length,
-    pendencias: base.filter((p) => projetoAtivo(p) && (p.minhasPendencias ?? 0) > 0).length,
-    atraso: base.filter((p) => projetoAtivo(p) && tarefasAtrasadas(p) > 0).length,
-    concluidos: base.filter((p) => p.status === "CONCLUIDO").length,
-    todos: base.length,
+  const hoje = dataDeHojeEmSaoPaulo(agora);
+  const ativos = base.filter(projetoAtivo);
+  const abas = {
+    ativos,
+    pendencias: ativos.filter((p) => p.minhasPendencias > 0),
+    atraso: ativos.filter((p) => p.minhasAtrasadas > 0 ||
+      (p.dataPrevistaConclusao !== null && p.dataPrevistaConclusao.getTime() < hoje)),
+    concluidos: base.filter((p) => p.status === "CONCLUIDO"),
+    todos: base,
   };
-  const daAba = base.filter((p) =>
-    situacao === "todos" ? true
-    : situacao === "concluidos" ? p.status === "CONCLUIDO"
-    : situacao === "pendencias" ? projetoAtivo(p) && (p.minhasPendencias ?? 0) > 0
-    : situacao === "atraso" ? projetoAtivo(p) && tarefasAtrasadas(p) > 0
-    : projetoAtivo(p));
-  const ordemLista: OrdemLista = { chave: ordem, direcao: ordem === "abertas" || ordem === "minhas" ? "desc" : "asc" };
+  const contagens = { ativos: ativos.length, pendencias: abas.pendencias.length, atraso: abas.atraso.length, concluidos: abas.concluidos.length, todos: base.length };
+  const daAba = abas[situacao];
+  if (ordem === "minhas") return { contagens, visiveis: [...daAba].sort(compararMinhasPendencias) };
+  const ordemLista: OrdemLista = { chave: ordem, direcao: ordem === "abertas" ? "desc" : "asc" };
   const visiveis = ordenarLista(daAba, ordemLista, {
     prazo: (p) => p.dataPrevistaConclusao,
     nome: (p) => p.nome,
     abertas: (p) => p.tarefas.filter(tarefaEmAberto).length,
-    minhas: (p) => p.minhasPendencias ?? 0,
   });
   return { contagens, visiveis };
 }

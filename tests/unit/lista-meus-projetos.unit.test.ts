@@ -6,7 +6,8 @@ import { contarMinhasPendencias, interpretarOrdemMeusProjetos, interpretarSituac
 const passado = new Date("2000-01-01T00:00:00Z");
 const futuro = new Date("2999-01-01T00:00:00Z");
 
-const projeto = (nome: string, extra: Partial<{ status: string; clienteId: string; razao: string; prazo: Date | null; minhas: number; tarefas: Array<{ ativo: boolean; status: string; prazo: Date | null }> }> = {}) => ({
+const projeto = (nome: string, extra: Partial<{ id: string; status: string; clienteId: string; razao: string; prazo: Date | null; minhas: number; atrasadas: number; tarefas: Array<{ ativo: boolean; status: string; prazo: Date | null }> }> = {}) => ({
+  id: extra.id ?? nome,
   nome,
   status: extra.status ?? "EM_ANDAMENTO",
   clienteId: extra.clienteId ?? "c1",
@@ -15,6 +16,7 @@ const projeto = (nome: string, extra: Partial<{ status: string; clienteId: strin
   cliente: { razaoSocial: extra.razao ?? "Indústria Alfa Ltda", numeroIdentificacao: 7 },
   tarefas: extra.tarefas ?? [],
   minhasPendencias: extra.minhas ?? 0,
+  minhasAtrasadas: extra.atrasadas ?? 0,
 });
 const aberta = (prazo: Date | null) => ({ ativo: true, status: "EM_ANDAMENTO", prazo });
 
@@ -31,7 +33,7 @@ describe("meus projetos", () => {
   });
   const lista = [
     projeto("Licença", { prazo: new Date("2999-06-01T00:00:00Z"), minhas: 1, tarefas: [aberta(futuro)] }),
-    projeto("CADRI", { prazo: new Date("2999-02-01T00:00:00Z"), minhas: 2, tarefas: [aberta(passado), aberta(futuro)] }),
+    projeto("CADRI", { prazo: new Date("2999-02-01T00:00:00Z"), minhas: 2, atrasadas: 1, tarefas: [aberta(passado), aberta(futuro)] }),
     projeto("Gestão 2025", { status: "CONCLUIDO", prazo: passado }),
     projeto("Sondagem", { clienteId: "c2", razao: "Cooperativa Gama", prazo: null, tarefas: [aberta(futuro), aberta(futuro), aberta(futuro)] }),
   ];
@@ -42,10 +44,42 @@ describe("meus projetos", () => {
     expect(visiveis.map((p) => p.nome)).toEqual(["CADRI", "Licença", "Sondagem"]);
   });
 
-  it("a aba Com atraso traz só projetos ativos com tarefa aberta vencida", () => {
+  it("separa projetos encerrados das abas de projetos ativos", () => {
     expect(prepararMeusProjetos(lista, { ...base, situacao: "atraso" }).visiveis.map((p) => p.nome)).toEqual(["CADRI"]);
     expect(prepararMeusProjetos(lista, { ...base, situacao: "concluidos" }).visiveis.map((p) => p.nome)).toEqual(["Gestão 2025"]);
     expect(prepararMeusProjetos(lista, { ...base, situacao: "todos" }).visiveis).toHaveLength(4);
+  });
+
+  it("aplica o atraso próprio ou do projeto uma vez, dentro da busca e do cliente", () => {
+    const agora = new Date("2026-12-15T02:59:59Z"); // Ainda é dia 14 em Brasília.
+    const hoje = new Date("2026-12-14T00:00:00Z");
+    const ontem = new Date("2026-12-13T00:00:00Z");
+    const projetos = [
+      projeto("Obra A", { status: "A_INICIAR", prazo: ontem }),
+      projeto("Obra B", { prazo: null, minhas: 1, atrasadas: 1 }),
+      projeto("Obra C", { prazo: ontem, minhas: 1, atrasadas: 1 }),
+      projeto("Obra D", { prazo: hoje, tarefas: [aberta(ontem)] }),
+      projeto("Obra E", { prazo: ontem, minhas: 1, atrasadas: 1, status: "CANCELADO" }),
+      projeto("Obra F", { prazo: ontem, minhas: 1, atrasadas: 1, status: "CONCLUIDO" }),
+      projeto("Obra G", { prazo: ontem, clienteId: "c2" }),
+      projeto("Sondagem", { prazo: ontem }),
+    ];
+    const resultado = prepararMeusProjetos(projetos, { busca: "obra", clienteId: "c1", situacao: "atraso", ordem: "nome" }, agora);
+    expect(resultado.visiveis.map(p => p.nome)).toEqual(["Obra A", "Obra B", "Obra C"]);
+    expect(resultado.contagens.atraso).toBe(3);
+  });
+
+  it("prioriza atrasadas, total de pendências, nome e finalmente ID", () => {
+    const projetos = [
+      projeto("Licença", { minhas: 5 }),
+      projeto("Sondagem", { minhas: 2, atrasadas: 1 }),
+      projeto("Água", { id: "b", minhas: 2, atrasadas: 1 }),
+      projeto("Água", { id: "a", minhas: 2, atrasadas: 1 }),
+      projeto("Vistoria", { minhas: 3, atrasadas: 1 }),
+      projeto("Inventário", { minhas: 2, atrasadas: 2 }),
+    ];
+    expect(prepararMeusProjetos(projetos, { ...base, ordem: "minhas" }).visiveis.map(p => p.id))
+      .toEqual(["Inventário", "Vistoria", "a", "b", "Sondagem", "Licença"]);
   });
 
   it("a aba Com pendências minhas traz só os projetos ativos em que ele tem item aberto", () => {

@@ -20,7 +20,9 @@ const nome = (texto: string) => `${texto} ${sufixo}`;
 test.beforeAll(async () => {
   const cliente = await db.cliente.create({ data: { razaoSocial: nome("Cliente equipe"), segmento: "Teste", origemContato: "Teste" } });
   clienteId = cliente.id;
-  const projeto = await db.projeto.create({ data: { clienteId, nome: nome("Projeto equipe"), status: "EM_ANDAMENTO", dataPrevistaConclusao: new Date("2030-01-10T00:00:00.000Z") } });
+  const prazoVencido = new Date("2000-01-10T00:00:00Z");
+  const projeto = await db.projeto.create({ data: { clienteId, nome: nome("Projeto equipe"), status: "EM_ANDAMENTO", dataPrevistaConclusao: prazoVencido } });
+  const semItens = await db.projeto.create({ data: { clienteId, nome: nome("Arquivo em revisão"), dataPrevistaConclusao: prazoVencido } });
   projetoId = projeto.id;
   const usuario = (dados: { nome: string; perfil: "ADMIN" | "ADMIN_INTERNO" | "ADMIN_EXTERNO"; email: string }) => db.usuario.create({ data: dados });
   const eu = await usuario({ nome: "Colaborador de teste", perfil: "ADMIN_INTERNO", email: `eu-${sufixo}@teste.local` });
@@ -32,6 +34,7 @@ test.beforeAll(async () => {
   } });
   await db.atribuicao.createMany({ data: [
     { usuarioId: eu.id, entidadeTipo: "PROJETO", entidadeId: projetoId },
+    { usuarioId: eu.id, entidadeTipo: "PROJETO", entidadeId: semItens.id },
     { usuarioId: colega.id, entidadeTipo: "PROJETO", entidadeId: projetoId },
   ] });
   const prazo = new Date("2030-01-05T00:00:00.000Z");
@@ -159,6 +162,10 @@ test("o interno vê o que é da equipe, conclui só o que é dele e comenta na t
   expect((await page.request.get("/api/exportacao-pdf/tarefas")).status()).toBe(403);
   await page.goto("/meus-projetos");
   await expect(page.getByRole("link", { name: "Exportar PDF" })).toHaveAttribute("href", /\/api\/exportacao-pdf\/meus-projetos/);
+  await page.getByRole("button", { name: /^Com atraso\s*2$/ }).click();
+  await page.getByRole("combobox", { name: "Ordenar" }).selectOption("minhas");
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText([nome("Projeto equipe"), nome("Arquivo em revisão")]);
+  await expect(page.getByRole("link", { name: "Exportar PDF" })).toHaveAttribute("href", /situacao=atraso&ordem=minhas/);
   await page.goto(`/meus-projetos/${projetoId}`);
   await expect(page.getByRole("link", { name: "Exportar PDF" })).toHaveAttribute("href", `/api/exportacao-pdf/meu-projeto?id=${projetoId}`);
   expect(await semRolagemLateral(page), "projeto com o botão a 1280 px").toBe(true);

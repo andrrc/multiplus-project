@@ -1,6 +1,6 @@
 # Meus projetos — atraso e ordem das pendências
 
-**14/12/2026 · Aguardando aprovação de André.** As duas propostas podem ser aprovadas separadamente. Ambas se aplicam à lista do interno e ao PDF exportado com os mesmos filtros.
+**14/12/2026 · André aprovou as duas propostas.** Ambas foram implementadas em `prepararMeusProjetos`, usada pela lista do interno e pelo PDF. A comparação abaixo registra a situação no momento da análise.
 
 ## 1. Quais projetos aparecem em “Com atraso”?
 

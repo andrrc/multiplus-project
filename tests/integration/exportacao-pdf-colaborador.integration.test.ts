@@ -115,6 +115,29 @@ describe("PDF do colaborador interno: o que a tela mostra, e nada além", () => 
     expect(ultimoPdf().textos.map((t) => t[0])).toEqual(["Projeto B do PDF"]);
   });
 
+  it("exporta primeiro o projeto com subtarefa própria vencida e depois o vencido sem pendências próprias", async () => {
+    const responsavel = await usuario("interno-atraso", "ADMIN_INTERNO");
+    const empresa = await ownerDb.cliente.create({ data: { razaoSocial: "Empresa de prazos", segmento: "Teste", origemContato: "Teste" } });
+    const ontem = new Date("2000-01-01T00:00:00Z");
+    const nomes = ["A - prazo do projeto", "B - subtarefa minha", "C - atraso do colega"];
+    for (const nome of nomes) {
+      const p = await ownerDb.projeto.create({ data: {
+        nome, clienteId: empresa.id, dataPrevistaConclusao: nome === nomes[0] ? ontem : null,
+      } });
+      await ownerDb.atribuicao.create({ data: { usuarioId: responsavel.usuarioId, entidadeTipo: "PROJETO", entidadeId: p.id } });
+      const tarefa = await ownerDb.tarefa.create({ data: {
+        projetoId: p.id, nome: "Tarefa do colega", responsavelUsuarioId: colega.usuarioId, prazo: ontem,
+      } });
+      if (nome === nomes[1]) await ownerDb.subtarefa.create({ data: {
+        tarefaId: tarefa.id, titulo: "Meu item", atribuidoAUsuarioId: responsavel.usuarioId, prazo: ontem,
+      } });
+    }
+    await gerar(responsavel, "meus-projetos", `situacao=atraso&ordem=minhas&cliente=${empresa.id}`);
+    expect(ultimoPdf().textos.map(linha => linha[0])).toEqual([nomes[1], nomes[0]]);
+    await gerar(internoAlheio, "meus-projetos", `situacao=atraso&ordem=minhas&cliente=${empresa.id}`);
+    expect(ultimoPdf().textos).toEqual([]);
+  });
+
   it("o projeto dele sai com as tarefas e sem proposta; o de outro projeto dá o mesmo erro de um projeto que não existe", async () => {
     await gerar(interno, "meu-projeto", `id=${projetoA}`);
     const pdf = ultimoPdf();
