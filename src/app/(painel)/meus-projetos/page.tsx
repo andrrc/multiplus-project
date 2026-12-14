@@ -1,13 +1,15 @@
 import Link from "next/link";
 import { exigirAcessoARota } from "@/server/auth/contexto";
-import { listarProjetosAtribuidos } from "@/lib/projetos-tarefas";
+import { listarProjetosAtribuidos, listarConferenciasDoInterno } from "@/lib/projetos-tarefas";
+import { calcularDiasRestantes } from "@/lib/datas";
+import { corDoPrazo } from "@/lib/painel-interno";
 import { IndicadorSemaforoProjeto } from "@/ui/indicador-dias-restantes";
 import { buscarLimitesSemaforo } from "@/lib/semaforo";
 import { calcularPercentualConclusao } from "@/lib/regras-projetos-tarefas";
 import { codigoProjeto } from "@/lib/identificadores-hierarquicos";
-import { AnelProgresso, StatusPonto, Vazio } from "@/ui/lista";
+import { AnelProgresso, COR_ANEL, StatusPonto, Vazio } from "@/ui/lista";
 import { interpretarBuscaLista } from "@/lib/busca-lista";
-import { interpretarOrdemMeusProjetos, interpretarSituacaoMeusProjetos, prepararMeusProjetos, proximaEntrega, tarefaEmAberto } from "@/lib/lista-meus-projetos";
+import { descricaoSemProximaEntrega, interpretarOrdemMeusProjetos, interpretarSituacaoMeusProjetos, prepararMeusProjetos, proximaEntrega, tarefaEmAberto } from "@/lib/lista-meus-projetos";
 import { FiltrosMeusProjetos } from "./filtros-meus-projetos";
 import { botaoSecundario } from "@/ui/botoes";
 import { urlExportacaoPdf } from "@/lib/filtro-responsavel";
@@ -18,7 +20,14 @@ const data = (v: Date | null) => v ? new Intl.DateTimeFormat("pt-BR", { timeZone
 export default async function MeusProjetosPage({ searchParams }: { searchParams: Promise<{ busca?: string | string[]; cliente?: string; situacao?: string | string[]; ordem?: string | string[] }> }) {
   const ctx = await exigirAcessoARota("/meus-projetos");
   const parametros = await searchParams;
-  const [projetos, limites] = await Promise.all([listarProjetosAtribuidos(ctx), buscarLimitesSemaforo(ctx)]);
+  const [projetos, limites, conferencias] = await Promise.all([
+    listarProjetosAtribuidos(ctx), buscarLimitesSemaforo(ctx), listarConferenciasDoInterno(ctx),
+  ]);
+  const paraConferir = new Map<string, number>();
+  for (const pedido of conferencias) {
+    const id = pedido.subtarefa?.tarefa.projeto.id ?? pedido.tarefa?.projeto.id;
+    if (id) paraConferir.set(id, (paraConferir.get(id) ?? 0) + 1);
+  }
 
   // Busca, cliente, aba e ordem valem sobre os projetos que a RLS já entregou a este colaborador.
   const busca = interpretarBuscaLista(parametros.busca);
@@ -41,7 +50,7 @@ export default async function MeusProjetosPage({ searchParams }: { searchParams:
           title="Exporta a lista com os filtros aplicados"
         >Exportar PDF</Link>
       </div>
-      <p className="mt-1 text-sm text-cinza">Projetos em que você tem uma tarefa ou subtarefa atribuída.</p>
+      <p className="mt-1 text-sm text-cinza">Projetos em que você atua.</p>
       <FiltrosMeusProjetos
         key={`${clienteId}|${situacao}|${ordem}`}
         buscaInicial={busca}
@@ -56,17 +65,23 @@ export default async function MeusProjetosPage({ searchParams }: { searchParams:
       {visiveis.length === 0 ? (
         <Vazio
           titulo={projetos.length === 0 ? "Nenhum projeto por enquanto." : "Nenhum projeto nesta seleção."}
-          descricao={projetos.length === 0 ? "Quando uma tarefa ou subtarefa for atribuída a você, o projeto aparece aqui." : "Ajuste a busca, o cliente ou a aba."}
+          descricao={projetos.length === 0 ? "Quando você receber um projeto, uma tarefa ou uma subtarefa, o projeto aparecerá aqui." : "Ajuste a busca, o cliente ou a aba."}
         />
       ) : (
-        <ul className="grid gap-4 md:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-4 min-[901px]:grid-cols-[repeat(auto-fill,minmax(min(340px,100%),1fr))]">
           {visiveis.map((p) => {
             const conclusao = calcularPercentualConclusao(p.tarefas);
             const abertas = p.tarefas.filter(tarefaEmAberto);
             // A próxima entrega é a tarefa em aberto com o prazo mais próximo que ainda conta (a que aguarda conferência não entra).
             const proxima = proximaEntrega(abertas);
+            const dias = p.dataPrevistaConclusao ? calcularDiasRestantes(p.dataPrevistaConclusao) : null;
+            const encerrado = p.status === "CONCLUIDO" || p.status === "CANCELADO";
+            const cor = encerrado
+              ? (p.status === "CONCLUIDO" ? "var(--verde)" : COR_ANEL.sem)
+              : COR_ANEL[corDoPrazo(dias, limites.diasAmareloAte)];
+            const pedidos = paraConferir.get(p.id) ?? 0;
             return (
-              <li key={p.id} className="relative min-w-0 rounded-cartao border border-linha bg-branco hover:border-linha-forte">
+              <li key={p.id} className={`relative flex min-w-0 flex-col rounded-cartao border border-linha bg-branco hover:border-linha-forte ${encerrado ? "opacity-75" : ""}`}>
                 <div className="flex items-start justify-between gap-4 px-5 pt-[18px]">
                   <div className="min-w-0">
                     <p className="flex flex-wrap items-center gap-x-2.5 text-[13px] text-cinza">
@@ -78,12 +93,13 @@ export default async function MeusProjetosPage({ searchParams }: { searchParams:
                     </h2>
                     <p className="mt-0.5 text-xs tabular-nums text-faint">{codigoProjeto(p.cliente.numeroIdentificacao, p.numeroLocal)}</p>
                   </div>
-                  <AnelProgresso percentual={conclusao.percentual} />
+                  <AnelProgresso percentual={conclusao.percentual} cor={cor} />
                 </div>
                 <p className="flex flex-wrap items-center gap-2 px-5 pb-4 pt-2.5 text-[13px] text-cinza">
                   Prazo
                   {p.dataPrevistaConclusao ? <b className="font-semibold tabular-nums text-ink">{data(p.dataPrevistaConclusao)}</b> : <span className="text-faint">sem previsão</span>}
                   <IndicadorSemaforoProjeto prazo={p.dataPrevistaConclusao} status={p.status} limites={limites} />
+                  {pedidos > 0 && <span className="rounded-selo bg-azul-cl px-2 py-0.5 text-xs font-semibold text-azul-esc">{pedidos} para conferir</span>}
                 </p>
                 <dl className="grid grid-cols-3 border-t border-linha">
                   {[
@@ -92,15 +108,15 @@ export default async function MeusProjetosPage({ searchParams }: { searchParams:
                     { rotulo: "Abertas na equipe", valor: abertas.length, alerta: false },
                   ].map((numero) => (
                     <div key={numero.rotulo} className="min-w-0 border-l border-linha px-3.5 py-3 first:border-l-0">
-                      <dt className="truncate text-xs text-cinza">{numero.rotulo}</dt>
+                      <dt className="break-words text-xs text-cinza">{numero.rotulo}</dt>
                       <dd className={`mt-0.5 text-xl font-semibold tabular-nums ${numero.alerta ? "text-critico" : numero.valor === 0 ? "text-faint" : "text-ink"}`}>{numero.valor}</dd>
                     </div>
                   ))}
                 </dl>
-                <div className="flex items-center justify-between gap-3 border-t border-linha px-5 py-3">
+                <div className="mt-auto flex items-center justify-between gap-3 border-t border-linha px-5 py-3">
                   <div className="min-w-0">
                     <p className="text-xs text-cinza">Próxima entrega</p>
-                    <p className="truncate text-[13.5px] font-medium">{proxima ? proxima.nome : <span className="font-normal text-faint">{abertas.some((t) => t.emConferenciaDesde) ? "Aguardando conferência" : "Nenhuma tarefa em aberto"}</span>}</p>
+                    <p className="text-[13.5px] font-medium">{proxima ? <span className="block truncate">{proxima.nome}</span> : <span className="font-normal text-faint">{descricaoSemProximaEntrega(abertas)}</span>}</p>
                   </div>
                   {proxima && <IndicadorSemaforoProjeto prazo={proxima.prazo} status={proxima.status} limites={limites} />}
                 </div>

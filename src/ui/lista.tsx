@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { CorDoPrazo } from "@/lib/painel-interno";
 import Link from "next/link";
 import { IndicadorSemaforoProjeto } from "@/ui/indicador-dias-restantes";
 import type { LimitesSemaforo } from "@/lib/semaforo";
@@ -175,14 +176,16 @@ export function ProgressoBarra({ concluidas, total }: { concluidas: number; tota
 }
 
 /** Anel de progresso com o percentual no centro (cartões de projeto dos colaboradores). */
-export function AnelProgresso({ percentual }: { percentual: number | null }) {
+export const COR_ANEL: Record<CorDoPrazo, string> = { atrasado: "var(--critico)", proximo: "var(--ambar)", prazo: "var(--azul-esc)", sem: "var(--linha-forte)" };
+
+export function AnelProgresso({ percentual, cor }: { percentual: number | null; cor: string }) {
   const valor = percentual ?? 0;
   return (
     <span
       role="img"
       aria-label={percentual === null ? "Sem tarefas ativas" : `${valor}% concluído`}
       className="grid size-[60px] shrink-0 place-items-center rounded-full"
-      style={{ background: `conic-gradient(var(--verde) ${valor * 3.6}deg, var(--linha) 0)` }}
+      style={{ background: `conic-gradient(${cor} ${valor * 3.6}deg, var(--linha) 0)` }}
     >
       <span className="grid size-[46px] place-items-center rounded-full bg-branco text-[13px] font-semibold tabular-nums text-ink">
         {percentual === null ? "—" : `${valor}%`}

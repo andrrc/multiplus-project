@@ -72,6 +72,14 @@ export function proximaEntrega<T extends TarefaDoProjeto>(tarefas: readonly T[])
     .sort((a, b) => a.prazo!.getTime() - b.prazo!.getTime())[0];
 }
 
+/** Texto do cartão quando nenhuma tarefa aberta tem prazo em contagem. */
+export function descricaoSemProximaEntrega(abertas: readonly TarefaDoProjeto[]): string {
+  if (abertas.length === 0) return "Nenhuma tarefa em aberto";
+  if (abertas.every((t) => t.emConferenciaDesde)) return "Aguardando conferência";
+  if (abertas.some((t) => t.emConferenciaDesde)) return "Há tarefas sem prazo e em conferência";
+  return "Há tarefas abertas sem prazo";
+}
+
 /** Tarefas em aberto cujo prazo já passou. */
 export const tarefasAtrasadas = (projeto: { tarefas: TarefaDoProjeto[] }) =>
   projeto.tarefas.filter((tarefa) => tarefaEmAberto(tarefa) && !tarefa.emConferenciaDesde && tarefa.prazo && calcularDiasRestantes(tarefa.prazo) < 0).length;

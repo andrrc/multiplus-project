@@ -28,6 +28,7 @@ import { PedidosPrazoPendentes } from "./pedidos-prazo-pendentes";
 import { DecisaoConclusaoPainel } from "./decisao-conclusao";
 import { BotaoConcluir } from "@/app/(painel)/minhas-tarefas/botao-concluir";
 import { listarPedidosPrazoPendentes } from "@/lib/pedidos-prazo";
+import { COR_ANEL } from "@/ui/lista";
 
 /** Quantos itens "Fazer agora" mostra; o resto fica em Minhas tarefas. */
 const LIMITE_FAZER_AGORA = 10;
@@ -45,7 +46,6 @@ const diaMes = (d: Date) => new Intl.DateTimeFormat("pt-BR", { day: "2-digit", m
 
 const COR_BARRA: Record<CorDoPrazo, string> = { atrasado: "bg-critico", proximo: "bg-ambar", prazo: "bg-verde", sem: "bg-linha-forte" };
 const COR_CIRCULO: Record<CorDoPrazo, string> = { atrasado: "border-critico", proximo: "border-ambar", prazo: "border-verde", sem: "border-linha-forte" };
-const COR_ANEL: Record<CorDoPrazo, string> = { atrasado: "var(--critico)", proximo: "var(--ambar)", prazo: "var(--azul-esc)", sem: "var(--linha-forte)" };
 
 /** Endereço do Painel com o filtro e o dia de "Fazer agora", já rolando até o bloco. */
 const hrefFazerAgora = (filtro: FiltroFazerAgora, dia?: string) => {

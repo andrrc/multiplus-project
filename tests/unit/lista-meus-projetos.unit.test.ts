@@ -1,5 +1,6 @@
 /** "Meus projetos" do colaborador interno: busca, cliente, abas com contagem e ordenação. */
 import { describe, expect, it } from "vitest";
+import { descricaoSemProximaEntrega } from "@/lib/lista-meus-projetos";
 import { contarMinhasPendencias, interpretarOrdemMeusProjetos, interpretarSituacaoMeusProjetos, prepararMeusProjetos, proximaEntrega } from "@/lib/lista-meus-projetos";
 
 const passado = new Date("2000-01-01T00:00:00Z");
@@ -20,6 +21,14 @@ const aberta = (prazo: Date | null) => ({ ativo: true, status: "EM_ANDAMENTO", p
 const base = { busca: "", clienteId: "", situacao: "ativos" as const, ordem: "prazo" as const };
 
 describe("meus projetos", () => {
+  it("distingue tarefas sem prazo, em conferência e ausência de tarefas abertas", () => {
+    const semPrazo = aberta(null);
+    const emConferencia = { ...aberta(passado), emConferenciaDesde: passado };
+    expect(descricaoSemProximaEntrega([semPrazo])).toBe("Há tarefas abertas sem prazo");
+    expect(descricaoSemProximaEntrega([emConferencia])).toBe("Aguardando conferência");
+    expect(descricaoSemProximaEntrega([semPrazo, emConferencia])).toBe("Há tarefas sem prazo e em conferência");
+    expect(descricaoSemProximaEntrega([])).toBe("Nenhuma tarefa em aberto");
+  });
   const lista = [
     projeto("Licença", { prazo: new Date("2999-06-01T00:00:00Z"), minhas: 1, tarefas: [aberta(futuro)] }),
     projeto("CADRI", { prazo: new Date("2999-02-01T00:00:00Z"), minhas: 2, tarefas: [aberta(passado), aberta(futuro)] }),

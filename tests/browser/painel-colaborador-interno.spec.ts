@@ -109,10 +109,23 @@ test("o interno confere, cobra, vê as menções e trabalha Fazer agora por praz
 
   // Comprovantes para conferir: o envio do externo, confirmado no próprio Painel.
   const conferir = page.locator("#conferir");
+  const projetos = await page.context().newPage();
+  await projetos.setViewportSize({ width: 900, height: 900 });
+  await projetos.goto("/meus-projetos");
+  const cartao = projetos.getByRole("listitem").filter({ has: projetos.getByRole("heading", { name: `Projeto painel ${sufixo}` }) });
+  await expect(cartao.getByText("1 para conferir")).toBeVisible();
+  const grade = cartao.locator("..");
+  await expect(grade).toHaveCSS("grid-template-columns", /^[\d.]+px$/);
+  await projetos.setViewportSize({ width: 1440, height: 900 });
+  await expect(grade).toHaveCSS("grid-template-columns", /^[\d.]+px [\d.]+px [\d.]+px$/);
   await expect(conferir.getByRole("link", { name: item(nomes.doExterno) })).toBeVisible();
   await expect(conferir).toContainText("Enviado por Carlos Externo hoje,");
   await conferir.getByRole("button", { name: "Confirmar" }).click();
   await expect(page.locator("#conferir")).toHaveCount(0);
+  await projetos.reload();
+  await expect(cartao).toBeVisible();
+  await expect(cartao.getByText(/para conferir/)).toHaveCount(0);
+  await projetos.close();
   await expect(page.getByRole("link", { name: /Para conferir/ })).toContainText("0");
 
   // Filtro por prazo: só o atrasado.
