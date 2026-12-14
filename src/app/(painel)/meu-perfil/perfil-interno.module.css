@@ -1,0 +1,27 @@
+.identidade > [aria-hidden="true"] {
+  font-size: 18px;
+}
+
+@media (max-width: 900px) {
+  .interno form,
+  .interno [aria-label="Requisitos da senha"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .interno form > * {
+    grid-column: 1 / -1;
+  }
+
+  .interno form > [aria-hidden="true"] {
+    display: none;
+  }
+
+  .interno section > header > span {
+    width: 100%;
+  }
+
+  .interno .atribuicao {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

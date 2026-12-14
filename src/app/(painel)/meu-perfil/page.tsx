@@ -18,6 +18,7 @@ import { formatarCnpj, formatarCpf } from "@/lib/formatacao";
 import { Cartao, Avatar } from "@/ui/cartao";
 import { Etiqueta } from "@/ui/campo";
 import { FormularioDados, FormularioSenha } from "./formularios";
+import estilos from "./perfil-interno.module.css";
 
 const NOME_PERFIL: Record<Perfil, string> = {
   ADMIN: "Administração",
@@ -43,6 +44,7 @@ export default async function MeuPerfilPage() {
   if (!usuario) return null;
 
   const ehAdministrador = ctx.perfil === "ADMIN";
+  const ehInterno = ctx.perfil === "ADMIN_INTERNO";
   const mostraAtribuicoes = ctx.perfil === "ADMIN_INTERNO" || ctx.perfil === "ADMIN_EXTERNO";
   const documentos = [
     usuario.cpf ? { rotulo: "CPF", valor: formatarCpf(usuario.cpf) } : null,
@@ -50,16 +52,19 @@ export default async function MeuPerfilPage() {
   ].filter((item): item is { rotulo: string; valor: string } => item !== null);
 
   return (
-    <div className="w-full max-w-[860px]">
+    <div className={`w-full max-w-[860px] ${ehInterno ? estilos.interno : ""}`}>
       <h1 className="text-2xl">Meu perfil</h1>
 
       <div className="mt-6 flex flex-col gap-4">
         <Cartao titulo="Meus dados">
-          <div className="flex items-center gap-4 pb-5">
+          <div className={`flex items-center gap-4 pb-5 ${ehInterno ? estilos.identidade : ""}`}>
             <Avatar nome={usuario.nome} tamanho={52} />
             <div className="min-w-0">
               <p className="truncate font-[family-name:var(--font-interface)] text-lg font-semibold">{usuario.nome}</p>
-              <p className="mt-1"><Etiqueta tom="info">{NOME_PERFIL[usuario.perfil]}</Etiqueta></p>
+              <p className="mt-1">
+                <Etiqueta tom="info">{NOME_PERFIL[usuario.perfil]}</Etiqueta>
+                {ehInterno && <span className="text-[13px] text-cinza"> · Múltiplus Ambiental</span>}
+              </p>
             </div>
           </div>
           <FormularioDados
@@ -98,7 +103,7 @@ export default async function MeuPerfilPage() {
                 {atribuicoes.map((atribuicao) => (
                   <li
                     key={atribuicao.id}
-                    className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 border-b border-linha px-5 py-3 text-sm last:border-b-0"
+                    className={`${estilos.atribuicao} flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 border-b border-linha px-5 py-3 text-sm last:border-b-0`}
                   >
                     <span className="min-w-0 break-words font-[family-name:var(--font-interface)] font-medium">
                       {atribuicao.entidadeNome ?? "(registro removido)"}

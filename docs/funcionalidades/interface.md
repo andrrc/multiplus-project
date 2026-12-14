@@ -23,6 +23,10 @@ e "Alterar senha" só habilita com a senha atual preenchida e todos os requisito
 as tarefas atribuídos ao colaborador interno ou externo; o cliente não vê esse cartão. Os campos ficam em duas colunas no desktop e
 em uma no celular.
 
+No perfil interno, o selo vem acompanhado de “Múltiplus Ambiental” e as iniciais do avatar têm 18 px.
+Até 900 px, os campos e os requisitos de senha ficam em uma coluna, a ajuda fica abaixo do título
+de cada cartão e o nome do cliente aparece abaixo da atribuição.
+
 **Avisos que você recebe** mostra os canais configurados pela administração para o perfil. Ver [Notificações](notificacoes.md).
 
 **Detalhes técnicos.** `meu-perfil/page.tsx` e `formularios.tsx` usam `Cartao`, `Avatar` e `CampoTelefone`. As ações

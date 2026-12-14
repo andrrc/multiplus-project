@@ -95,6 +95,24 @@ test("colaborador interno abre as telas e elas cabem no celular", async ({ page 
   }
 
   await expect(page.getByLabel("Telefone", { exact: true })).toHaveAccessibleDescription(/Use um número de trabalho/);
+  const perfil = page.locator("main").filter({ has: page.getByRole("heading", { name: "Meu perfil" }) });
+  await expect(perfil.getByText("· Múltiplus Ambiental", { exact: true })).toBeVisible();
+  await expect(perfil.getByText("CT", { exact: true })).toHaveCSS("font-size", "18px");
+  const atribuicao = perfil.getByRole("listitem").filter({ hasText: nomeCliente });
+  const nome = perfil.getByLabel(/^Nome/);
+  const telefone = perfil.getByLabel("Telefone", { exact: true });
+  const tituloSenha = perfil.getByRole("heading", { name: "Senha", exact: true });
+  const ajudaSenha = perfil.getByText("Para trocar, informe a senha atual.");
+  for (const largura of [375, 900, 901, 1280]) {
+    await page.setViewportSize({ width: largura, height: 800 });
+    const estreita = largura <= 900;
+    await expect(atribuicao).toHaveCSS("flex-direction", estreita ? "column" : "row");
+    const topo = (elemento: typeof nome) => elemento.evaluate(el => el.getBoundingClientRect().top);
+    expect(await topo(telefone) > await topo(nome)).toBe(estreita);
+    const fimDoTitulo = await tituloSenha.evaluate(el => el.getBoundingClientRect().bottom);
+    expect(await topo(ajudaSenha) >= fimDoTitulo).toBe(estreita);
+    expect(await semRolagemLateral(page)).toBe(true);
+  }
   await page.setViewportSize({ width: 1024, height: 800 });
   // Meus projetos e Clientes: abas, busca e filtros, sobre o que o colaborador já alcança.
   await page.goto("/meus-projetos");
