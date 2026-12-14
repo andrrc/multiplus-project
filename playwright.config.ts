@@ -24,6 +24,10 @@ export default defineConfig({
     url: "http://localhost:3105/login",
     reuseExistingServer: false,
     timeout: 120_000,
+    gracefulShutdown:
+      !testarBuildProducao && process.platform === "linux" && process.env.__NEXT_DEV_WAIT_FOR_TURBOPACK_SHUTDOWN === "1"
+        ? { signal: "SIGTERM", timeout: 10_000 }
+        : undefined,
     env: {
       DATABASE_URL: process.env.TEST_DATABASE_URL!,
       APP_DATABASE_URL: process.env.TEST_APP_DATABASE_URL!,

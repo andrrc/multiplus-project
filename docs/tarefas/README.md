@@ -23,7 +23,7 @@ confere antes, em `origin/staging`, se o arquivo compartilhado que precisa já n
 
 | ID | Título | Agente | Branch | Estado | Arquivos compartilhados reservados | Revisor | Atualizado em |
 |---|---|---|---|---|---|---|---|
-| _Nenhuma tarefa em andamento._ | | | | | | | |
+| [next-dev-cache-jornadas](next-dev-cache-jornadas.md) | Reaproveitar compilação nas jornadas | devin | `devin/1797251201-next-dev-cache-jornadas` | em andamento | `.github/workflows/ci.yml`, `playwright.config.ts` | Pessoa responsável (no PR) | 2026-12-14 |
 
 ## Tarefas encerradas
 

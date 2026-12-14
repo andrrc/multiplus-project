@@ -142,7 +142,17 @@ jobs:
             npx playwright install-deps chromium
           fi
 
+      - name: Cache da compilação do Next dev
+        uses: actions/cache@v4
+        with:
+          path: .next-browser-test/dev/cache/turbopack
+          key: next-dev-${{ runner.os }}-${{ runner.arch }}-${{ matrix.parte }}-${{ hashFiles('package-lock.json', 'next.config.ts', 'playwright.config.ts') }}-${{ github.sha }}
+          restore-keys: |
+            next-dev-${{ runner.os }}-${{ runner.arch }}-${{ matrix.parte }}-${{ hashFiles('package-lock.json', 'next.config.ts', 'playwright.config.ts') }}-
+
       - name: Jornadas no navegador
+        env:
+          __NEXT_DEV_WAIT_FOR_TURBOPACK_SHUTDOWN: "1"
         run: npx playwright test --shard=${{ matrix.parte }}
 
   build-imagem:
