@@ -866,8 +866,60 @@ export async function buscarProjetoAtribuido(ctx: ContextoUsuario, projetoId: st
     ]);
     // O id da URL não basta: sem um vínculo próprio, o resultado é ocultado.
     if (!acessoAoProjeto && tarefas.length === 0) return null;
-    const projeto = await tx.projeto.findFirst({ where: { id: projetoId, ativo: true }, include: { cliente: { select: { razaoSocial: true, numeroIdentificacao: true, documentos: { where: { ativo: true, projetoId: null }, select: { id: true, nome: true, link: true }, orderBy: { criadoEm: "desc" } } } }, documentos: { where: { ativo: true }, select: { id: true, nome: true, link: true }, orderBy: { criadoEm: "desc" } }, tarefas: { where: { ativo: true }, select: { id: true, numeroLocal: true, nome: true, prazo: true, status: true, ativo: true, solicitacoesConclusao: PEDIDO_PENDENTE_PARA_PRAZO, subtarefas: { where: { ativo: true }, select: { status: true, ativo: true } } }, orderBy: { prazo: "asc" } } } });
-    return projeto ? { ...projeto, tarefas: projeto.tarefas.map((tarefa) => ({ ...tarefa, emConferenciaDesde: emConferenciaDesde(tarefa.solicitacoesConclusao) })) } : null;
+    const documento = { id: true, nome: true, link: true } as const;
+    const projeto = await tx.projeto.findFirst({
+      where: { id: projetoId, ativo: true },
+      select: {
+        id: true, numeroLocal: true, nome: true, status: true, descricao: true, clienteId: true,
+        dataInicio: true, dataPrevistaConclusao: true, criadoEm: true, atualizadoEm: true,
+        historico: { where: { evento: { in: ["CRIADO", "DUPLICADO"] } }, orderBy: { criadoEm: "asc" }, take: 1, select: { autorNome: true } },
+        cliente: { select: { razaoSocial: true, numeroIdentificacao: true, documentos: {
+          where: { ativo: true, projetoId: null }, select: documento, orderBy: { criadoEm: "desc" },
+        } } },
+        documentos: { where: { ativo: true }, select: documento, orderBy: { criadoEm: "desc" } },
+        tarefas: { where: { ativo: true }, orderBy: [{ prazo: "asc" }, { nome: "asc" }], select: {
+          id: true, numeroLocal: true, nome: true, prazo: true, status: true, ativo: true, periodicidade: true,
+          responsavelUsuarioId: true, responsavelId: true, responsavel: { select: { id: true, nome: true } },
+          solicitacoesConclusao: PEDIDO_PENDENTE_PARA_PRAZO,
+          subtarefas: { where: { ativo: true }, select: {
+            status: true, ativo: true, prazo: true, atribuidoAUsuarioId: true, atribuidoAId: true,
+            solicitacoesConclusao: PEDIDO_PENDENTE_PARA_PRAZO,
+          } },
+        } },
+      },
+    });
+    if (!projeto) return null;
+    const [eu, contas] = await Promise.all([
+      tx.usuario.findUnique({ where: { id: ctx.usuarioId }, select: { nome: true, pessoaEnvolvidaId: true } }),
+      ctx.perfil === "ADMIN_INTERNO" && projeto.tarefas.length
+        ? tx.$queryRaw<LinhaResponsavel[]>`SELECT tipo, item_id, usuario_id, nome, externo, pessoa_envolvida_id
+            FROM responsaveis_da_equipe(${projeto.tarefas.map(t => t.id)}::text[]) WHERE tipo = 'TAREFA'`
+        : [],
+    ]);
+    const contasPorItem = agruparContasPorItem(contas);
+    const souResponsavel = (usuarioId: string | null, pessoaId: string | null) =>
+      usuarioId === ctx.usuarioId || (pessoaId !== null && pessoaId === eu?.pessoaEnvolvidaId);
+    const tarefasDoProjeto = projeto.tarefas.map(t => {
+      const minha = souResponsavel(t.responsavelUsuarioId, t.responsavelId);
+      const daTarefa = contasPorItem.get(`TAREFA:${t.id}`) ?? [];
+      // Com acesso só pelo item, a função da equipe pode omitir até o próprio usuário.
+      if (minha && eu && !daTarefa.some(c => c.usuario_id === ctx.usuarioId)) {
+        daTarefa.push({ tipo: "TAREFA", item_id: t.id, usuario_id: ctx.usuarioId, nome: eu.nome,
+          externo: ctx.perfil === "ADMIN_EXTERNO", pessoa_envolvida_id: eu.pessoaEnvolvidaId });
+      }
+      return {
+        ...t, minha, responsaveis: montarResponsaveis(ctx.usuarioId, daTarefa, t.responsavel),
+        emConferenciaDesde: emConferenciaDesde(t.solicitacoesConclusao),
+        subtarefas: t.subtarefas.map(s => ({
+          ...s, minha: souResponsavel(s.atribuidoAUsuarioId, s.atribuidoAId),
+          emConferenciaDesde: emConferenciaDesde(s.solicitacoesConclusao),
+        })),
+      };
+    });
+    return {
+      ...projeto, criadoPor: projeto.historico[0]?.autorNome, tarefas: tarefasDoProjeto,
+      minhas: contarMinhasPendencias(tarefasDoProjeto.filter(t => t.minha), tarefasDoProjeto.flatMap(t => t.subtarefas.filter(s => s.minha))),
+    };
   });
 }
 
@@ -1754,12 +1806,12 @@ export async function atualizarStatusSubtarefa(ctx: ContextoUsuario, subtarefaId
  * A RLS limita aos pedidos dos projetos dele, e `pode_decidir_solicitacao_delegada` (a mesma checagem da página do item e da
  * decisão no banco) deixa só os de colaborador externo em projeto ao qual ele está atribuído.
  */
-export async function listarConferenciasDoInterno(ctx: ContextoUsuario) {
+export async function listarConferenciasDoInterno(ctx: ContextoUsuario, projetoId?: string) {
   if (ctx.perfil !== "ADMIN_INTERNO") return [];
   return comContextoDeUsuario(ctx, async (tx) => {
     const projeto = { select: { id: true, nome: true, cliente: { select: { razaoSocial: true } } } } as const;
     const pendentes = await tx.solicitacaoConclusao.findMany({
-      where: { status: StatusSolicitacaoConclusao.PENDENTE },
+      where: { status: StatusSolicitacaoConclusao.PENDENTE, ...(projetoId && { OR: [{ tarefa: { projetoId } }, { subtarefa: { tarefa: { projetoId } } }] }) },
       orderBy: { solicitadoEm: "asc" },
       select: {
         id: true, solicitadoPorNome: true, solicitadoEm: true, quantidadeArquivos: true, subtarefaId: true,

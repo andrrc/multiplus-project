@@ -161,7 +161,6 @@ async function exportarMeuProjeto(ctx: ContextoUsuario, params: URLSearchParams)
   if (!id) throw new Error("O filtro id é obrigatório.");
   const [projeto, limites] = await Promise.all([buscarProjetoAtribuido(ctx, id), buscarLimitesSemaforo(ctx)]);
   if (!projeto) throw new Error("O filtro id não corresponde a um projeto ativo.");
-  const itens = await listarItensDaEquipe(ctx, { projetoId: id });
   const conclusao = calcularPercentualConclusao(projeto.tarefas);
   const resumo = [
     `Cliente: ${projeto.cliente.razaoSocial}`,
@@ -170,14 +169,9 @@ async function exportarMeuProjeto(ctx: ContextoUsuario, params: URLSearchParams)
     `Previsão de conclusão: ${projeto.dataPrevistaConclusao ? formatarDataCadastro(projeto.dataPrevistaConclusao) : "sem previsão"}`,
     `Tarefas concluídas: ${conclusao.total === 0 ? "—" : `${conclusao.concluidas}/${conclusao.total}`}`,
   ].join("  ·  ");
-  const tarefas = itens.filter((item) => item.tipo === "tarefa").map((tarefa) => ({
-    nome: tarefa.titulo,
-    numeroLocal: tarefa.numeroLocal,
-    prazo: tarefa.prazo,
-    status: tarefa.status,
-    emConferenciaDesde: tarefa.emConferenciaDesde,
+  const tarefas = projeto.tarefas.map((tarefa) => ({
+    ...tarefa,
     responsavel: tarefa.responsaveis.length ? { nome: nomesDosResponsaveis(tarefa) } : null,
-    subtarefas: itens.filter((item) => item.tipo === "subtarefa" && item.tarefaId === tarefa.id).map((sub) => ({ status: sub.status })),
   }));
   const linhas = linhasDoProjeto({ numeroLocal: projeto.numeroLocal, cliente: { numeroIdentificacao: projeto.cliente.numeroIdentificacao }, tarefas }, limites);
   return gerarBufferPdf(projeto.nome, plural(linhas.length, "tarefa", "tarefas"), resumo, COLUNAS_MEU_PROJETO, LARGURAS_MEU_PROJETO, linhas);

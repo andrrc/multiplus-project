@@ -256,6 +256,9 @@ describe("CRUD protegido no servidor", () => {
     const detalhe = await buscarProjetoAtribuido(ctxInterno(), projetoDireto.id);
     expect(detalhe?.cliente.razaoSocial).toBe(cliente.razaoSocial);
     expect(detalhe?.tarefas.map((item) => item.id)).toEqual([minhaTarefa.id]);
+    expect(detalhe?.tarefas[0].responsaveis).toEqual([expect.objectContaining({ voce: true, nome: "Interno A4" })]);
+    expect(detalhe?.minhas.pendencias).toBe(1);
+    expect(detalhe).not.toHaveProperty("numeroProposta");
     expect((await buscarTarefaParaColaborador(ctxInterno(), minhaTarefa.id))?.podeConcluirTarefa).toBe(true);
     await expect(concluirTarefa(ctxInterno(), minhaTarefa.id)).rejects.toThrow(/Administrador/);
   });

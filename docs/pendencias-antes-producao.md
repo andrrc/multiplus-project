@@ -21,6 +21,8 @@ Este checklist reúne o que precisa ser resolvido antes de disponibilizar o sist
 
 ## Bloqueadores de produção
 
+- [ ] Restringir os eventos comerciais no histórico antes do uso com dados reais. Hoje uma alteração no número da proposta pode ser lida pelo interno atribuído. Definir também a classificação dos documentos de proposta existentes. [Análise de 14/12/2026](analises/projeto-interno-proposta.md)
+
 ### 1. VPS e domínio
 
 - [ ] Contratar ou provisionar a VPS.

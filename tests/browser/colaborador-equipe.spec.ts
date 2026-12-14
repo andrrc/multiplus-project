@@ -130,6 +130,16 @@ test("o interno vê o que é da equipe, conclui só o que é dele e comenta na t
 
   // Comentário do projeto, na página do projeto do interno.
   await page.goto(`/meus-projetos/${projetoId}`);
+  const filtrosProjeto = page.getByRole("navigation", { name: "Filtrar tarefas" });
+  await expect(filtrosProjeto.getByRole("link", { name: /^Abertas/ })).toHaveAttribute("aria-current", "page");
+  const minhaLinha = page.getByRole("listitem").filter({ has: page.getByRole("link", { name: nome("Tarefa minha"), exact: true }) });
+  await expect(minhaLinha.getByText("Você", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Resumo do projeto" })).toContainText("1 envio para conferir");
+  await expect(page.getByRole("navigation", { name: "Caminho" }).getByRole("link", { name: nome("Cliente equipe") })).toHaveAttribute("href", `/meus-clientes/${clienteId}`);
+  await filtrosProjeto.getByRole("link", { name: /^Concluídas/ }).click();
+  await expect(page.getByText("Nenhuma tarefa nesta seleção.")).toBeVisible();
+  await filtrosProjeto.getByRole("link", { name: /^Todas/ }).click();
+  await expect(minhaLinha).toBeVisible();
   await expect(page.getByText(nome("Comentário da administração no projeto"))).toBeVisible();
   const respostaProjeto = nome("Resposta do interno no projeto");
   await page.locator('textarea[name="texto"]:visible').first().fill(respostaProjeto);
