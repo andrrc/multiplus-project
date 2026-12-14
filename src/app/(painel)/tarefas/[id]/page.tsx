@@ -45,8 +45,9 @@ import { Avatar, BlocoLateral, Cartao, CartaoLateral, CelulaResumo, COR_DO_AVATA
 import { CelulaPrazo } from "@/ui/lista";
 import { papelDoResponsavel } from "@/lib/projeto-detalhe-regras";
 import {
-  anelDaSubtarefa, periodicidadeCurta, seloDaConversa, textoDaRecorrencia, textoDasOcorrenciasAnteriores, type AnelDaSubtarefa,
+  anelDaSubtarefa, periodicidadeCurta, seloDaConversa, textoDaRecorrencia, textoDasOcorrenciasAnteriores,
 } from "@/lib/tarefa-detalhe-regras";
+import { AnelSubtarefa } from "@/ui/anel-subtarefa";
 import { FaixaPedidoConclusao } from "./faixa-pedido-conclusao";
 
 const statuses: Record<string, string> = {
@@ -65,24 +66,6 @@ const data = (v: Date | null) => v ? new Intl.DateTimeFormat("pt-BR", { timeZone
 const dataHora = (v: Date) => formatarDataHoraBrasilia(v);
 const statusSubtarefa: Record<StatusSubtarefa, string> = ROTULO_SITUACAO_SUBTAREFA;
 const plural = (n: number, singular: string, pluralTexto: string) => `${n} ${n === 1 ? singular : pluralTexto}`;
-
-/** Ícone de situação da subtarefa (protótipo 05-tarefa): vazio, meio cheio, âmbar em conferência, verde concluída. */
-function Anel({ tipo, rotulo }: { tipo: AnelDaSubtarefa; rotulo: string }) {
-  const base = "relative mt-0.5 block h-[18px] w-[18px] shrink-0 rounded-full border-2";
-  const estilo: Record<AnelDaSubtarefa, string> = {
-    "a-iniciar": "border-linha-forte",
-    andamento: "border-azul bg-[linear-gradient(90deg,var(--color-azul)_50%,transparent_50%)]",
-    conferencia: "border-ambar",
-    concluida: "border-verde bg-verde",
-    cancelada: "border-linha-forte bg-papel",
-  };
-  return (
-    <span className={`${base} ${estilo[tipo]}`} title={rotulo}>
-      {tipo === "concluida" && <svg aria-hidden="true" viewBox="0 0 24 24" className="absolute inset-0 m-auto h-3 w-3 fill-none stroke-branco stroke-[3.5]" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 5 5 9-10" /></svg>}
-      <span className="sr-only">{rotulo}</span>
-    </span>
-  );
-}
 
 export default async function TarefaDetalhePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ subtarefa?: string; linha?: string; limite?: string }> }) {
   const ctx = await exigirAcessoARota("/tarefas");
@@ -274,7 +257,7 @@ export default async function TarefaDetalhePage({ params, searchParams }: { para
               return (
                 <details key={s.id} id={`subtarefa-${s.id}`} open={subtarefaSelecionada === s.id} className="group border-t border-linha first:border-t-0">
                   <summary className="grid cursor-pointer list-none grid-cols-[18px_minmax(0,1fr)_auto] gap-x-3 gap-y-1.5 px-5 py-3.5 hover:bg-cabecalho xl:grid-cols-[18px_minmax(0,1fr)_120px_112px_18px] xl:items-center [&::-webkit-details-marker]:hidden">
-                    <span className="row-span-2 xl:row-span-1"><Anel tipo={anelDaSubtarefa(s.status, comPedidoPendente.has(s.id))} rotulo={comPedidoPendente.has(s.id) ? "Conclusão solicitada" : statusSubtarefa[s.status]} /></span>
+                    <span className="row-span-2 xl:row-span-1"><AnelSubtarefa tipo={anelDaSubtarefa(s.status, comPedidoPendente.has(s.id))} rotulo={comPedidoPendente.has(s.id) ? "Conclusão solicitada" : statusSubtarefa[s.status]} /></span>
                     <span className="min-w-0">
                       <span className="block break-words font-medium text-ink xl:truncate">{s.titulo}</span>
                       <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-cinza">

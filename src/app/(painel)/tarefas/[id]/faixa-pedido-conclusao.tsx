@@ -30,10 +30,13 @@ export function FaixaPedidoConclusao({ pedido, decidir }: { pedido: PedidoPenden
     <div role="status" className="mb-6 flex flex-col gap-3 rounded-cartao border border-ambar/30 bg-ambar-cl px-5 py-3.5 md:flex-row md:items-center md:gap-4">
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold text-ink">{pedido.quem} pediu a conclusão de &quot;{pedido.item}&quot;</p>
-        <p className="mt-0.5 text-[13px] text-cinza">{pedido.quando} · {arquivos}. Confira os comprovantes antes de confirmar.</p>
+        <p className="mt-0.5 text-[13px] text-cinza">{pedido.quando} · {arquivos}.{pedido.arquivos > 0 && " Confira os comprovantes antes de confirmar."}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Link href={pedido.ancora} className={botaoSecundarioPequeno}>Ver comprovantes</Link>
+        <Link href={pedido.ancora} className={botaoSecundarioPequeno} onClick={() => {
+          const alvo = document.getElementById(pedido.ancora.split("#")[1] ?? "");
+          if (alvo instanceof HTMLDetailsElement) alvo.open = true;
+        }}>{pedido.arquivos > 0 ? "Ver comprovantes" : "Ver pedido"}</Link>
         <button type="button" onClick={() => janela.current?.showModal()} className={botaoDiscretoPequeno}>Rejeitar</button>
         <form action={decidir}>
           <button name="decisao" value="APROVAR" className={botaoPrimarioPequeno}>Confirmar conclusão</button>

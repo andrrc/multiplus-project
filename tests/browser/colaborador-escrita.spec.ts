@@ -95,7 +95,8 @@ test("o interno cria tarefa e subtarefa pelo Novo e duplica uma tarefa", async (
 
   // Duplicar: a cópia leva as subtarefas não canceladas e nasce "A iniciar".
   await page.goto(`/minhas-tarefas/${tarefaBaseId}`);
-  await page.getByRole("link", { name: "Duplicar tarefa" }).click();
+  await page.getByRole("button", { name: "Mais ações" }).click();
+  await page.getByRole("menuitem", { name: "Duplicar tarefa" }).click();
   await expect(page.getByRole("heading", { name: "Duplicar tarefa", level: 1 })).toBeVisible();
   await expect(page.locator('input[name="nome"]')).toHaveValue(nome("Cópia de Tarefa base"));
   expect(await semRolagemLateral(page), "duplicar a 375 px").toBe(true);

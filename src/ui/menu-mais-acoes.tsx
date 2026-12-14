@@ -19,6 +19,7 @@ export type ItemDoMenu = {
   rotulo: string;
   href: string;
   icone?: ReactNode;
+  perigo?: boolean;
   /** Arquivo ou rota de API: abre com `<a>`, sem a navegação do cliente. */
   arquivo?: boolean;
 };
@@ -30,7 +31,7 @@ export type ItemDoMenu = {
  */
 export function MenuMaisAcoes({ itens, desativar }: {
   itens: ItemDoMenu[];
-  desativar: { rotulo: string; titulo: string; descricao: ReactNode; action: () => Promise<void> };
+  desativar?: { rotulo: string; titulo: string; descricao: ReactNode; action: () => Promise<void> };
 }) {
   const [aberto, setAberto] = useState(false);
   const contenedor = useRef<HTMLDivElement>(null);
@@ -58,7 +59,8 @@ export function MenuMaisAcoes({ itens, desativar }: {
         <div role="menu" className="absolute right-0 top-full z-20 mt-1.5 w-max min-w-[220px] rounded-controle border border-linha-forte bg-branco p-1.5 text-ink shadow-xl">
           {itens.map((item) => item.arquivo
             ? <a key={item.href} href={item.href} role="menuitem" onClick={fechar} className={ITEM}>{item.icone}{item.rotulo}</a>
-            : <Link key={item.href} href={item.href} role="menuitem" onClick={fechar} className={ITEM}>{item.icone}{item.rotulo}</Link>)}
+            : <Link key={item.href} href={item.href} role="menuitem" onClick={fechar} className={`${ITEM}${item.perigo ? " border-t border-linha text-critico" : ""}`}>{item.icone}{item.rotulo}</Link>)}
+          {desativar && <>
           {itens.length > 0 && <hr className="my-1.5 border-linha" />}
           <button
             type="button"
@@ -69,9 +71,10 @@ export function MenuMaisAcoes({ itens, desativar }: {
             <svg aria-hidden="true" viewBox="0 0 24 24" className={ICONE_DO_MENU} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="m5.7 5.7 12.6 12.6" /></svg>
             {desativar.rotulo}
           </button>
+          </>}
         </div>
       )}
-      <JanelaConfirmacao janela={janela} titulo={desativar.titulo} descricao={desativar.descricao} rotuloConfirmar={desativar.rotulo} action={desativar.action} />
+      {desativar && <JanelaConfirmacao janela={janela} titulo={desativar.titulo} descricao={desativar.descricao} rotuloConfirmar={desativar.rotulo} action={desativar.action} />}
     </div>
   );
 }

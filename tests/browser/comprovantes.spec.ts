@@ -19,6 +19,8 @@ const nomeTarefa = `Fotos mensais ${sufixo}`;
 let clienteId: string | undefined;
 let externoId = "";
 let tarefaId = "";
+let subtarefaId = "";
+const tituloDaSubtarefa = "Foto do compartimento de manutenção";
 
 const semRolagemLateral = (page: import("@playwright/test").Page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
@@ -48,6 +50,18 @@ test.beforeAll(async () => {
   tarefaId = tarefa.id;
   await db.atribuicao.create({ data: { usuarioId: externo.id, entidadeTipo: "TAREFA", entidadeId: tarefa.id } });
   await db.tarefa.update({ where: { id: tarefa.id }, data: { responsavelUsuarioId: externo.id } });
+  const subtarefa = await db.subtarefa.create({ data: {
+    tarefaId, titulo: tituloDaSubtarefa, atribuidoAUsuarioId: externo.id, status: "EM_ANDAMENTO",
+    comprovanteExigido: true, comprovanteQuantidade: 1, comprovanteInstrucoes: ["Mostrar a tampa"],
+  } });
+  subtarefaId = subtarefa.id;
+  const pedidoDaSubtarefa = await db.solicitacaoConclusao.create({ data: {
+    subtarefaId, solicitadoPorId: externo.id, solicitadoPorNome: externo.nome, statusAnterior: "EM_ANDAMENTO",
+  } });
+  await db.arquivoComprovante.create({ data: {
+    subtarefaId, solicitacaoId: pedidoDaSubtarefa.id, chave: `comprovantes/browser-${sufixo}-compartimento.pdf`,
+    nomeOriginal: "compartimento.pdf", tipo: "application/pdf", tamanhoBytes: 4096, enviadoPorId: externo.id, enviadoPorNome: externo.nome,
+  } });
   // Três arquivos anexados e ainda não enviados: o teste remove um e envia os dois restantes.
   for (let i = 1; i <= 3; i += 1) {
     await db.arquivoComprovante.create({ data: { tarefaId: tarefa.id, chave: `comprovantes/browser-${sufixo}-${i}.pdf`, nomeOriginal: `caldeira-${i}.pdf`, tipo: "application/pdf", tamanhoBytes: 2048 * i, enviadoPorId: externo.id, enviadoPorNome: "Carlos Comprovante" } });
@@ -56,7 +70,7 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   // O histórico de pedidos é imutável (inclusive pela chave estrangeira do autor): os pedidos saem antes dos usuários.
-  await db.solicitacaoConclusao.deleteMany({ where: { tarefaId } });
+  await db.solicitacaoConclusao.deleteMany({ where: { OR: [{ tarefaId }, { subtarefaId }] } });
   await db.usuario.deleteMany({ where: { email: { contains: sufixo } } });
   if (clienteId) await db.cliente.deleteMany({ where: { id: clienteId } });
   await db.$disconnect();
@@ -68,7 +82,9 @@ test("o externo envia o comprovante, o interno devolve com motivo e o externo v�
   await page.goto(`/definir-senha?token=${tokenExterno}`);
   await page.getByLabel("Nova senha").fill(senha);
   await page.getByLabel("Confirmar senha").fill(senha);
-  await page.getByRole("button", { name: "Definir senha e entrar" }).click();
+  const entrarExterno = page.getByRole("button", { name: "Definir senha e entrar" });
+  await aguardarHidratacao(entrarExterno);
+  await entrarExterno.click();
   await expect(page.getByRole("heading", { name: "Olá, Carlos", level: 1 })).toBeVisible();
   const cartao = page.getByRole("link", { name: new RegExp(nomeTarefa) });
   await expect(cartao).toContainText("2 fotos ou arquivos");
@@ -118,18 +134,43 @@ test("o externo envia o comprovante, o interno devolve com motivo e o externo v�
   await paginaInterno.goto(`/definir-senha?token=${tokenInterno}`);
   await paginaInterno.getByLabel("Nova senha").fill(senha);
   await paginaInterno.getByLabel("Confirmar senha").fill(senha);
-  await paginaInterno.getByRole("button", { name: "Definir senha e entrar" }).click();
+  const entrarInterno = paginaInterno.getByRole("button", { name: "Definir senha e entrar" });
+  await aguardarHidratacao(entrarInterno);
+  await entrarInterno.click();
   await expect(paginaInterno.getByRole("heading", { name: /^(Bom dia|Boa tarde|Boa noite), Ivone$/, level: 1 })).toBeVisible();
   await paginaInterno.goto(`/minhas-tarefas/${tarefaId}`);
   await expect(paginaInterno.getByRole("heading", { name: "Comprovantes da tarefa", level: 3 })).toBeVisible();
   await expect(paginaInterno.getByText("A caldeira estava em manutenção preventiva.")).toBeVisible();
   await expect(paginaInterno.getByRole("link", { name: /caldeira-1\.pdf/ })).toBeVisible();
 
-  // Devolver exige o motivo: sem ele, o formulário não segue.
-  await paginaInterno.getByRole("button", { name: "Devolver para correção" }).click();
+  // As duas faixas aparecem juntas, e Ver comprovantes abre e leva à subtarefa certa.
+  const faixaDaTarefa = paginaInterno.getByRole("status").filter({ hasText: `pediu a conclusão de "${nomeTarefa}"` });
+  const faixaDaSubtarefa = paginaInterno.getByRole("status").filter({ hasText: `pediu a conclusão de "${tituloDaSubtarefa}"` });
+  await expect(faixaDaTarefa).toContainText("2 arquivos enviados");
+  await expect(faixaDaSubtarefa).toContainText("1 arquivo enviado");
+  await paginaInterno.setViewportSize({ width: 375, height: 812 });
+  expect(await semRolagemLateral(paginaInterno)).toBe(true);
+  const verificar = faixaDaSubtarefa.getByRole("link", { name: "Ver comprovantes" });
+  await aguardarHidratacao(verificar);
+  await verificar.click();
+  await expect(paginaInterno).toHaveURL(new RegExp(`subtarefa=${subtarefaId}#subtarefa-${subtarefaId}$`));
+  const subtarefa = paginaInterno.locator(`#subtarefa-${subtarefaId}`);
+  await expect(subtarefa.getByRole("link", { name: "compartimento.pdf" })).toBeVisible();
+  await expect(subtarefa.getByText("Mostrar a tampa")).toBeVisible();
+  await faixaDaSubtarefa.getByRole("button", { name: "Confirmar conclusão" }).click();
+  await expect(faixaDaSubtarefa).toHaveCount(0);
+  await expect(subtarefa.getByText(/Confirmado por Ivone Interna/)).toBeVisible();
+  await expect(faixaDaTarefa).toBeVisible();
+
+  // Rejeitar na faixa exige o motivo: sem ele, o formulário continua aberto.
+  await faixaDaTarefa.getByRole("button", { name: "Rejeitar", exact: true }).click();
+  const rejeicao = paginaInterno.getByRole("dialog", { name: "Rejeitar a conclusão?" });
+  await rejeicao.getByRole("button", { name: "Rejeitar e avisar" }).click();
+  await expect(rejeicao).toBeVisible();
   await expect(paginaInterno.getByText("Aguardando conferência").first()).toBeVisible();
-  await paginaInterno.getByLabel(/Motivo \(obrigatório para devolver\)/).fill("A plaqueta não aparece nos arquivos.");
-  await paginaInterno.getByRole("button", { name: "Devolver para correção" }).click();
+  await rejeicao.getByLabel("Motivo (obrigatório)").fill("A plaqueta não aparece nos arquivos.");
+  await rejeicao.getByRole("button", { name: "Rejeitar e avisar" }).click();
+  await expect(faixaDaTarefa).toHaveCount(0);
   await expect(paginaInterno.getByText("Devolvido para correção", { exact: true })).toBeVisible();
   await expect(paginaInterno.getByText("A plaqueta não aparece nos arquivos.").first()).toBeVisible();
   await contexto.close();

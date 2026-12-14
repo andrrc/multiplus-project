@@ -756,6 +756,38 @@ export async function buscarProjetoParaFormulario(ctx: ContextoUsuario, projetoI
   );
 }
 
+async function carregarHistoricoOperacionalDaTarefa(
+  tx: Prisma.TransactionClient,
+  tarefa: { id: string; serieId: string | null; subtarefas: readonly { id: string }[] },
+) {
+  // Protótipo 05-tarefa: a última cobrança de cada subtarefa (linha "Última cobrança em") e, na tarefa recorrente, as
+  // ocorrências anteriores da série com quantos comprovantes ficaram arquivados.
+  const [cobrancas, anteriores] = await Promise.all([
+    tarefa.subtarefas.length > 0
+      ? tx.historicoItem.findMany({
+        where: { evento: "COBRANCA", subtarefaId: { in: tarefa.subtarefas.map((s) => s.id) } },
+        orderBy: { criadoEm: "desc" },
+        select: { subtarefaId: true, criadoEm: true },
+      })
+      : Promise.resolve([]),
+    tarefa.serieId
+      ? tx.tarefa.findMany({
+        where: { serieId: tarefa.serieId, id: { not: tarefa.id }, ativo: true, status: StatusTarefa.CONCLUIDO },
+        orderBy: { prazo: "desc" },
+        select: { id: true, prazo: true, numeroLocal: true },
+      })
+      : Promise.resolve([]),
+  ]);
+  const ultimaCobranca = new Map<string, Date>();
+  for (const c of cobrancas) if (c.subtarefaId && !ultimaCobranca.has(c.subtarefaId)) ultimaCobranca.set(c.subtarefaId, c.criadoEm);
+  const comprovantesAnteriores = anteriores.length > 0
+    ? await tx.arquivoComprovante.count({
+      where: { OR: [{ tarefaId: { in: anteriores.map((a) => a.id) } }, { subtarefa: { tarefaId: { in: anteriores.map((a) => a.id) } } }] },
+    })
+    : 0;
+  return { ultimaCobranca, ocorrenciasAnteriores: { itens: anteriores, comprovantes: comprovantesAnteriores } };
+}
+
 /** Busca tarefa, subtarefas e responsáveis para o detalhe ou edição administrativa. */
 export async function buscarTarefa(ctx: ContextoUsuario, tarefaId: string, incluirDesativados = false) {
   exigirAdministrador(ctx);
@@ -780,37 +812,13 @@ export async function buscarTarefa(ctx: ContextoUsuario, tarefaId: string, inclu
       },
     });
     if (!tarefa) return null;
-    // Protótipo 05-tarefa: a última cobrança de cada subtarefa (linha "Última cobrança em") e, na tarefa recorrente, as
-    // ocorrências anteriores da série com quantos comprovantes ficaram arquivados.
-    const [cobrancas, anteriores] = await Promise.all([
-      tarefa.subtarefas.length > 0
-        ? tx.historicoItem.findMany({
-          where: { evento: "COBRANCA", subtarefaId: { in: tarefa.subtarefas.map((s) => s.id) } },
-          orderBy: { criadoEm: "desc" },
-          select: { subtarefaId: true, criadoEm: true },
-        })
-        : Promise.resolve([]),
-      tarefa.serieId
-        ? tx.tarefa.findMany({
-          where: { serieId: tarefa.serieId, id: { not: tarefa.id }, ativo: true, status: StatusTarefa.CONCLUIDO },
-          orderBy: { prazo: "desc" },
-          select: { id: true, prazo: true, numeroLocal: true },
-        })
-        : Promise.resolve([]),
-    ]);
-    const ultimaCobranca = new Map<string, Date>();
-    for (const c of cobrancas) if (c.subtarefaId && !ultimaCobranca.has(c.subtarefaId)) ultimaCobranca.set(c.subtarefaId, c.criadoEm);
-    const comprovantesAnteriores = anteriores.length > 0
-      ? await tx.arquivoComprovante.count({
-        where: { OR: [{ tarefaId: { in: anteriores.map((a) => a.id) } }, { subtarefa: { tarefaId: { in: anteriores.map((a) => a.id) } } }] },
-      })
-      : 0;
+    const { ultimaCobranca, ocorrenciasAnteriores } = await carregarHistoricoOperacionalDaTarefa(tx, tarefa);
     // A interface recebe uma única propriedade para os dois tipos de responsável.
     return {
       ...tarefa,
       responsavel: tarefa.responsavel ?? tarefa.responsavelUsuario,
       emConferenciaDesde: emConferenciaDesde(tarefa.solicitacoesConclusao),
-      ocorrenciasAnteriores: { itens: anteriores, comprovantes: comprovantesAnteriores },
+      ocorrenciasAnteriores,
       subtarefas: tarefa.subtarefas.map((subtarefa) => ({
         ...subtarefa,
         emConferenciaDesde: emConferenciaDesde(subtarefa.solicitacoesConclusao),
@@ -1064,17 +1072,19 @@ export async function listarSubtarefasAtribuidas(ctx: ContextoUsuario) {
 }
 
 /** Busca detalhe da tarefa e calcula capacidades específicas do colaborador atual. */
-export async function buscarTarefaParaColaborador(ctx: ContextoUsuario, tarefaId: string) {
+export async function buscarTarefaParaColaborador(ctx: ContextoUsuario, tarefaId: string, { incluirResumoInterno = false } = {}) {
   if (ctx.perfil !== "ADMIN_INTERNO" && ctx.perfil !== "ADMIN_EXTERNO") throw new Error("Visão exclusiva de colaboradores.");
   return comContextoDeUsuario(ctx, async (tx) => {
     const [usuario, tarefa] = await Promise.all([
-      tx.usuario.findUnique({ where: { id: ctx.usuarioId }, select: { pessoaEnvolvidaId: true } }),
+      tx.usuario.findUnique({ where: { id: ctx.usuarioId }, select: { nome: true, pessoaEnvolvidaId: true } }),
       tx.tarefa.findFirst({
       where: { id: tarefaId, ativo: true },
       select: {
         id: true, numeroLocal: true, projetoId: true, nome: true, descricao: true, prazo: true, status: true, periodicidade: true, responsavelId: true, responsavelUsuarioId: true, colaboradorPodeCriarSubtarefas: true, criadoEm: true, criadoPorNome: true,
         comprovanteExigido: true, comprovanteQuantidade: true, comprovanteInstrucoes: true, comprovanteExemploChave: true,
-        projeto: { select: { id: true, nome: true, numeroLocal: true, cliente: { select: { razaoSocial: true, numeroIdentificacao: true } } } },
+        ativo: true, prazoOriginal: true, diaSemana: true, serieId: true, serieEncerradaEm: true, diasAntecedencia: true,
+        responsavel: { select: { id: true, nome: true } },
+        projeto: { select: { id: true, nome: true, numeroLocal: true, cliente: { select: { id: true, razaoSocial: true, numeroIdentificacao: true } } } },
         // Documentos de apoio da tarefa; a RLS de documentos decide o que o colaborador lê.
         documentos: { where: { ativo: true }, select: { id: true, nome: true, link: true }, orderBy: { criadoEm: "asc" } },
         subtarefas: {
@@ -1083,7 +1093,7 @@ export async function buscarTarefaParaColaborador(ctx: ContextoUsuario, tarefaId
             id: true, numeroLocal: true, titulo: true, descricao: true, prazo: true, status: true, etiquetas: true,
             comprovanteExigido: true, comprovanteQuantidade: true, comprovanteInstrucoes: true, comprovanteExemploChave: true,
             atribuidoAId: true, atribuidoAUsuarioId: true,
-            atribuidoA: { select: { nome: true } },
+            atribuidoA: { select: { id: true, nome: true } },
             atribuidoAUsuario: { select: { nome: true } },
             criadoEm: true,
             criadoPorNome: true,
@@ -1102,6 +1112,17 @@ export async function buscarTarefaParaColaborador(ctx: ContextoUsuario, tarefaId
     // Compara o vínculo direto com a conta e com a pessoa envolvida associada a essa conta.
     const responsavelDiretoDaTarefa = tarefa.responsavelUsuarioId === ctx.usuarioId
       || (usuario?.pessoaEnvolvidaId != null && tarefa.responsavelId === usuario.pessoaEnvolvidaId);
+    const internoDoProjeto = ctx.perfil === "ADMIN_INTERNO" && atribuicoes.some((a) => a.entidadeTipo === "PROJETO");
+    const mostrarResumo = incluirResumoInterno && internoDoProjeto;
+    const [historicoOperacional, contas] = mostrarResumo ? await Promise.all([
+      carregarHistoricoOperacionalDaTarefa(tx, tarefa),
+      tx.$queryRaw<LinhaResponsavel[]>`SELECT tipo, item_id, usuario_id, nome, externo, pessoa_envolvida_id FROM responsaveis_da_equipe(${[tarefa.id]}::text[])`,
+    ]) : [null, []];
+    const contasPorItem = agruparContasPorItem(contas);
+    const contaDaSessao: LinhaResponsavel[] = !mostrarResumo && responsavelDiretoDaTarefa && usuario
+      ? [{ tipo: "TAREFA", item_id: tarefa.id, usuario_id: ctx.usuarioId, nome: usuario.nome, externo: false, pessoa_envolvida_id: usuario.pessoaEnvolvidaId }]
+      : [];
+
     // ADMIN_INTERNO recebe alcance por projeto; ADMIN_EXTERNO, por tarefa.
     const podeConcluirTarefa = responsavelDiretoDaTarefa || (ctx.perfil === "ADMIN_INTERNO"
       ? atribuicoes.some((a) => a.entidadeTipo === "PROJETO")
@@ -1137,7 +1158,11 @@ export async function buscarTarefaParaColaborador(ctx: ContextoUsuario, tarefaId
       ...tarefa,
       podeConcluirTarefa,
       /** O interno está atribuído ao projeto da tarefa (pode duplicar e, nas entregas seguintes, editar e cancelar). */
-      internoDoProjeto: ctx.perfil === "ADMIN_INTERNO" && atribuicoes.some((a) => a.entidadeTipo === "PROJETO"),
+      internoDoProjeto,
+      ocorrenciasAnteriores: historicoOperacional?.ocorrenciasAnteriores,
+      responsaveisDoResumo: incluirResumoInterno && ctx.perfil === "ADMIN_INTERNO"
+        ? montarResponsaveis(ctx.usuarioId, contasPorItem.get(`TAREFA:${tarefa.id}`) ?? contaDaSessao, tarefa.responsavel)
+        : [],
       // O interno do projeto cria em qualquer tarefa aberta; o externo, só na dele e com a liberação da administração.
       podeCriarSubtarefas: ctx.perfil === "ADMIN_INTERNO"
         ? atribuicoes.some((a) => a.entidadeTipo === "PROJETO") && tarefa.status !== StatusTarefa.CONCLUIDO && tarefa.status !== StatusTarefa.CANCELADO
@@ -1149,6 +1174,8 @@ export async function buscarTarefaParaColaborador(ctx: ContextoUsuario, tarefaId
       emConferenciaDesde: emConferenciaDesde(envios.filter((envio) => envio.tarefaId === tarefa.id)),
       subtarefas: tarefa.subtarefas.map((subtarefa) => ({
         ...subtarefa,
+        responsaveisDoResumo: mostrarResumo ? montarResponsaveis(ctx.usuarioId, contasPorItem.get(`SUBTAREFA:${subtarefa.id}`) ?? [], subtarefa.atribuidoA) : [],
+        ultimaCobranca: historicoOperacional?.ultimaCobranca.get(subtarefa.id),
         solicitacaoConclusao: solicitacoesPorSubtarefa.get(subtarefa.id) ?? null,
         envios: envios.filter((envio) => envio.subtarefaId === subtarefa.id),
         rascunhos: rascunhos.filter((arquivo) => arquivo.subtarefaId === subtarefa.id),

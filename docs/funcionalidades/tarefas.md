@@ -382,7 +382,7 @@ O botão **Exportar PDF** (Minhas tarefas, Meus projetos e a página do projeto)
 
 ### Escrita do colaborador interno: editar e trocar status (Fase 3b-2)
 
-**Como funciona.** Na página da tarefa o interno do projeto vê **Editar** (nome, descrição, prazo e responsável, em `/minhas-tarefas/[id]/editar`), o cartão **Status da tarefa** (os sete intermediários: A iniciar, Em andamento, Aguardando documento do cliente, Visita/reunião agendada, Protocolado, Sob análise do órgão ambiental e Com exigência a cumprir; Concluído e Cancelado têm fluxo próprio) e, em cada subtarefa em andamento, **Editar subtarefa** (título, descrição, prazo e responsável). Item concluído ou cancelado não se edita. Regras que o banco impõe: o **prazo de tarefa recorrente** (e o dos itens dela) só a administração altera; **com pedido de conclusão aguardando decisão**, o prazo e o status não mudam até a decisão; o responsável novo precisa ser alguém do projeto, mas **quem já é o responsável pode ser mantido** mesmo que a administração o tenha escolhido de fora da lista do interno. Quem passa a responder pelo item recebe o aviso de atribuição, e o responsável antigo perde o acesso à tarefa (como na edição da administração).
+**Como funciona.** Na página da tarefa o interno do projeto vê **Editar** (nome, descrição, prazo e responsável, em `/minhas-tarefas/[id]/editar`), o menu **Status da tarefa** no cabeçalho (os sete intermediários: A iniciar, Em andamento, Aguardando documento do cliente, Visita/reunião agendada, Protocolado, Sob análise do órgão ambiental e Com exigência a cumprir; Concluído e Cancelado têm fluxo próprio) e, em cada subtarefa em andamento, **Editar subtarefa** (título, descrição, prazo e responsável). Item concluído ou cancelado não se edita. Regras que o banco impõe: o **prazo de tarefa recorrente** (e o dos itens dela) só a administração altera; **com pedido de conclusão aguardando decisão**, o prazo e o status não mudam até a decisão; o responsável novo precisa ser alguém do projeto, mas **quem já é o responsável pode ser mantido** mesmo que a administração o tenha escolhido de fora da lista do interno. Quem passa a responder pelo item recebe o aviso de atribuição, e o responsável antigo perde o acesso à tarefa (como na edição da administração).
 
 **Histórico.** O cartão **Histórico de alterações** (na tarefa do interno e na da administração) lista, do mais novo para o mais antigo, quem fez o quê: criada, duplicada, nome ou descrição editados, prazo, responsável e status, com o antes e o depois, inclusive o das subtarefas. Registra o que o colaborador interno faz; as edições da administração ainda não entram nele.
 
@@ -392,7 +392,7 @@ O botão **Exportar PDF** (Minhas tarefas, Meus projetos e a página do projeto)
 
 ### Escrita do colaborador interno: cancelar com motivo (Fase 3b-3)
 
-**Como funciona.** Na página da tarefa o interno do projeto vê **Cancelar tarefa** e, em cada subtarefa aberta ("A iniciar" ou "Em andamento"), **Cancelar subtarefa**. As duas abrem uma página que pede o **motivo** (5 a 1.000 caracteres) e avisa o que acontece: cancelar a tarefa cancela também as subtarefas abertas dela, com o mesmo motivo; as já concluídas ou canceladas ficam como estão. Não dá para desfazer. O motivo fica no **Histórico de alterações** (evento "Cancelada") e vai no aviso. Recusas do banco: item concluído ou cancelado; **pedido de conclusão aguardando decisão** no item (na tarefa, também em subtarefa dela), que precisa ser decidido antes; **tarefa recorrente** (e os itens dela), que só a administração cancela, porque cancelar uma ocorrência mexe na série. Os pedidos de prazo pendentes são cancelados junto, pelo gatilho que já existia.
+**Como funciona.** Para itens abertos e sem bloqueio, o interno do projeto encontra **Cancelar tarefa** em **Mais ações** e **Cancelar subtarefa** na linha expandida. As duas abrem uma página que pede o **motivo** (5 a 1.000 caracteres) e avisa o que acontece: cancelar a tarefa cancela também as subtarefas abertas dela, com o mesmo motivo; as já concluídas ou canceladas ficam como estão. Não dá para desfazer. O motivo fica no **Histórico de alterações** (evento "Cancelada") e vai no aviso. Recusas do banco: item concluído ou cancelado; **pedido de conclusão aguardando decisão** no item (na tarefa, também em subtarefa dela), que precisa ser decidido antes; **tarefa recorrente** (e os itens dela), que só a administração cancela, porque cancelar uma ocorrência mexe na série. Os pedidos de prazo pendentes são cancelados junto, pelo gatilho que já existia.
 
 **Avisos.** Evento novo `TAREFA_CANCELADA` ("Item cancelado"): vai para a **administração** e para **quem respondia pelos itens cancelados** (a conta da pessoa envolvida, quando ela tem acesso), nunca para o autor nem para o cliente. O aviso leva o motivo (até 300 caracteres). E-mail e aviso no sistema vêm ligados para todos os perfis e podem ser ajustados em Configurações.
 
@@ -476,6 +476,13 @@ O botão **Exportar PDF** (Minhas tarefas, Meus projetos e a página do projeto)
   pela tela Meus Projetos.
 - **Testes:** `projetos-tarefas-a4.integration.test.ts`, com os três casos de "vê apenas
   o projeto e a tarefa relacionados".
+
+### Detalhe da tarefa do colaborador interno (`05-tarefa`)
+
+- A trilha leva a **Meus projetos**, à ficha do cliente e ao projeto. O cabeçalho reúne o menu de status intermediários, **Editar** e **Mais ações** com duplicação e cancelamento conforme as regras vigentes.
+- Pedir conclusão sem comprovante abre um diálogo com comentário opcional. O prazo continua contando nesse caso. O item com comprovante exigido usa o formulário de envio. Durante a conferência, cada pedido que o interno já pode decidir aparece em uma faixa com atalho para o item, rejeição com motivo e confirmação.
+- O resumo mostra prazo e aviso antecipado, responsáveis, subtarefas atrasadas e próxima ocorrência quando aplicável. A lista de subtarefas destaca pedidos de conclusão, a resposta esperada nas conversas e a última cobrança. O rodapé da série mostra as ocorrências anteriores que o interno pode ler.
+- A lateral agrupa descrição, configuração e documentos de apoio. A consulta nominal de **Quem acessa esta tarefa** segue na administração e tem [análise própria](../analises/tarefa-interno-quem-acessa.md) para o perfil interno.
 
 ### T9. Aviso de prazo próximo (RF-007)
 

@@ -3,6 +3,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { createHash, randomBytes } from "node:crypto";
 import { validarDestinosDeTeste } from "../integration/setup/banco-teste-seguro";
+import { aguardarHidratacao } from "./hidratacao";
 
 validarDestinosDeTeste(process.env.TEST_DATABASE_URL, process.env.TEST_APP_DATABASE_URL);
 const db = new PrismaClient({ datasources: { db: { url: process.env.TEST_DATABASE_URL } } });
@@ -31,6 +32,10 @@ test.beforeAll(async () => {
   tarefaId = (await db.tarefa.create({ data: { projetoId, nome: nome("Tarefa para editar"), descricao: "Descrição inicial", prazo: new Date("2030-01-05T00:00:00.000Z"), status: "EM_ANDAMENTO", responsavelUsuarioId: colega.id } })).id;
   subtarefaId = (await db.subtarefa.create({ data: { tarefaId, titulo: nome("Etapa para editar"), atribuidoAUsuarioId: colega.id } })).id;
   recorrenteId = (await db.tarefa.create({ data: { projetoId, nome: nome("Tarefa recorrente"), prazo: new Date("2030-02-05T00:00:00.000Z"), periodicidade: "MENSAL", serieId: `serie-${sufixo}`, prazoOriginal: new Date("2030-02-05T00:00:00.000Z") } })).id;
+  await db.tarefa.create({ data: {
+    projetoId, nome: nome("Tarefa recorrente"), prazo: new Date("2030-01-05T00:00:00.000Z"),
+    periodicidade: "MENSAL", serieId: `serie-${sufixo}`, status: "CONCLUIDO",
+  } });
 });
 
 test.afterAll(async () => {
@@ -47,7 +52,9 @@ async function entrar(page: Page) {
   await page.goto(`/definir-senha?token=${token}`);
   await page.getByLabel("Nova senha").fill(senha);
   await page.getByLabel("Confirmar senha").fill(senha);
-  await page.getByRole("button", { name: "Definir senha e entrar" }).click();
+  const entrar = page.getByRole("button", { name: "Definir senha e entrar" });
+  await aguardarHidratacao(entrar);
+  await entrar.click();
   await expect(page.getByRole("heading", { name: /^(Bom dia|Boa tarde|Boa noite), Colaborador$/, level: 1 })).toBeVisible();
 }
 
@@ -68,12 +75,13 @@ test("o interno edita a tarefa e a subtarefa, troca o status e vê o histórico"
   await expect(page.getByRole("heading", { name: nomeNovo, level: 1 })).toBeVisible();
 
   // Trocar o status: só os intermediários.
-  const opcoes = await page.locator('select[name="status"] option').allTextContents();
-  expect(opcoes).toHaveLength(7);
-  expect(opcoes.join("|")).not.toMatch(/Conclu|Cancel/);
-  await page.locator('select[name="status"]').selectOption({ label: "Protocolado" });
-  await page.getByRole("button", { name: "Atualizar status" }).click();
-  await expect(page.locator('select[name="status"]')).toHaveValue("PROTOCOLADO");
+  const status = page.getByRole("button", { name: "Em andamento", exact: true });
+  await aguardarHidratacao(status);
+  await status.click();
+  await expect(page.getByRole("menuitem")).toHaveCount(8);
+  await expect(page.getByRole("menuitem", { name: /^(Concluída|Cancelada)$/ })).toHaveCount(0);
+  await page.getByRole("menuitem", { name: "Protocolado" }).click();
+  await expect(page.getByRole("button", { name: "Protocolado", exact: true })).toBeVisible();
 
   // Editar a subtarefa.
   await page.goto(`/minhas-tarefas/${tarefaId}?subtarefa=${subtarefaId}`);
@@ -99,9 +107,33 @@ test("o interno edita a tarefa e a subtarefa, troca o status e vê o histórico"
   await expect(page.locator('input[name="prazo"]')).toHaveAttribute("readonly", "");
   await expect(page.getByText("só a administração altera")).toBeVisible();
 
+  await page.setViewportSize({ width: 1050, height: 800 });
+  await page.goto(`/minhas-tarefas/${recorrenteId}`);
+  await expect(page.getByRole("region", { name: "Resumo da tarefa" })).toContainText("05/03/2030");
+  await page.getByText("Ver histórico", { exact: true }).click();
+  await expect(page.getByRole("link", { name: /TAR-.*05\/01\/2030/ })).toBeVisible();
+  expect(await semRolagemLateral(page), "tarefa recorrente a 1050 px").toBe(true);
+
   // Desktop.
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`/minhas-tarefas/${tarefaId}`);
   await expect(page.getByRole("link", { name: "Editar", exact: true })).toBeVisible();
   expect(await semRolagemLateral(page), "tarefa a 1280 px").toBe(true);
+
+  // Concluir no detalhe pede confirmação e aceita comentário, sem pausar o prazo de um pedido sem comprovante.
+  const protocolado = page.getByRole("button", { name: "Protocolado", exact: true });
+  await aguardarHidratacao(protocolado);
+  await protocolado.click();
+  await page.getByRole("menuitem", { name: "Concluir e enviar para confirmação" }).click();
+  const dialogo = page.getByRole("dialog");
+  await expect(dialogo.getByText(/o prazo continua contando/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialogo).toHaveCount(0);
+  await protocolado.click();
+  await page.getByRole("menuitem", { name: "Concluir e enviar para confirmação" }).click();
+  await dialogo.getByLabel("Comentário (opcional)").fill("Relatório entregue para revisão.");
+  await dialogo.getByRole("button", { name: "Enviar para confirmação" }).click();
+  await expect(page.getByText("Sua solicitação de conclusão aguarda confirmação.")).toBeVisible();
+  await expect(page.getByText("Relatório entregue para revisão.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Protocolado", exact: true })).toHaveCount(0);
 });

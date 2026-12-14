@@ -65,7 +65,8 @@ test("o interno cancela a tarefa e a subtarefa com motivo e vê o cancelamento n
 
   // Cancelar a tarefa: a tela avisa da cascata e exige o motivo.
   await page.goto(`/minhas-tarefas/${tarefaId}`);
-  await page.getByRole("link", { name: "Cancelar tarefa" }).click();
+  await page.getByRole("button", { name: "Mais ações" }).click();
+  await page.getByRole("menuitem", { name: "Cancelar tarefa" }).click();
   await expect(page.getByRole("heading", { name: "Cancelar tarefa", level: 1 })).toBeVisible();
   await expect(page.getByText("A tarefa e as 2 subtarefas em andamento dela serão canceladas")).toBeVisible();
   expect(await semRolagemLateral(page), "cancelar tarefa a 375 px").toBe(true);
@@ -75,7 +76,8 @@ test("o interno cancela a tarefa e a subtarefa com motivo e vê o cancelamento n
   await expect(page).toHaveURL(new RegExp(`/minhas-tarefas/${tarefaId}$`));
   await expect(page.getByText("Cancelada", { exact: true }).first()).toBeVisible();
   // Tarefa cancelada não se edita nem se cancela de novo, e o histórico guarda o motivo.
-  await expect(page.getByRole("link", { name: "Cancelar tarefa" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Mais ações" }).click();
+  await expect(page.getByRole("menuitem", { name: "Cancelar tarefa" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Editar", exact: true })).toHaveCount(0);
   await expect(page.getByText("Motivo: Cliente desistiu do serviço").first()).toBeVisible();
   expect(await semRolagemLateral(page), "tarefa cancelada a 375 px").toBe(true);
@@ -89,9 +91,13 @@ test("o interno cancela a tarefa e a subtarefa com motivo e vê o cancelamento n
   await page.getByRole("button", { name: "Cancelar subtarefa" }).click();
   await expect(page).toHaveURL(new RegExp(`/minhas-tarefas/${outraTarefaId}$`));
   await expect(page.getByText("Motivo: Etapa deixou de ser necessária")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Cancelar tarefa" })).toBeVisible();
+  await page.getByRole("button", { name: "Mais ações" }).click();
+  await expect(page.getByRole("menuitem", { name: "Cancelar tarefa" })).toBeVisible();
 
   // Tarefa recorrente: só a administração cancela.
+  await page.goto(`/minhas-tarefas/${recorrenteId}`);
+  await page.getByRole("button", { name: "Mais ações" }).click();
+  await expect(page.getByRole("menuitem", { name: "Cancelar tarefa" })).toHaveCount(0);
   await page.goto(`/minhas-tarefas/${recorrenteId}/cancelar`);
   await expect(page.getByText("só a administração a cancela")).toBeVisible();
   await expect(page.getByRole("button", { name: "Cancelar tarefa" })).toHaveCount(0);
