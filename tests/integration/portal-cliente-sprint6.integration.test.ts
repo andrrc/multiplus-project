@@ -31,9 +31,9 @@ beforeAll(async () => {
   await ownerDb.subtarefa.create({ data: { tarefaId: tarefaA.id, titulo: "Outra subtarefa", status: "EM_ANDAMENTO", atualizadoEm: dia("2026-09-03") } });
   await ownerDb.subtarefa.create({ data: { tarefaId: tarefaA.id, titulo: "Cancelada", status: "CANCELADO" } });
   await ownerDb.subtarefa.create({ data: { tarefaId: tarefaA.id, titulo: "Desativada", status: "CONCLUIDO", ativo: false } });
-  await ownerDb.documento.create({ data: { clienteId: clienteA.id, projetoId: projetoA.id, nome: "Documento A", link: "https://drive.google.com/a" } });
-  await ownerDb.documento.create({ data: { clienteId: clienteA.id, nome: "Documento do cadastro", link: "https://drive.google.com/cliente-a" } });
-  await ownerDb.documento.create({ data: { clienteId: clienteB.id, projetoId: projetoB.id, nome: "Documento B", link: "https://drive.google.com/b" } });
+  await ownerDb.documento.create({ data: { classificacao: "OPERACIONAL", clienteId: clienteA.id, projetoId: projetoA.id, nome: "Documento A", link: "https://drive.google.com/a" } });
+  await ownerDb.documento.create({ data: { classificacao: "OPERACIONAL", clienteId: clienteA.id, nome: "Documento do cadastro", link: "https://drive.google.com/cliente-a" } });
+  await ownerDb.documento.create({ data: { classificacao: "OPERACIONAL", clienteId: clienteB.id, projetoId: projetoB.id, nome: "Documento B", link: "https://drive.google.com/b" } });
   admin = await ownerDb.usuario.create({ data: { nome: "Admin Portal", email: "admin.portal.s6@teste.local", perfil: "ADMIN" } });
   usuarioA = await ownerDb.usuario.create({ data: { nome: "Cliente Portal A", email: "cliente.portal.s6.a@teste.local", perfil: "CLIENTE", clienteId: clienteA.id } });
   usuarioB = await ownerDb.usuario.create({ data: { nome: "Cliente Portal B", email: "cliente.portal.s6.b@teste.local", perfil: "CLIENTE", clienteId: clienteB.id } });

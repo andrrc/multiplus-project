@@ -23,6 +23,7 @@ import { IndicadorSemaforoProjeto } from "@/ui/indicador-dias-restantes";
 import { CelulaPrazo, StatusPonto } from "@/ui/lista";
 import {
   FormularioDocumento,
+  RevisaoDocumentos,
   FormularioPessoaEnvolvida,
   BotaoCriarAcesso,
   BotaoReenviarConviteCliente,
@@ -415,6 +416,11 @@ export default async function DetalheClientePage({
                   </li>
                 ))}
               </ul>
+            )}
+            {souAdmin && documentos.length > 0 && (
+              <RevisaoDocumentos clienteId={id}
+                documentos={documentos.map(({ id, nome, projetoId, classificacao }) => ({ id, nome, projetoId, classificacao }))}
+                projetos={projetos.map(({ id, nome }) => ({ id, nome }))} />
             )}
           </BlocoLateral>
         </CartaoLateral>

@@ -5,11 +5,14 @@
 
 import { useActionState, useRef, useState, useTransition } from "react";
 import { inputClass } from "@/ui/campo";
+import { CampoClassificacaoDocumento } from "../../classificacao-documento";
+import { rotulosClassificacao } from "@/lib/classificacao-documento";
 import { CampoTelefone } from "@/ui/campo-telefone";
 import type { EntidadeDesativavel } from "@/lib/desativacao";
 import { mascararCnpj, mascararCpf } from "@/lib/formatacao";
 import {
   adicionarDocumentoAction,
+  classificarDocumentosAction,
   adicionarPessoaEnvolvidaAction,
   criarAcessoAction,
   definirAcessoAtivoAction,
@@ -153,6 +156,7 @@ export function FormularioDocumento({ clienteId }: { clienteId: string }) {
     <form action={formAction} className="flex w-full flex-col gap-3 rounded-cartao border border-linha bg-branco p-4">
       <input name="nome" required placeholder="Nome do documento" className={inputClass} />
       <input name="link" required type="url" placeholder="Link do Google Drive" className={inputClass} />
+      <CampoClassificacaoDocumento />
       {estado.erro && <p className="text-[14px] text-critico">{estado.erro}</p>}
       <div className="flex gap-2">
         <button
@@ -613,3 +617,37 @@ export function BotaoDesativar({
   );
 }
 
+
+export function RevisaoDocumentos({ clienteId, documentos, projetos }: {
+  clienteId: string;
+  documentos: { id: string; nome: string; projetoId: string | null; classificacao: keyof typeof rotulosClassificacao }[];
+  projetos: { id: string; nome: string }[];
+}) {
+  const [projeto, setProjeto] = useState("");
+  const [selecionados, setSelecionados] = useState<string[]>([]);
+  const [estado, salvar, pendente] = useActionState(classificarDocumentosAction.bind(null, clienteId), {});
+  const visiveis = documentos.filter(d => !projeto || (d.projetoId ?? "cliente") === projeto);
+
+  return <details className="mt-3 rounded-controle border border-linha p-3 text-[13px]">
+    <summary className="cursor-pointer font-medium text-azul-esc">Revisar documentos em lote</summary>
+    <form action={salvar} className="mt-3 grid gap-2">
+      <label className="grid gap-1">Documentos para revisar
+        <select className={inputClass} value={projeto} onChange={e => { setProjeto(e.target.value); setSelecionados([]); }}>
+          <option value="">Todos deste cliente</option><option value="cliente">Somente do cadastro do cliente</option>
+          {projetos.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}
+        </select>
+      </label>
+      <label><input type="checkbox" checked={visiveis.length > 0 && selecionados.length === visiveis.length}
+        onChange={e => setSelecionados(e.target.checked ? visiveis.map(d => d.id) : [])} /> Selecionar todos</label>
+      {visiveis.map(d => <label key={d.id} className="break-words">
+        <input name="documento" type="checkbox" value={d.id} checked={selecionados.includes(d.id)}
+          onChange={e => setSelecionados(e.target.checked ? [...selecionados, d.id] : selecionados.filter(id => id !== d.id))} />
+        {" "}{d.nome} · {rotulosClassificacao[d.classificacao]}
+      </label>)}
+      <CampoClassificacaoDocumento />
+      <button disabled={pendente || !selecionados.length} className="min-h-11 rounded-controle bg-tinta px-3 py-2 text-branco disabled:opacity-60">Aplicar classificação</button>
+      {estado.erro && <p role="alert" className="text-critico">{estado.erro}</p>}
+      {estado.aviso && <p role="status">{estado.aviso}</p>}
+    </form>
+  </details>;
+}

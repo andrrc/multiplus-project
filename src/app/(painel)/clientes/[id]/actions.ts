@@ -7,6 +7,7 @@ import { revalidatePath } from "next/cache";
 import { obterContexto, exigirAdmin } from "@/server/auth/contexto";
 import {
   adicionarDocumento,
+  classificarDocumentos,
   criarAcessoCliente,
   definirAcessoClienteAtivo,
   reenviarConviteAcessoCliente,
@@ -84,9 +85,20 @@ export async function adicionarDocumentoAction(
   const link = String(formData.get("link") ?? "").trim();
   if (!nome || !link) return { erro: "Preencha o nome e o link do documento." };
 
-  await adicionarDocumento(ctx, clienteId, nome, link);
+  await adicionarDocumento(ctx, clienteId, nome, link, String(formData.get("classificacao") ?? "PENDENTE"));
   revalidatePath(`/clientes/${clienteId}`);
   return { sucessoEm: Date.now() };
+}
+
+export async function classificarDocumentosAction(clienteId: string, _estado: { aviso?: string; erro?: string }, formData: FormData): Promise<{ aviso?: string; erro?: string }> {
+  const ctx = await exigirAdmin();
+  try {
+    const quantidade = await classificarDocumentos(ctx, clienteId, formData.getAll("documento").map(String), String(formData.get("classificacao")));
+    revalidatePath(`/clientes/${clienteId}`);
+    return { aviso: quantidade === 1 ? "1 documento classificado." : `${quantidade} documentos classificados.` };
+  } catch (erro) {
+    return { erro: erro instanceof Error ? erro.message : "Não foi possível classificar os documentos." };
+  }
 }
 
 export type EstadoCriarAcesso = {

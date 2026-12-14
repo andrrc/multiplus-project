@@ -1,16 +1,18 @@
 import Link from "next/link";
+import { DocumentosDoProjeto } from "../../projetos/[id]/documentos-projeto";
 import { notFound } from "next/navigation";
 import { exigirAcessoARota } from "@/server/auth/contexto";
 import { buscarProjetoAtribuido, listarConferenciasDoInterno } from "@/lib/projetos-tarefas";
-import { ABAS_DE_TAREFAS, contagemDasAbas, contagemDeSubtarefas, interpretarAbaDeTarefas, ROTULO_PERIODICIDADE, tarefasDaAba, textoDoAlertaDeSubtarefas } from "@/lib/projeto-detalhe-regras";
+import { ABAS_DE_TAREFAS, contagemDasAbas, contagemDeSubtarefas, detalheDasPendencias, interpretarAbaDeTarefas, ROTULO_PERIODICIDADE, tarefasDaAba, textoDoAlertaDeSubtarefas } from "@/lib/projeto-detalhe-regras";
 import { papelNaEquipe } from "@/lib/itens-da-equipe";
+import { descreverAcessoAoProjeto, listarAcessosDoProjetoParaInterno } from "@/lib/acessos-projeto-interno";
 import { LinhaDoTempo } from "@/app/(painel)/linha-do-tempo";
 import { IndicadorSemaforoProjeto } from "@/ui/indicador-dias-restantes";
 import { buscarLimitesSemaforo } from "@/lib/semaforo";
 import { calcularPercentualConclusao } from "@/lib/regras-projetos-tarefas";
 import { calcularDiasRestantes, formatarDataHoraBrasilia } from "@/lib/datas";
 import { codigoProjeto, codigoTarefa } from "@/lib/identificadores-hierarquicos";
-import { BlocoLateral, Cartao, CartaoLateral, CelulaResumo, FaixaResumo, ListaChaveValor, Trilha } from "@/ui/cartao";
+import { Avatar, BlocoLateral, Cartao, CartaoLateral, CelulaResumo, COR_DO_AVATAR_POR_PERFIL, FaixaResumo, ListaChaveValor, Trilha } from "@/ui/cartao";
 import { CelulaPrazo, StatusPonto } from "@/ui/lista";
 import { botaoPrimarioPequeno, botaoSecundario } from "@/ui/botoes";
 import { urlExportacaoPdf } from "@/lib/filtro-responsavel";
@@ -23,7 +25,9 @@ export default async function MeuProjetoDetalhePage({ params, searchParams }: { 
   const ctx = await exigirAcessoARota("/meus-projetos");
   const { id } = await params;
   const { tarefas: filtro, linha, limite } = await searchParams;
-  const [p, limites, conferencias] = await Promise.all([buscarProjetoAtribuido(ctx, id), buscarLimitesSemaforo(ctx), listarConferenciasDoInterno(ctx, id)]);
+  const [p, limites, conferencias, acessos] = await Promise.all([
+    buscarProjetoAtribuido(ctx, id), buscarLimitesSemaforo(ctx), listarConferenciasDoInterno(ctx, id), listarAcessosDoProjetoParaInterno(ctx, id),
+  ]);
   if (!p) notFound();
 
   const documentos = [...p.documentos, ...p.cliente.documentos];
@@ -32,8 +36,6 @@ export default async function MeuProjetoDetalhePage({ params, searchParams }: { 
   const visiveis = tarefasDaAba(p.tarefas, aba);
   const clienteHref = `/meus-clientes/${p.clienteId}`;
   const conclusao = calcularPercentualConclusao(p.tarefas);
-  const abertas = p.tarefas.filter((t) => t.status !== "CONCLUIDO" && t.status !== "CANCELADO");
-  const atrasadas = abertas.filter((t) => !t.emConferenciaDesde && t.prazo && calcularDiasRestantes(t.prazo) < 0).length;
 
   return <div className="w-full max-w-[1280px]">
     <Trilha itens={[{ rotulo: "Meus projetos", href: "/meus-projetos" }, { rotulo: p.cliente.razaoSocial, href: clienteHref }]} />
@@ -66,8 +68,8 @@ export default async function MeuProjetoDetalhePage({ params, searchParams }: { 
           <span aria-hidden="true" className="block h-1.5 w-full basis-full overflow-hidden rounded-full bg-linha"><span className="block h-full bg-verde" style={{ width: `${conclusao.percentual}%` }} /></span>
         )}
       </CelulaResumo>
-      <CelulaResumo rotulo="Tarefas em aberto" detalhe={atrasadas > 0 ? <span className="text-critico">{atrasadas} {atrasadas === 1 ? "atrasada" : "atrasadas"}</span> : "Nenhuma atrasada"}>
-        <span>{abertas.length}</span>
+      <CelulaResumo rotulo="Pendências" detalhe={detalheDasPendencias(p.pendencias)}>
+        {p.pendencias.total ? <span className="text-critico">{p.pendencias.total} {p.pendencias.total === 1 ? "atrasada" : "atrasadas"}</span> : <span>Nada atrasado</span>}
       </CelulaResumo>
       <CelulaResumo rotulo="Minhas pendências" detalhe={conferencias.length > 0 ? `${conferencias.length} ${conferencias.length === 1 ? "envio" : "envios"} para conferir` : undefined}>
         <span>{p.minhas.pendencias}</span>
@@ -122,17 +124,23 @@ export default async function MeuProjetoDetalhePage({ params, searchParams }: { 
 
       <CartaoLateral>
         {p.descricao && <BlocoLateral titulo="Descrição"><p className="whitespace-pre-wrap break-words text-sm">{p.descricao}</p></BlocoLateral>}
-        <BlocoLateral titulo="Documentos">
-          {documentos.length === 0 ? <p className="text-[13px] text-cinza">Nenhum documento vinculado a este projeto ou cliente.</p> : (
-            <ul className="flex flex-col gap-2">
-              {documentos.map((d) => (
-                <li key={d.id} className="min-w-0 text-[13.5px]">
-                  <a href={d.link} target="_blank" rel="noreferrer" className="break-words text-azul-esc hover:underline">{d.nome} <span className="text-faint">↗</span></a>
+        <DocumentosDoProjeto documentos={documentos} clienteId={p.clienteId} projetoId={p.id}
+          peloInterno somenteLeitura={acessos.length === 0} />
+        {acessos.length > 0 && (
+          <BlocoLateral titulo="Quem acessa este projeto">
+            <ul className="grid gap-2.5">
+              {acessos.map((pessoa, indice) => (
+                <li key={indice} className="flex min-w-0 items-center gap-2.5 text-[13.5px] leading-[1.3]">
+                  <Avatar nome={pessoa.nome} tamanho={28} cor={COR_DO_AVATAR_POR_PERFIL[pessoa.perfil]} />
+                  <div className="min-w-0 break-words">
+                    <p>{pessoa.nome}{pessoa.voce && <strong> (Você)</strong>}</p>
+                    <p className="text-xs text-cinza">{descreverAcessoAoProjeto(pessoa)}</p>
+                  </div>
                 </li>
               ))}
             </ul>
-          )}
-        </BlocoLateral>
+          </BlocoLateral>
+        )}
         <BlocoLateral titulo="Registro">
           <ListaChaveValor itens={[
             ...(p.criadoPor ? [{ rotulo: "Criado por", valor: p.criadoPor }] : []),

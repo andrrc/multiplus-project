@@ -21,7 +21,7 @@ Este checklist reúne o que precisa ser resolvido antes de disponibilizar o sist
 
 ## Bloqueadores de produção
 
-- [ ] Restringir os eventos comerciais no histórico antes do uso com dados reais. Hoje uma alteração no número da proposta pode ser lida pelo interno atribuído. Definir também a classificação dos documentos de proposta existentes. [Análise de 14/12/2026](analises/projeto-interno-proposta.md)
+- [ ] A administração deve revisar os documentos antigos por cliente ou projeto e classificar os operacionais que a equipe e o portal devem voltar a ver. Conferir o compartilhamento dos arquivos correspondentes no Drive. Os documentos pendentes e o histórico comercial ficam reservados à administração. [Decisão de 14/12/2026](analises/projeto-interno-proposta.md)
 
 ### 1. VPS e domínio
 

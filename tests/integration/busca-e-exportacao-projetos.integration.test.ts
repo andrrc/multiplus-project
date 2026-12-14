@@ -55,6 +55,7 @@ describe("busca geral", () => {
   });
 
   it("o colaborador interno só encontra o que o escopo dele alcança", async () => {
+    expect((await buscarNoSistema(ctxInterno(), "777/2030")).projetos).toEqual([]);
     const r = await buscarNoSistema(ctxInterno(), "zeta");
     expect(r.projetos.map((p) => p.nome)).toEqual(["Licença Zeta"]);
     expect(r.tarefas.map((t) => t.nome)).toEqual(["Relatório Zeta"]);

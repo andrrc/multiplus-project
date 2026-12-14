@@ -57,7 +57,7 @@ beforeAll(async () => {
     tarefaId: tarefaA, tipo: "PRAZO", solicitadoPorId: externo.usuarioId, solicitadoPorNome: "externo", prazoAtual: PRAZO, prazoNovo: new Date("2030-04-01T00:00:00.000Z"),
     motivo: "Aguardando o cliente", status: "RECUSADO", decididoPorId: admin.usuarioId, decididoPorNome: "admin", decididoEm: new Date(), respostaDecisao: "Já houve prorrogação",
   } });
-  await ownerDb.documento.create({ data: { clienteId: empresa.id, projetoId: projetoA, nome: "Licença.pdf", link: "https://exemplo.com/licenca.pdf" } });
+  await ownerDb.documento.create({ data: { classificacao: "OPERACIONAL", clienteId: empresa.id, projetoId: projetoA, nome: "Licença.pdf", link: "https://exemplo.com/licenca.pdf" } });
 });
 
 afterAll(async () => {

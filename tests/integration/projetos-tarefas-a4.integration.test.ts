@@ -277,6 +277,23 @@ describe("CRUD protegido no servidor", () => {
     expect(projetoVisivel?.tarefas.map((item) => item.id)).toEqual([minhaTarefa.id]);
   });
 
+  it("divide as pendências entre os responsáveis visíveis e recalcula o quadro quando o acesso é só por item", async () => {
+    const projeto = await criarProjeto(ctxAdmin(), { clienteId: cliente.id, unidadeId: projetoUnidadeId(), nome: "Quadro de pendências" });
+    const prazo = data("2000-01-01");
+    const minha = await criarTarefa(ctxAdmin(), { projetoId: projeto.id, nome: "Preparar parecer", prazo, responsavelUsuarioId: interno.id });
+    await criarTarefa(ctxAdmin(), { projetoId: projeto.id, nome: "Conferir parecer", prazo, responsavelUsuarioId: admin.id });
+    await criarSubtarefa(ctxAdmin(), { tarefaId: minha.id, titulo: "Enviar anexo", prazo, atribuidoAId: pessoa.id });
+    await ownerDb.atribuicao.create({ data: { entidadeTipo: "TAREFA", entidadeId: minha.id, usuarioId: externo.id } });
+
+    const atribuicao = await ownerDb.atribuicao.create({ data: { entidadeTipo: "PROJETO", entidadeId: projeto.id, usuarioId: interno.id } });
+    expect((await buscarProjetoAtribuido(ctxInterno(), projeto.id))?.pendencias).toEqual({ suas: 1, externas: 1, outras: 1, total: 3 });
+    await ownerDb.atribuicao.delete({ where: { id: atribuicao.id } });
+    const parcial = await buscarProjetoAtribuido(ctxInterno(), projeto.id);
+    expect(parcial?.tarefas.map(t => t.id)).toEqual([minha.id]);
+    expect(parcial?.tarefas[0].subtarefas).toEqual([]);
+    expect(parcial?.pendencias).toEqual({ suas: 1, externas: 0, outras: 0, total: 1 });
+  });
+
   it("recusa responsável de subtarefa ausente ou que não pertence ao cliente", async () => {
     await expect(
       criarSubtarefa(ctxAdmin(), { tarefaId: tarefa.id, titulo: "Sem responsável", atribuidoAId: "" }),

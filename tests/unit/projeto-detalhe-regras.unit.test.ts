@@ -1,11 +1,43 @@
 /** Detalhe do projeto da administração (protótipo 04-projeto): textos, abas e marcações das tarefas. */
 import { describe, expect, it } from "vitest";
 import {
+  categoriaDePendencia, detalheDasPendencias, pendenciasDoProjetoInterno,
   contagemDasAbas, contagemDeSubtarefas, interpretarAbaDeTarefas, interpretarQuantidadeParcelas, origemDoDocumento, papelDoResponsavel,
   tarefasDaAba, textoDasAtrasadas, textoDasParcelas, textoDoAlertaDeSubtarefas, tipoDoDocumento,
 } from "@/lib/projeto-detalhe-regras";
 
 const dia = (texto: string) => new Date(`${texto}T00:00:00.000Z`);
+
+describe("pendências do projeto do interno", () => {
+  const prazo = dia("2026-12-10");
+  const aberta = { status: "A_INICIAR", ativo: true, prazo, emConferenciaDesde: null, categoria: "suas" as const };
+
+  it("vira o prazo à meia-noite de Brasília e conta a tarefa e a subtarefa separadamente", () => {
+    const itens = [{ ...aberta, subtarefas: [{ ...aberta, categoria: "externas" as const }] }];
+    expect(pendenciasDoProjetoInterno(itens, new Date("2026-12-11T02:59:59Z")).total).toBe(0);
+    expect(pendenciasDoProjetoInterno(itens, new Date("2026-12-11T03:00:00Z"))).toEqual({ total: 2, suas: 1, externas: 1, outras: 0 });
+  });
+
+  it("exclui ramos encerrados ou desativados e avalia o prazo e a conferência de cada item aberto", () => {
+    const fora = [{ ...aberta, ativo: false }, { ...aberta, status: "CONCLUIDO" }, { ...aberta, status: "CANCELADO" }];
+    const itens = [
+      ...fora.map(tarefa => ({ ...tarefa, subtarefas: [aberta] })),
+      { ...aberta, prazo: null, subtarefas: [...fora, { ...aberta, emConferenciaDesde: prazo }, { ...aberta, prazo: null }] },
+      { ...aberta, emConferenciaDesde: prazo, subtarefas: [{ ...aberta, categoria: "outras" as const }] },
+    ];
+    expect(pendenciasDoProjetoInterno(itens, dia("2026-12-12"))).toEqual({ total: 1, suas: 0, externas: 0, outras: 1 });
+  });
+
+  it("prioriza a própria responsabilidade, depois a externa visível, e só descreve categorias positivas", () => {
+    const misto = [{ externo: false }, { externo: true }];
+    expect(categoriaDePendencia(true, misto)).toBe("suas");
+    expect(categoriaDePendencia(false, misto)).toBe("externas");
+    expect(categoriaDePendencia(false, [])).toBe("outras");
+    expect(detalheDasPendencias({ suas: 2, externas: 1, outras: 0 })).toBe("2 suas e 1 de colaborador externo");
+    expect(detalheDasPendencias({ suas: 0, externas: 0, outras: 1 })).toBe("1 outra");
+    expect(detalheDasPendencias({ suas: 0, externas: 0, outras: 0 })).toBe("");
+  });
+});
 
 describe("pendências do resumo", () => {
   it("diz se o atraso é de tarefa, de subtarefa ou dos dois", () => {

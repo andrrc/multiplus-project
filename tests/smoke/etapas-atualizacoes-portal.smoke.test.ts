@@ -1,5 +1,6 @@
 import { afterAll, expect, it } from "vitest";
 import { criarComentario } from "@/lib/comentarios";
+import { adicionarDocumentoOperacional } from "@/lib/projetos-tarefas";
 import { buscarProjetoPortal } from "@/lib/portal-cliente";
 import { fecharConexoes, limparFixtures, ownerDb } from "../integration/setup/helpers";
 
@@ -24,4 +25,12 @@ it("o comentário marcado pelo interno chega ao portal com a trilha do projeto",
   const noPortal = await buscarProjetoPortal({ usuarioId: cliente.id, perfil: cliente.perfil }, projeto.id);
   expect(noPortal?.trilha.atual).toMatchObject({ nome: "Protocolo", selo: "ORGAO" });
   expect(noPortal?.atualizacoes).toEqual([expect.objectContaining({ tipo: "COMENTARIO", titulo: "Interno", texto: "Pedido protocolado." })]);
+
+  const link = "https://drive.google.com/file/d/licenca";
+  await adicionarDocumentoOperacional({ usuarioId: interno.id, perfil: interno.perfil }, projeto.id, "Licença", link);
+  await ownerDb.documento.create({ data: { clienteId: empresa.id, projetoId: projeto.id, nome: "Arquivo comercial", link, classificacao: "COMERCIAL" } });
+  const atualizado = await buscarProjetoPortal({ usuarioId: cliente.id, perfil: cliente.perfil }, projeto.id);
+  expect(atualizado?.documentos).toEqual([expect.objectContaining({ nome: "Licença", link })]);
+  expect(atualizado?.atualizacoes.filter(a => a.tipo === "DOCUMENTO")).toHaveLength(1);
+  expect(JSON.stringify(atualizado)).not.toContain("Arquivo comercial");
 });

@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { criarDocumentoProjetoAction } from "../actions";
+import { CampoClassificacaoDocumento } from "../../classificacao-documento";
+import { adicionarDocumentoOperacionalAction, criarDocumentoProjetoAction } from "../actions";
 import { inputClass } from "@/ui/campo";
 import { botaoDiscretoPequeno, botaoPrimarioPequeno } from "@/ui/botoes";
 import { BlocoLateral } from "@/ui/cartao";
@@ -9,21 +10,15 @@ import { origemDoDocumento, tipoDoDocumento } from "@/lib/projeto-detalhe-regras
 
 const ICONE = "h-4 w-4 shrink-0 fill-none stroke-current stroke-[1.8] text-faint";
 
-/**
- * Bloco "Documentos" da coluna lateral, como no protótipo 04-projeto: "Adicionar" no cabeçalho abre o formulário,
- * cada documento tem o ícone de pasta ou de arquivo e a origem ("Drive ↗") à direita. A gravação continua na
- * server action `criarDocumentoProjetoAction`, que valida o link e a permissão.
- *
- * Com `tarefaId`, é o bloco "Documentos de apoio" da tarefa (05-tarefa). Com `somenteLeitura`, só lista (tela do
- * colaborador, que não grava documentos).
- */
-export function DocumentosDoProjeto({ documentos, clienteId, projetoId, tarefaId, titulo = "Documentos", somenteLeitura = false }: {
+/** Documentos de cliente, projeto ou tarefa. O interno com atribuição ao projeto pode adicionar um link operacional. */
+export function DocumentosDoProjeto({ documentos, clienteId, projetoId, tarefaId, titulo = "Documentos", somenteLeitura = false, peloInterno = false }: {
   documentos: Array<{ id: string; nome: string; link: string }>;
   clienteId: string;
   projetoId: string;
   tarefaId?: string;
   titulo?: string;
   somenteLeitura?: boolean;
+  peloInterno?: boolean;
 }) {
   const [aberto, setAberto] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -34,7 +29,8 @@ export function DocumentosDoProjeto({ documentos, clienteId, projetoId, tarefaId
     setErro(null);
     setSalvando(true);
     try {
-      await criarDocumentoProjetoAction(dados);
+      if (peloInterno) await adicionarDocumentoOperacionalAction(projetoId, dados);
+      else await criarDocumentoProjetoAction(dados);
       formulario.current?.reset();
       setAberto(false);
     } catch (falha) {
@@ -74,11 +70,14 @@ export function DocumentosDoProjeto({ documentos, clienteId, projetoId, tarefaId
       )}
       {aberto && (
         <form ref={formulario} action={salvar} className="mt-2.5 grid gap-2">
-          <input type="hidden" name="clienteId" value={clienteId} />
-          <input type="hidden" name="projetoId" value={projetoId} />
-          {tarefaId && <input type="hidden" name="tarefaId" value={tarefaId} />}
+          {!peloInterno && <>
+            <input type="hidden" name="clienteId" value={clienteId} />
+            <input type="hidden" name="projetoId" value={projetoId} />
+            {tarefaId && <input type="hidden" name="tarefaId" value={tarefaId} />}
+          </>}
           <input name="nome" aria-label="Nome do documento" required placeholder="Nome do documento" className={inputClass} autoFocus />
           <input name="link" aria-label="Link do Google Drive" type="url" required placeholder="Link do Google Drive" className={inputClass} />
+          {peloInterno ? <p className="text-[13px] text-cinza">Este documento também poderá aparecer no portal do cliente.</p> : <CampoClassificacaoDocumento />}
           {erro && <p role="alert" className="text-[13px] text-critico">{erro}</p>}
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => { setAberto(false); setErro(null); }} className={botaoDiscretoPequeno}>Cancelar</button>

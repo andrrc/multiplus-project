@@ -1,6 +1,6 @@
 # Proposta comercial no detalhe do projeto
 
-**14/12/2026 · Aguardando aprovação. Prioridade antes da produção.**
+**Aprovada por André em 14/12/2026.**
 
 ## O que pode chegar ao interno
 
@@ -19,6 +19,6 @@ Aplicar a classificação na leitura do banco e nos eventos de documento da linh
 
 Criar em teste um projeto com proposta antiga e nova, um documento operacional, uma proposta com nome genérico e um documento legado sem classificação. A administração deve ver o histórico integral. Para interno do projeto, interno com acesso por item, externo e cliente, conferir o que sai da consulta restrita, das páginas, dos contadores e do PDF. A ausência dos valores e links deve persistir em eventos anteriores à migration. Um projeto alheio deve continuar fora do alcance.
 
-**Para aprovar:** restringir o histórico primeiro e decidir se a classificação dos documentos antigos ocorre antes da ativação ou com ocultação temporária dos pendentes.
+**Decisão de 14/12/2026.** O histórico fica restrito à administração. Os documentos existentes começam pendentes e a administração os classifica em lote. Durante a revisão, só a administração vê esses registros.
 
 Fontes: [especificação do interno](../../telas-novas/colaborador-interno/00-especificacao-colaborador-interno.md), [histórico automático](../../prisma/migrations/20261202180000_historico_automatico/migration.sql), [leitura da linha do tempo](../../src/lib/linha-do-tempo.ts) e [modelo de documentos](../../prisma/schema.prisma).

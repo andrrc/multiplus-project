@@ -36,7 +36,7 @@ async function montarFixture() {
   });
 
   const documento = await ownerDb.documento.create({
-    data: { clienteId: cliente.id, nome: "Licença de Operação", link: "https://drive/lo" },
+    data: { classificacao: "OPERACIONAL", clienteId: cliente.id, nome: "Licença de Operação", link: "https://drive/lo" },
   });
 
   // Colaborador Interno com acesso legítimo ao cliente, via projeto atribuído: sem isso,

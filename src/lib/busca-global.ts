@@ -40,7 +40,10 @@ export async function buscarNoSistema(ctx: ContextoUsuario, termoBruto: string |
         take: LIMITE_RESULTADOS_BUSCA,
       }),
       tx.projeto.findMany({
-        where: { ativo: true, cliente: { ativo: true }, OR: [{ nome: contem }, { numeroProposta: contem }, { cliente: { razaoSocial: contem } }] },
+        where: { ativo: true, cliente: { ativo: true }, OR: [
+          { nome: contem }, { cliente: { razaoSocial: contem } },
+          ...(ctx.perfil === "ADMIN" ? [{ numeroProposta: contem }] : []),
+        ] },
         select: { id: true, nome: true, cliente: { select: { razaoSocial: true } } },
         orderBy: { atualizadoEm: "desc" },
         take: LIMITE_RESULTADOS_BUSCA,

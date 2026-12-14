@@ -1,6 +1,6 @@
 # Pendências do projeto e divisão por responsável
 
-**14/12/2026 · Aguardando aprovação.**
+**Aprovada por André em 14/12/2026.**
 
 Hoje o detalhe apresenta “Tarefas em aberto”, com a contagem das tarefas abertas vencidas. “Minhas pendências” já segue a lista do interno, contando tarefas e subtarefas próprias. O protótipo pede também o total de itens atrasados e uma explicação de quem responde por eles.
 
@@ -23,6 +23,6 @@ O contador “para conferir” segue os pedidos que o interno pode decidir, um p
 
 **Aceite.** Testar limites de data, conferência, cancelamento e acesso parcial por item. Validar que a soma das categorias corresponde ao total em toda combinação de responsáveis e que o item alheio invisível não altera os números. Reutilizar o escopo restrito da consulta atual. A proposta não exige novo dado cadastral.
 
-**Para aprovar:** contar tarefas e subtarefas separadamente, excluir filhos de tarefas encerradas e usar a prioridade pessoal → externo → outras.
+**Decisão de 14/12/2026.** Cada tarefa ou subtarefa vencida entra uma vez no quadro. A prioridade é pessoal, de colaborador externo e outras. Filhos de tarefas encerradas ficam fora da contagem geral.
 
 Fontes: [protótipo](../../telas-novas/colaborador-interno/04-projeto.html), [contadores pessoais](../../src/lib/lista-meus-projetos.ts) e [responsáveis da equipe](../../src/lib/itens-da-equipe.ts).

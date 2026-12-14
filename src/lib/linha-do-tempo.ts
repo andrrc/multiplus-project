@@ -76,6 +76,7 @@ const ROTULOS_DO_HISTORICO: Record<string, string> = {
   CRIADO: "Criada",
   DUPLICADO: "Duplicada",
   EDITADO: "Editada",
+  PROPOSTA: "Proposta comercial",
   STATUS: "Status",
   PRAZO: "Prazo",
   RESPONSAVEL: "Responsável",

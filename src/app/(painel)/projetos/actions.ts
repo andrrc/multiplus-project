@@ -18,6 +18,7 @@ import {
   buscarSolicitacaoConclusaoPendente,
   cancelarSolicitacaoConclusao,
   concluirTarefa,
+  adicionarDocumentoOperacional,
   criarDocumentoProjeto,
   criarProjeto,
   criarSubtarefa,
@@ -425,9 +426,16 @@ export async function atualizarResponsavelSubtarefaFormAction(subtarefaId: strin
   revalidatePath(`/tarefas/${subtarefa.tarefaId}`);
 }
 
+export async function adicionarDocumentoOperacionalAction(projetoId: string, formData: FormData) {
+  const ctx = await obterContexto();
+  await adicionarDocumentoOperacional(ctx, projetoId, texto(formData, "nome"), texto(formData, "link"));
+  revalidatePath(`/meus-projetos/${projetoId}`);
+}
+
 export async function criarDocumentoProjetoAction(formData: FormData) {
   const ctx = await obterContexto();
   const documento = await criarDocumentoProjeto(ctx, {
+    classificacao: texto(formData, "classificacao") || "PENDENTE",
     clienteId: texto(formData, "clienteId"),
     projetoId: texto(formData, "projetoId") || null,
     tarefaId: texto(formData, "tarefaId") || null,

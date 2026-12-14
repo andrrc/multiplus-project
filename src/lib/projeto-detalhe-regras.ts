@@ -4,11 +4,57 @@
  * a periodicidade e o tipo de cada documento. O atraso em si vem da mesma conta do resumo, na página. Funções puras, sem banco, testadas em `projeto-detalhe-regras.unit.test.ts`.
  */
 import type { Perfil, Periodicidade } from "@prisma/client";
+import { dataDeHojeEmSaoPaulo } from "@/lib/datas";
+import { subtarefaAberta } from "@/lib/situacao-subtarefa";
 
 const plural = (n: number, singular: string, pluralTexto: string) => `${n} ${n === 1 ? singular : pluralTexto}`;
 
 /** Status que encerram uma tarefa: saem de "Abertas" e entram em "Concluídas". */
 const FECHADOS = new Set(["CONCLUIDO", "CANCELADO"]);
+
+type CategoriaDePendencia = "suas" | "externas" | "outras";
+
+export function categoriaDePendencia(propria: boolean, contasVisiveis: readonly { externo: boolean }[]): CategoriaDePendencia {
+  if (propria) return "suas";
+  return contasVisiveis.some(conta => conta.externo) ? "externas" : "outras";
+}
+
+type ItemDoQuadro = {
+  ativo: boolean;
+  status: string;
+  prazo: Date | null;
+  emConferenciaDesde: Date | null;
+  categoria: CategoriaDePendencia;
+};
+
+/** Cada item visível conta uma vez. Encerrar ou desativar a tarefa retira o ramo inteiro do quadro. */
+export function pendenciasDoProjetoInterno(
+  tarefas: readonly (ItemDoQuadro & { subtarefas: readonly ItemDoQuadro[] })[],
+  agora = new Date(),
+) {
+  const hoje = dataDeHojeEmSaoPaulo(agora);
+  const contagem = { suas: 0, externas: 0, outras: 0 };
+  function contarSeAtrasado(item: ItemDoQuadro) {
+    if (item.prazo && item.prazo.getTime() < hoje && !item.emConferenciaDesde) contagem[item.categoria]++;
+  }
+  for (const tarefa of tarefas) {
+    if (!aberta(tarefa)) continue;
+    contarSeAtrasado(tarefa);
+    for (const subtarefa of tarefa.subtarefas) {
+      if (subtarefa.ativo && subtarefaAberta(subtarefa.status)) contarSeAtrasado(subtarefa);
+    }
+  }
+  return { ...contagem, total: contagem.suas + contagem.externas + contagem.outras };
+}
+
+export function detalheDasPendencias({ suas, externas, outras }: Record<CategoriaDePendencia, number>): string {
+  const partes = [
+    suas && plural(suas, "sua", "suas"),
+    externas && `${externas} de colaborador externo`,
+    outras && plural(outras, "outra", "outras"),
+  ].filter((parte): parte is string => typeof parte === "string");
+  return new Intl.ListFormat("pt-BR").format(partes);
+}
 
 /**
  * Texto do quadro "Pendências": diz o que está atrasado ("1 subtarefa atrasada", "2 tarefas atrasadas",

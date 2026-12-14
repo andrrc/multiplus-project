@@ -437,8 +437,13 @@ model PessoaEnvolvida {
   @@map("pessoas_envolvidas")
 }
 
-/// RF-013 — link de documento do Google Drive vinculado ao cliente (sem upload
-/// de arquivo). Vínculo a projeto fica para o módulo de Projetos/Tarefas.
+enum ClassificacaoDocumento {
+  PENDENTE
+  OPERACIONAL
+  COMERCIAL
+}
+
+/// RF-013 — documento vinculado por link ao cliente, ao projeto ou à tarefa.
 model Documento {
   id        String   @id @default(cuid())
   clienteId String
@@ -449,8 +454,9 @@ model Documento {
   tarefaId  String?
   tarefa    Tarefa?  @relation(fields: [tarefaId], references: [id], onDelete: SetNull)
 
-  nome String
-  link String
+  nome          String
+  link          String
+  classificacao ClassificacaoDocumento @default(PENDENTE)
 
   /// RF-039/ADR-008 — desativação (soft delete). Ver comentário em `Cliente`.
   ativo         Boolean   @default(true)

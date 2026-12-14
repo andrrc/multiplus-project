@@ -131,10 +131,14 @@ test("o interno vê o que é da equipe, conclui só o que é dele e comenta na t
   // Comentário do projeto, na página do projeto do interno.
   await page.goto(`/meus-projetos/${projetoId}`);
   const filtrosProjeto = page.getByRole("navigation", { name: "Filtrar tarefas" });
+  const lateral = page.getByRole("complementary").filter({ has: page.getByRole("heading", { name: "Quem acessa este projeto" }) });
+  await expect(lateral.getByText("Colaborador de teste (Você)", { exact: true })).toBeVisible();
+  await expect(lateral.getByText("Colaborador externo · 1 tarefa", { exact: true })).toBeVisible();
   await expect(filtrosProjeto.getByRole("link", { name: /^Abertas/ })).toHaveAttribute("aria-current", "page");
   const minhaLinha = page.getByRole("listitem").filter({ has: page.getByRole("link", { name: nome("Tarefa minha"), exact: true }) });
   await expect(minhaLinha.getByText("Você", { exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: "Resumo do projeto" })).toContainText("1 envio para conferir");
+  await expect(page.getByRole("region", { name: "Resumo do projeto" }).getByText("Nada atrasado", { exact: true })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Caminho" }).getByRole("link", { name: nome("Cliente equipe") })).toHaveAttribute("href", `/meus-clientes/${clienteId}`);
   await filtrosProjeto.getByRole("link", { name: /^Concluídas/ }).click();
   await expect(page.getByText("Nenhuma tarefa nesta seleção.")).toBeVisible();
@@ -179,6 +183,15 @@ test("o interno vê o que é da equipe, conclui só o que é dele e comenta na t
   await page.goto(`/meus-projetos/${projetoId}`);
   await expect(page.getByRole("link", { name: "Exportar PDF" })).toHaveAttribute("href", `/api/exportacao-pdf/meu-projeto?id=${projetoId}`);
   expect(await semRolagemLateral(page), "projeto com o botão a 1280 px").toBe(true);
+  await lateral.getByRole("button", { name: "Adicionar", exact: true }).click();
+  await expect(lateral.getByText("Este documento também poderá aparecer no portal do cliente.")).toBeVisible();
+  await lateral.getByLabel("Nome do documento").fill(nome("Licença operacional"));
+  await lateral.getByLabel("Link do Google Drive").fill("https://drive.google.com/file/d/licenca-operacional");
+  await lateral.getByRole("button", { name: "Salvar", exact: true }).click();
+  const licenca = lateral.getByRole("link", { name: /Licença operacional/ });
+  await expect(licenca).toBeVisible();
+  await page.reload();
+  await expect(licenca).toHaveAttribute("href", "https://drive.google.com/file/d/licenca-operacional");
 
   // Agenda: o painel do dia mostra quem responde por cada item ("Você" e o nome do colega, que ele não lê em usuarios),
   // e o "Só os meus" deixa só o que é dele; o PDF leva os filtros.

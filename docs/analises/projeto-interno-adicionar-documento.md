@@ -1,6 +1,6 @@
 # Permitir ao interno adicionar documento ao projeto
 
-**14/12/2026 · Aguardando aprovação.**
+**Aprovada por André em 14/12/2026.**
 
 No protótipo, o interno informa o nome do documento e o link do Drive. Hoje ele consulta links. A função de cadastro exige administração e a política de escrita do banco também restringe a operação. Os documentos de projeto podem aparecer no portal do cliente. Um vínculo novo muda, portanto, o conteúdo acessível a terceiros.
 
@@ -14,6 +14,6 @@ O servidor deve receber o ID do projeto, o nome e o link, obter a conta pela ses
 
 **Aceite.** Cobrir inclusão autorizada e consulta após recarregar a página. Testar interno apenas de item, projeto alheio, cliente ou projeto inativo, externo, cliente e atribuição revogada entre abrir o formulário e salvar. Verificar rejeição de vínculo ou classificação divergente pelo servidor e pelo banco, e a visibilidade no portal.
 
-**Para aprovar:** autorizar a inclusão por atribuição ao projeto inteiro e confirmar se o documento operacional segue diretamente a visibilidade atual do projeto.
+**Decisão de 14/12/2026.** O interno com atribuição ao projeto inteiro pode adicionar documento operacional. A visibilidade segue a do projeto, inclusive no portal do cliente.
 
 Fontes: [cadastro no servidor](../../src/lib/projetos-tarefas.ts), [regras de leitura de documentos](../../prisma/migrations/20261210180000_documentos_da_tarefa_e_duplicar_pela_administracao/migration.sql) e [protótipo](../../telas-novas/colaborador-interno/04-projeto.html).

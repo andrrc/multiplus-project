@@ -68,7 +68,7 @@ beforeAll(async () => {
   await ownerDb.tarefa.update({ where: { id: t["Levantamento"] }, data: { status: "CONCLUIDO" } });
   await ownerDb.projeto.update({ where: { id: projetoA }, data: { status: "EM_ANDAMENTO" } });
   await ownerDb.tarefa.update({ where: { id: t["Relatório"] }, data: { prazo: dia("2026-02-11") } });
-  await ownerDb.documento.create({ data: { clienteId: empresaA, projetoId: projetoA, nome: "Licença anterior", link: "https://drive.google.com/file/d/1Doc/view" } });
+  await ownerDb.documento.create({ data: { classificacao: "OPERACIONAL", clienteId: empresaA, projetoId: projetoA, nome: "Licença anterior", link: "https://drive.google.com/file/d/1Doc/view" } });
 
   comentarioAdmin = (await criarComentario(admin, { projetoId: projetoA }, "Protocolamos o pedido.", "https://exemplo.com/interno", null, [], true)).id;
   await criarComentario(interno, { tarefaId: t["Relatório"] }, "Aguardamos os laudos de efluentes.", null, null, [], true);

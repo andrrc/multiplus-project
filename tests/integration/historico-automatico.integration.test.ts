@@ -124,12 +124,13 @@ describe("projeto alterado pela administração", () => {
       dataInicio: PRAZO, dataPrevistaConclusao: NOVO_PRAZO, status: "EM_ANDAMENTO", valorContratado: new Prisma.Decimal("98765.43"),
     });
     const historico = await eventos({ projetoId: projetoA });
+    expect(JSON.stringify(await listarHistoricoDoProjeto(interno, projetoA))).not.toContain("PROP-9");
     expect(resumo(historico)).toEqual([
       // Criado no beforeAll sem sessão: o gatilho de criação (10/12/2026) grava o autor "Sistema".
       ["CRIADO", null, "Projeto A"],
       ["EDITADO", "Nome: Projeto A", "Nome: Projeto A renomeado"],
       ["EDITADO", "Descrição: vazia", "Descrição: Escopo novo"],
-      ["EDITADO", "Proposta: vazia", "Proposta: PROP-9"],
+      ["PROPOSTA", "Proposta: vazia", "Proposta: PROP-9"],
       ["PRAZO", "Início: sem data", "Início: 15/03/2030"],
       ["PRAZO", "Previsão de conclusão: sem data", "Previsão de conclusão: 20/04/2030"],
     ]);
@@ -138,6 +139,18 @@ describe("projeto alterado pela administração", () => {
     // O valor é só da administração e o histórico é lido pelo interno: não pode aparecer em nenhum texto.
     const todos = await ownerDb.historicoItem.findMany({ select: { antes: true, depois: true, motivo: true } });
     expect(JSON.stringify(todos)).not.toMatch(/98765|98\.765/);
+  });
+
+  it("reserva à administração tanto o evento comercial atual quanto os antigos de edição", async () => {
+    await comoUsuario(admin, tx => tx.projeto.update({ where: { id: projetoA }, data: { numeroProposta: "PROP-privada" } }));
+    for (const valores of [{ antes: "Proposta: antiga" }, { depois: "Proposta: nova" }]) {
+      await ownerDb.historicoItem.create({ data: { projetoId: projetoA, evento: "EDITADO", autorNome: "Sistema", ...valores } });
+    }
+    const where = { projetoId: projetoA, OR: [{ evento: "PROPOSTA", depois: "Proposta: PROP-privada" }, { antes: "Proposta: antiga" }, { depois: "Proposta: nova" }] };
+    expect(await comoUsuario(admin, (tx) => tx.historicoItem.count({ where }))).toBe(3);
+    for (const ctx of [interno, internoAlheio, externo, cliente]) {
+      expect(await comoUsuario(ctx, (tx) => tx.historicoItem.count({ where }))).toBe(0);
+    }
   });
 
   it("troca de status do projeto vira evento STATUS", async () => {

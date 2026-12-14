@@ -14,6 +14,7 @@ import { prisma } from "@/lib/prisma";
 import { limparDadosPessoa, type DadosPessoa } from "@/lib/heranca-pessoa";
 import { criarAcessoPessoaEnvolvida } from "@/lib/pessoas-envolvidas";
 import { exigirClienteAtivo } from "@/lib/desativacao";
+import { validarClassificacao } from "@/lib/classificacao-documento";
 import { validarUrlHttp } from "@/lib/validacao-url";
 
 export type { DadosPessoa } from "@/lib/heranca-pessoa";
@@ -564,9 +565,25 @@ export async function adicionarDocumento(
   clienteId: string,
   nome: string,
   link: string,
+  classificacao: string = "PENDENTE",
 ) {
+  if (ctx.perfil !== "ADMIN") throw new Error("Ação restrita à administração.");
   const url = validarUrlHttp(link);
-  return comContextoDeUsuario(ctx, (tx) => tx.documento.create({ data: { clienteId, nome, link: url } }));
+  return comContextoDeUsuario(ctx, (tx) => tx.documento.create({ data: { clienteId, nome, link: url, classificacao: validarClassificacao(classificacao) } }));
+}
+
+export async function classificarDocumentos(ctx: ContextoUsuario, clienteId: string, ids: string[], valor: string) {
+  if (ctx.perfil !== "ADMIN") throw new Error("Ação restrita à administração.");
+  const classificacao = validarClassificacao(valor);
+  const selecionados = [...new Set(ids)];
+  if (!selecionados.length) throw new Error("Selecione ao menos um documento.");
+  return comContextoDeUsuario(ctx, async (tx) => {
+    const alterados = await tx.documento.updateMany({
+      where: { clienteId, id: { in: selecionados } }, data: { classificacao },
+    });
+    if (alterados.count !== selecionados.length) throw new Error("Selecione apenas documentos deste cliente.");
+    return alterados.count;
+  });
 }
 
 export type ResultadoCriarAcesso =

@@ -1,6 +1,6 @@
 # Quem acessa este projeto na visão do interno
 
-**14/12/2026 · Aguardando aprovação.**
+**Aprovada por André em 14/12/2026.**
 
 O bloco da administração reúne administradores, colaboradores com atribuição ao projeto ou a itens e uma linha sobre o portal. A função atual é exclusiva da administração. Saber quem responde por uma tarefa e consultar todas as pessoas com acesso ao projeto são permissões diferentes.
 
@@ -14,6 +14,6 @@ No bloco nominal, mostrar nome de exibição, papel e alcance (projeto inteiro o
 
 **Aceite.** Verificar administração e interno do projeto, interno apenas de item e interno alheio, externo e cliente. Cobrir acesso por mais de um vínculo, pessoa vinculada a conta, desativação, revogação da atribuição e cliente com zero ou várias contas de portal. Conferir que o bloco e o retorno do servidor contêm apenas os campos aprovados. O PDF do projeto mantém seu escopo de resumo e tarefas.
 
-**Para aprovar:** liberar a lista nominal reduzida ao interno do projeto inteiro, com portal agregado por empresa, ou preferir apenas os totais.
+**Decisão de 14/12/2026.** O interno com atribuição ao projeto inteiro vê a lista nominal reduzida. As contas do portal aparecem em uma única linha da empresa.
 
 Fontes: [lista administrativa](../../src/lib/acesso-projeto.ts), [decisão de escopo anterior](fase3-permissoes-colaborador-interno.md) e [protótipo](../../telas-novas/colaborador-interno/04-projeto.html).

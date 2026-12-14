@@ -234,8 +234,8 @@ async function popular() {
     });
     await db.documento.createMany({
       data: [
-        { clienteId: completo.id, projetoId: pLicenca.id, nome: "Proposta comercial assinada", link: "https://drive.google.com/file/d/cenario-proposta" },
-        { clienteId: completo.id, projetoId: pLicenca.id, nome: "LO anterior (vencendo)", link: "https://drive.google.com/file/d/cenario-lo-anterior" },
+        { clienteId: completo.id, projetoId: pLicenca.id, nome: "Proposta comercial assinada", classificacao: "COMERCIAL", link: "https://drive.google.com/file/d/cenario-proposta" },
+        { clienteId: completo.id, projetoId: pLicenca.id, nome: "LO anterior (vencendo)", classificacao: "OPERACIONAL", link: "https://drive.google.com/file/d/cenario-lo-anterior" },
       ],
     });
 
@@ -284,8 +284,8 @@ async function popular() {
 
     await db.documento.createMany({
       data: [
-        { clienteId: completo.id, projetoId: pLicenca.id, tarefaId: tPca.id, nome: "Modelo de PCA", link: "https://drive.google.com/file/d/cenario-modelo-pca" },
-        { clienteId: completo.id, projetoId: pLicenca.id, tarefaId: tPca.id, nome: "Termo de referência do órgão", link: "https://drive.google.com/file/d/cenario-termo-referencia" },
+        { clienteId: completo.id, projetoId: pLicenca.id, tarefaId: tPca.id, nome: "Modelo de PCA", classificacao: "OPERACIONAL", link: "https://drive.google.com/file/d/cenario-modelo-pca" },
+        { clienteId: completo.id, projetoId: pLicenca.id, tarefaId: tPca.id, nome: "Termo de referência do órgão", classificacao: "OPERACIONAL", link: "https://drive.google.com/file/d/cenario-termo-referencia" },
       ],
     });
 

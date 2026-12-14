@@ -58,6 +58,7 @@ test("a administração adiciona documento de apoio e duplica a tarefa; o extern
   const adicionar = page.getByRole("button", { name: "Adicionar", exact: true });
   await aguardarHidratacao(adicionar);
   await adicionar.click();
+  await page.getByLabel("Classificação").selectOption("OPERACIONAL");
   await page.getByRole("textbox", { name: "Nome do documento" }).fill("Modelo de planilha");
   await page.getByRole("textbox", { name: "Link do Google Drive" }).fill("https://drive.google.com/file/d/teste");
   await page.getByRole("button", { name: "Salvar", exact: true }).click();

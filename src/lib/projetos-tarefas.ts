@@ -22,13 +22,14 @@ import { aguardaOutrasPessoas } from "@/lib/aguardando-outras-pessoas";
 import { emConferenciaDesde, PEDIDO_PENDENTE_PARA_PRAZO, SEM_CONFERENCIA_EM_ANDAMENTO } from "@/lib/prazo-em-conferencia";
 import { situacaoDaTarefaDoColaborador, situacaoDoEnvio } from "@/lib/comprovantes-arquivos";
 import { dispararNotificacaoAtribuicaoRecebida } from "@/lib/notificacoes";
+import { validarClassificacao } from "@/lib/classificacao-documento";
 import { validarUrlHttp } from "@/lib/validacao-url";
 import { contaDaPessoaComAcesso, exigirResponsavelDoProjeto, validarNomeDaTarefa, type DadosDuplicacao } from "@/lib/escrita-do-interno";
 import { MENSAGEM_OUTRA_EMPRESA, MENSAGEM_PRESTADOR_INATIVO, MENSAGEM_SEM_EMPRESA, situacaoDoExterno } from "@/lib/empresa-usuario";
 import { subtarefaAberta } from "@/lib/situacao-subtarefa";
 import { ErroUnidadeCliente, OPCOES_UNIDADE, unidadeParaProjeto } from "@/lib/unidades-cliente";
 import { agruparContasPorItem, montarResponsaveis, type LinhaResponsavel } from "@/lib/itens-da-equipe";
-import { interpretarQuantidadeParcelas, papelDoResponsavel } from "@/lib/projeto-detalhe-regras";
+import { categoriaDePendencia, interpretarQuantidadeParcelas, papelDoResponsavel, pendenciasDoProjetoInterno } from "@/lib/projeto-detalhe-regras";
 
 export type DadosProjeto = {
   clienteId: string;
@@ -82,6 +83,7 @@ export type DadosSubtarefa = {
 };
 
 export type DadosDocumentoProjeto = {
+  classificacao?: string;
   clienteId: string;
   projetoId?: string | null;
   /** Documento de apoio da tarefa (05-tarefa): exige o projeto da tarefa. */
@@ -831,7 +833,8 @@ export async function listarProjetosAtribuidos(ctx: ContextoUsuario) {
     const projetos = await tx.projeto.findMany({
       // A subconsulta de tarefas roda na mesma transação, então a RLS de tarefas continua limitando o alcance.
       where: { ativo: true, OR: [{ id: { in: atribuicoes.map((a) => a.entidadeId) } }, { tarefas: { some: { ativo: true } } }] },
-      include: { cliente: { select: { razaoSocial: true, numeroIdentificacao: true } }, tarefas: { where: { ativo: true }, select: { id: true, numeroLocal: true, nome: true, prazo: true, status: true, ativo: true, responsavelUsuarioId: true, responsavelId: true, solicitacoesConclusao: PEDIDO_PENDENTE_PARA_PRAZO, subtarefas: { where: { ativo: true }, select: { status: true, ativo: true, prazo: true, atribuidoAUsuarioId: true, atribuidoAId: true, solicitacoesConclusao: PEDIDO_PENDENTE_PARA_PRAZO } } } } },
+      select: { id: true, nome: true, numeroLocal: true, ativo: true, status: true, clienteId: true,
+        dataPrevistaConclusao: true, cliente: { select: { razaoSocial: true, numeroIdentificacao: true } }, tarefas: { where: { ativo: true }, select: { id: true, numeroLocal: true, nome: true, prazo: true, status: true, ativo: true, responsavelUsuarioId: true, responsavelId: true, solicitacoesConclusao: PEDIDO_PENDENTE_PARA_PRAZO, subtarefas: { where: { ativo: true }, select: { status: true, ativo: true, prazo: true, atribuidoAUsuarioId: true, atribuidoAId: true, solicitacoesConclusao: PEDIDO_PENDENTE_PARA_PRAZO } } } } },
       orderBy: { dataPrevistaConclusao: "asc" },
     });
     // "Minhas pendências" e "minhas atrasadas": os itens abertos em que o colaborador é o responsável (usuário ou pessoa envolvida).
@@ -882,20 +885,24 @@ export async function buscarProjetoAtribuido(ctx: ContextoUsuario, projetoId: st
           responsavelUsuarioId: true, responsavelId: true, responsavel: { select: { id: true, nome: true } },
           solicitacoesConclusao: PEDIDO_PENDENTE_PARA_PRAZO,
           subtarefas: { where: { ativo: true }, select: {
-            status: true, ativo: true, prazo: true, atribuidoAUsuarioId: true, atribuidoAId: true,
+            id: true, status: true, ativo: true, prazo: true, atribuidoAUsuarioId: true, atribuidoAId: true,
             solicitacoesConclusao: PEDIDO_PENDENTE_PARA_PRAZO,
           } },
         } },
       },
     });
     if (!projeto) return null;
-    const [eu, contas] = await Promise.all([
+    const [eu, contas, atribuicoesPorItem] = await Promise.all([
       tx.usuario.findUnique({ where: { id: ctx.usuarioId }, select: { nome: true, pessoaEnvolvidaId: true } }),
       ctx.perfil === "ADMIN_INTERNO" && projeto.tarefas.length
         ? tx.$queryRaw<LinhaResponsavel[]>`SELECT tipo, item_id, usuario_id, nome, externo, pessoa_envolvida_id
-            FROM responsaveis_da_equipe(${projeto.tarefas.map(t => t.id)}::text[]) WHERE tipo = 'TAREFA'`
+            FROM responsaveis_da_equipe(${projeto.tarefas.map(t => t.id)}::text[])`
+        : [],
+      ctx.perfil === "ADMIN_INTERNO" && !acessoAoProjeto && projeto.tarefas.length
+        ? tx.atribuicao.findMany({ where: { usuarioId: ctx.usuarioId, entidadeTipo: "TAREFA", entidadeId: { in: projeto.tarefas.map(t => t.id) } }, select: { entidadeId: true } })
         : [],
     ]);
+    const atribuidasAMim = new Set(atribuicoesPorItem.map(a => a.entidadeId));
     const contasPorItem = agruparContasPorItem(contas);
     const souResponsavel = (usuarioId: string | null, pessoaId: string | null) =>
       usuarioId === ctx.usuarioId || (pessoaId !== null && pessoaId === eu?.pessoaEnvolvidaId);
@@ -909,15 +916,20 @@ export async function buscarProjetoAtribuido(ctx: ContextoUsuario, projetoId: st
       }
       return {
         ...t, minha, responsaveis: montarResponsaveis(ctx.usuarioId, daTarefa, t.responsavel),
+        categoria: categoriaDePendencia(minha || atribuidasAMim.has(t.id) || daTarefa.some(c => c.usuario_id === ctx.usuarioId), daTarefa),
         emConferenciaDesde: emConferenciaDesde(t.solicitacoesConclusao),
-        subtarefas: t.subtarefas.map(s => ({
-          ...s, minha: souResponsavel(s.atribuidoAUsuarioId, s.atribuidoAId),
-          emConferenciaDesde: emConferenciaDesde(s.solicitacoesConclusao),
-        })),
+        subtarefas: t.subtarefas.map(s => {
+          const minha = souResponsavel(s.atribuidoAUsuarioId, s.atribuidoAId);
+          return {
+            ...s, minha, categoria: categoriaDePendencia(minha, contasPorItem.get(`SUBTAREFA:${s.id}`) ?? []),
+            emConferenciaDesde: emConferenciaDesde(s.solicitacoesConclusao),
+          };
+        }),
       };
     });
     return {
       ...projeto, criadoPor: projeto.historico[0]?.autorNome, tarefas: tarefasDoProjeto,
+      pendencias: pendenciasDoProjetoInterno(tarefasDoProjeto),
       minhas: contarMinhasPendencias(tarefasDoProjeto.filter(t => t.minha), tarefasDoProjeto.flatMap(t => t.subtarefas.filter(s => s.minha))),
     };
   });
@@ -1703,9 +1715,26 @@ export async function atualizarResponsavelSubtarefa(ctx: ContextoUsuario, subtar
   return resultado.subtarefa;
 }
 
+/** A operação do banco deriva o cliente e confere a atribuição no momento da inclusão. */
+export async function adicionarDocumentoOperacional(ctx: ContextoUsuario, projetoId: string, nome: string, link: string) {
+  if (ctx.perfil !== "ADMIN_INTERNO") throw new Error("Ação exclusiva do colaborador interno.");
+  const titulo = validarNome(nome, "do documento");
+  if (Array.from(titulo).length > 200) throw new Error("Informe o nome do documento, com até 200 caracteres.");
+  const mensagem = "Informe um link HTTPS do Google Drive ou dos editores Google.";
+  const endereco = validarUrlHttp(link, mensagem);
+  const url = new URL(endereco);
+  if (url.protocol !== "https:" || !["drive.google.com", "docs.google.com"].includes(url.hostname)
+      || url.username || url.password || url.port || /[\\\s]/.test(endereco)) throw new Error(mensagem);
+  return comContextoDeUsuario(ctx, async (tx) => {
+    const [documento] = await tx.$queryRaw<{ id: string }[]>`SELECT adicionar_documento_operacional(${projetoId}, ${titulo}, ${url.href}) AS id`;
+    return documento.id;
+  });
+}
+
 /** Cadastra link externo HTTP/HTTPS no cliente, em um projeto daquele mesmo cliente ou em uma tarefa desse projeto. */
 export async function criarDocumentoProjeto(ctx: ContextoUsuario, dados: DadosDocumentoProjeto) {
   exigirAdministrador(ctx);
+  const classificacao = validarClassificacao(dados.classificacao ?? "PENDENTE");
   const nome = validarNome(dados.nome, "do documento");
   const linkInformado = dados.link.trim();
   if (!linkInformado) throw new Error("Informe o link do documento.");
@@ -1722,7 +1751,7 @@ export async function criarDocumentoProjeto(ctx: ContextoUsuario, dados: DadosDo
       const tarefa = dados.projetoId ? await tx.tarefa.findFirst({ where: { id: dados.tarefaId, projetoId: dados.projetoId, ativo: true }, select: { id: true } }) : null;
       if (!tarefa) throw new Error("Tarefa não encontrada neste projeto.");
     }
-    return tx.documento.create({ data: { clienteId: dados.clienteId, projetoId: dados.projetoId ?? null, tarefaId: dados.tarefaId ?? null, nome, link } });
+    return tx.documento.create({ data: { clienteId: dados.clienteId, projetoId: dados.projetoId ?? null, tarefaId: dados.tarefaId ?? null, nome, link, classificacao } });
   });
 }
 

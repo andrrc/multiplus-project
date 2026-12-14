@@ -13,7 +13,7 @@ Múltiplus. Cada cliente recebe um **número de identificação** sequencial.
 Além dos dados cadastrais, um cliente PJ pode ter:
 - um **Responsável Legal** e um **Ponto de Contato**;
 - **Pessoas Envolvidas**, que podem ser pessoas ou empresas terceiras;
-- **documentos**, que são links do Google Drive; novos links precisam ser URLs HTTP ou HTTPS válidas, validadas no servidor;
+- **documentos**, com nome, classificação e link HTTP ou HTTPS validado no servidor. A administração pode usar “Revisar documentos em lote” na aba Drive e escolher registros do cliente ou de um projeto. Só os operacionais entram nas consultas autorizadas da equipe e do portal. Os comerciais e os pendentes de revisão ficam reservados à administração, inclusive quando o nome do arquivo é genérico;
 - **projetos**;
 - um **acesso ao portal** para o próprio cliente.
 
