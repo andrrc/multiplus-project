@@ -120,8 +120,10 @@ test("o interno vê o que é da equipe, conclui só o que é dele e comenta na t
 
   // Comentário da tarefa: lê o da administração (com o nome dela) e escreve o dele.
   await page.goto(`/minhas-tarefas/${tarefaDoColegaId}`);
-  await expect(page.getByText(nome("Comentário da administração na tarefa"))).toBeVisible();
-  await expect(page.getByText("Talita Administradora")).toBeVisible();
+  const comentarioDaAdministracao = page.locator("#linha-do-tempo").getByRole("listitem")
+    .filter({ hasText: nome("Comentário da administração na tarefa") });
+  await expect(comentarioDaAdministracao).toBeVisible();
+  await expect(comentarioDaAdministracao.getByText("Talita Administradora", { exact: true })).toBeVisible();
   const resposta = nome("Resposta do interno na tarefa");
   await page.locator('textarea[name="texto"]:visible').first().fill(resposta);
   await page.getByRole("button", { name: "Publicar", exact: true }).first().click();
