@@ -3,9 +3,10 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  contarFiltros, corDoPrazo, interpretarDiaDaSemana, interpretarFiltroFazerAgora, itensAbertosPorProjeto, itensFazerAgora,
-  itensAguardando, noFiltro, rotulosFiltros, semanaDoPainel,
+  contarEsperasPorProjeto, contarFiltros, corDoPrazo, interpretarDiaDaSemana, interpretarFiltroFazerAgora, itensFazerAgora as montarFazerAgora,
+  itensAguardando as montarAguardando, noFiltro, rotulosFiltros, semanaDoPainel,
 } from "@/lib/painel-interno";
+import { mapearEsperasDoInterno } from "@/lib/aguardando-outras-pessoas";
 import type { SubtarefaMinha, TarefaMinha } from "@/lib/minhas-tarefas-selecao";
 
 // Sexta-feira, 11/12/2026, meio-dia em Brasília.
@@ -15,7 +16,7 @@ const projeto = { id: "p1", nome: "Licença de operação", numeroLocal: 1, clie
 
 const tarefa = (sobre: Partial<Record<string, unknown>> = {}) => ({
   id: "t1", nome: "Protocolar pedido", prazo: dia("2026-12-12"), status: "EM_ANDAMENTO", ativo: true, meu: true,
-  aguardandoOutras: false, solicitacoesConclusao: [], comprovanteExigido: false, emConferenciaDesde: null, projeto, subtarefas: [],
+  solicitacoesConclusao: [], comprovanteExigido: false, emConferenciaDesde: null, projeto, subtarefas: [],
   ...sobre,
 }) as unknown as TarefaMinha;
 
@@ -24,6 +25,11 @@ const subtarefa = (sobre: Partial<Record<string, unknown>> = {}) => ({
   pedidoPendente: false, emConferenciaDesde: null, tarefa: { id: "t9", nome: "Tarefa de origem", projeto: { ...projeto, id: "p2" } },
   ...sobre,
 }) as unknown as SubtarefaMinha;
+
+const itensFazerAgora = (tarefas: TarefaMinha[], subtarefas: SubtarefaMinha[], agora: Date) =>
+  montarFazerAgora(tarefas, subtarefas, mapearEsperasDoInterno(tarefas, new Set()), agora);
+const itensAguardando = (tarefas: TarefaMinha[], responsaveis: Parameters<typeof montarAguardando>[1], pedidos: ReadonlySet<string>) =>
+  montarAguardando(tarefas, responsaveis, mapearEsperasDoInterno(tarefas, pedidos));
 
 describe("itensFazerAgora", () => {
   it("junta tarefas e subtarefas dele em ordem de prazo, sem prazo no fim", () => {
@@ -45,7 +51,7 @@ describe("itensFazerAgora", () => {
   it("deixa de fora o que aguarda outras pessoas, o que já tem pedido pendente e o que não é dele", () => {
     const itens = itensFazerAgora(
       [
-        tarefa({ id: "aguarda", aguardandoOutras: true }),
+        tarefa({ id: "aguarda", status: "AGUARDANDO_DOCUMENTO_CLIENTE" }),
         tarefa({ id: "pedido", solicitacoesConclusao: [{ id: "x" }] }),
         tarefa({ id: "alheia", meu: false }),
         tarefa({ id: "feita", status: "CONCLUIDO" }),
@@ -121,15 +127,6 @@ describe("faixa da semana", () => {
   });
 });
 
-describe("itensAbertosPorProjeto", () => {
-  it("conta os itens dele por projeto", () => {
-    const contagem = itensAbertosPorProjeto([{ projetoId: "p1" }, { projetoId: "p1" }, { projetoId: "p2" }]);
-    expect(contagem.get("p1")).toBe(2);
-    expect(contagem.get("p2")).toBe(1);
-    expect(contagem.get("p3")).toBeUndefined();
-  });
-});
-
 describe("itensAguardando", () => {
   const pendente = (id: string, iso: string) => [{ id, status: "PENDENTE", solicitadoEm: new Date(iso) }];
   const sub = (sobre: Record<string, unknown>) => ({
@@ -139,7 +136,7 @@ describe("itensAguardando", () => {
 
   it("mostra a subtarefa com outra pessoa, com o nome e Cobrar quando ela tem conta", () => {
     const itens = itensAguardando(
-      [tarefa({ aguardandoOutras: true, subtarefas: [sub({}), sub({ id: "s2", titulo: "Sem conta", atribuidoAUsuarioId: null, atribuidoAId: "pessoa" })] })],
+      [tarefa({ subtarefas: [sub({}), sub({ id: "s2", titulo: "Sem conta", atribuidoAUsuarioId: null, atribuidoAId: "pessoa" })] })],
       new Map([["s1", { nome: "Carlos", externo: true }]]),
       new Set(),
     );
@@ -152,8 +149,8 @@ describe("itensAguardando", () => {
   it("põe o pedido de conclusão com a administração, sem Cobrar, depois dos itens com prazo", () => {
     const itens = itensAguardando(
       [
-        tarefa({ id: "tp", aguardandoOutras: true, solicitacoesConclusao: pendente("p1", "2026-12-10T13:00:00Z") }),
-        tarefa({ id: "ts", aguardandoOutras: true, subtarefas: [sub({})] }),
+        tarefa({ id: "tp", emConferenciaDesde: AGORA, solicitacoesConclusao: pendente("p1", "2026-12-10T13:00:00Z") }),
+        tarefa({ id: "ts", subtarefas: [sub({})] }),
       ],
       new Map([["s1", { nome: "Ana", externo: false }]]),
       new Set(),
@@ -166,16 +163,29 @@ describe("itensAguardando", () => {
   it("deixa de fora o que ele mesmo confere, a subtarefa dele, a fechada e a tarefa que não aguarda ninguém", () => {
     const itens = itensAguardando(
       [
-        tarefa({ aguardandoOutras: true, subtarefas: [
+        tarefa({ subtarefas: [
           sub({ id: "conf", solicitacoesConclusao: pendente("p9", "2026-12-10T13:00:00Z") }),
           sub({ id: "minha", minha: true, atribuidoAUsuarioId: "eu" }),
           sub({ id: "feita", status: "CONCLUIDO" }),
         ] }),
-        tarefa({ id: "livre", aguardandoOutras: false, subtarefas: [sub({ id: "x" })] }),
+        tarefa({ id: "fechada", status: "CONCLUIDO", subtarefas: [sub({ id: "x" })] }),
       ],
       new Map(),
       new Set(["p9"]),
     );
     expect(itens).toEqual([]);
+  });
+
+  it("conta uma vez por item e projeto, prioriza confirmação e preserva a subtarefa própria executável", () => {
+    const cliente = tarefa({ id: "cliente", status: "AGUARDANDO_DOCUMENTO_CLIENTE" });
+    const orgao = tarefa({ id: "orgao", status: "SOB_ANALISE_ORGAO_AMBIENTAL", subtarefas: [sub({ id: "s2" })] });
+    const pedido = tarefa({ id: "pedido", status: "SOB_ANALISE_ORGAO_AMBIENTAL", solicitacoesConclusao: pendente("p1", "2026-12-10T13:00:00Z"), projeto: { ...projeto, id: "p2" } });
+    const tarefas = [cliente, orgao, orgao, pedido];
+    const itens = itensAguardando(tarefas, new Map(), new Set());
+    expect(contarEsperasPorProjeto(itens)).toEqual(new Map([["p1", 3], ["p2", 1]]));
+    expect(itens).toContainEqual(expect.objectContaining({ chave: "tarefa:cliente", quem: "Fazenda Boa Vista" }));
+    expect(itens).toContainEqual(expect.objectContaining({ chave: "tarefa:orgao", quem: "Órgão ambiental" }));
+    expect(itens).toContainEqual(expect.objectContaining({ chave: "tarefa:pedido", quem: "Administração", prazo: pedido.prazo }));
+    expect(itensFazerAgora(tarefas, [subtarefa({ tarefa: { id: "orgao", nome: orgao.nome, projeto } })], AGORA).map((item) => item.chave)).toEqual(["subtarefa:s1"]);
   });
 });

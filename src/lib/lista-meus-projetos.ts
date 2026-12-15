@@ -62,7 +62,7 @@ export function interpretarOrdemMeusProjetos(valor: string | string[] | undefine
   return typeof valor === "string" && (ORDENS as string[]).includes(valor) ? (valor as OrdemMeusProjetos) : "prazo";
 }
 
-export const tarefaEmAberto = (tarefa: TarefaDoProjeto) => tarefa.ativo && tarefa.status !== "CONCLUIDO" && tarefa.status !== "CANCELADO";
+export const tarefaEmAberto = (tarefa: Pick<TarefaDoProjeto, "ativo" | "status">) => tarefa.ativo && tarefa.status !== "CONCLUIDO" && tarefa.status !== "CANCELADO";
 
 /**
  * Próxima entrega do projeto: a tarefa em aberto com o prazo mais próximo que ainda conta. A tarefa que aguarda conferência

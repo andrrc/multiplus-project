@@ -26,6 +26,8 @@ const nomes = {
   distante: `Distante ${sufixo}`,
   subtarefa: `Subtarefa amanhã ${sufixo}`,
   aguardando: `Aguarda colega ${sufixo}`,
+  esperaCliente: `Espera documento ${sufixo}`,
+  esperaOrgao: `Espera órgão ${sufixo}`,
   doExterno: `Fotos do externo ${sufixo}`,
 };
 
@@ -53,6 +55,8 @@ test.beforeAll(async () => {
   // Tarefa dele que depende de uma subtarefa da colega: vai para "Aguardando outras pessoas", não para "Fazer agora".
   const aguardando = await tarefa(nomes.aguardando, 3);
   await db.subtarefa.create({ data: { tarefaId: aguardando.id, titulo: `Parte da colega ${sufixo}`, prazo: diaDaqui(2), atribuidoAUsuarioId: colega.id } });
+  await db.tarefa.create({ data: { projetoId: projeto.id, nome: nomes.esperaCliente, prazo: diaDaqui(-3), status: "AGUARDANDO_DOCUMENTO_CLIENTE", responsavelUsuarioId: usuario.id } });
+  await db.tarefa.create({ data: { projetoId: projeto.id, nome: nomes.esperaOrgao, status: "SOB_ANALISE_ORGAO_AMBIENTAL", responsavelUsuarioId: colega.id } });
   // Um colaborador externo do projeto enviou comprovantes: ela confere pelo Painel.
   const externo = await db.usuario.create({ data: { nome: "Carlos Externo", email: `externo-${sufixo}@teste.local`, perfil: "ADMIN_EXTERNO" } });
   const doExterno = await db.tarefa.create({ data: { projetoId: projeto.id, nome: nomes.doExterno, prazo: diaDaqui(4), responsavelUsuarioId: externo.id, status: "EM_ANDAMENTO" } });
@@ -93,13 +97,19 @@ test("o interno confere, cobra, vê as menções e trabalha Fazer agora por praz
     await expect(fazerAgora.getByRole("link", { name: item(nome) })).toBeVisible();
   }
   await expect(fazerAgora.getByRole("link", { name: item(nomes.aguardando) })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: /Aguardando outras pessoas/ })).toContainText("1");
-  await expect(page.getByText("4 itens seus abertos")).toBeVisible();
+  await expect(fazerAgora.getByRole("link", { name: item(nomes.esperaCliente) })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Aguardando outras pessoas/ })).toContainText("2");
+  await expect(page.getByText("6 itens seus abertos")).toBeVisible();
 
   // Aguardando outras pessoas: a subtarefa da colega, com o nome dela e Cobrar.
   const aguardando = page.locator("#aguardando");
   await expect(aguardando.getByRole("link", { name: new RegExp(`Parte da colega ${sufixo}`) })).toBeVisible();
   await expect(aguardando).toContainText("Colega de teste");
+  const clienteEmEspera = aguardando.getByRole("listitem").filter({ hasText: nomes.esperaCliente });
+  await expect(clienteEmEspera).toContainText(`Cliente painel interno ${sufixo}`);
+  await expect(clienteEmEspera).toContainText("Aguardando documento do cliente");
+  await expect(clienteEmEspera.getByRole("button", { name: "Cobrar" })).toHaveCount(0);
+  await expect(aguardando.getByText(nomes.esperaOrgao)).toHaveCount(0);
   await aguardando.getByRole("button", { name: "Cobrar" }).click();
   await expect(aguardando.getByRole("button", { name: "Cobrança enviada" })).toBeVisible();
 
@@ -114,6 +124,8 @@ test("o interno confere, cobra, vê as menções e trabalha Fazer agora por praz
   await projetos.goto("/meus-projetos");
   const cartao = projetos.getByRole("listitem").filter({ has: projetos.getByRole("heading", { name: `Projeto painel ${sufixo}` }) });
   await expect(cartao.getByText("1 para conferir")).toBeVisible();
+  await expect(cartao.getByText("2 aguardando terceiros")).toBeVisible();
+  await expect(cartao.locator("dt", { hasText: "Minhas pendências" }).locator("..")).toContainText("6");
   const grade = cartao.locator("..");
   await expect(grade).toHaveCSS("grid-template-columns", /^[\d.]+px$/);
   await projetos.setViewportSize({ width: 1440, height: 900 });
@@ -148,10 +160,34 @@ test("o interno confere, cobra, vê as menções e trabalha Fazer agora por praz
   await janela.getByRole("button", { name: "Enviar para confirmação" }).click();
   await expect(fazerAgora.getByRole("link", { name: item(nomes.hoje) })).toHaveCount(0);
   await expect(fazerAgora.getByText("Nada neste filtro.")).toBeVisible();
+  await expect(aguardando.getByRole("link", { name: item(nomes.hoje) })).toBeVisible();
+  await expect(page.getByText("6 itens seus abertos")).toBeVisible();
 
   // No celular, a faixa da semana rola dentro dela e a página não ganha rolagem lateral.
   await page.setViewportSize({ width: 375, height: 800 });
   await page.goto("/painel");
   await expect(fazerAgora.getByRole("link", { name: item(nomes.subtarefa) })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+
+  await page.goto("/minhas-tarefas?situacao=atrasado");
+  const filtroEspera = page.getByRole("button", { name: /^Aguardando outras pessoas/ });
+  await expect(filtroEspera).toContainText("1");
+  await filtroEspera.click();
+  await expect(page).toHaveURL(/aguardando=1/);
+  const minhas = page.getByRole("region", { name: "Tabela de minhas tarefas" });
+  await expect(minhas.getByRole("link", { name: item(nomes.esperaCliente) })).toBeVisible();
+  await expect(minhas.getByRole("link", { name: item(nomes.atrasada) })).toHaveCount(0);
+
+  await page.getByRole("link", { name: /^Da equipe/ }).click();
+  await expect(page).toHaveURL(/aba=equipe/);
+  const equipe = page.getByRole("region", { name: "Tabela de itens da equipe" });
+  await expect(equipe).toBeVisible();
+  await expect(filtroEspera).toHaveAttribute("aria-pressed", "false");
+  await filtroEspera.click();
+  await expect(page).toHaveURL(/aguardando=1/);
+  await expect(equipe.getByRole("link", { name: item(nomes.esperaOrgao) })).toBeVisible();
+  await expect(equipe.getByRole("link", { name: new RegExp(`Parte da colega ${sufixo}`) })).toBeVisible();
+  await expect(equipe.getByRole("link", { name: item(nomes.aguardando) })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Exportar PDF" })).toHaveAttribute("href", /aguardando=1/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });

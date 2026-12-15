@@ -4,6 +4,7 @@
  * chamam esta mesma função, então a exportação traz exatamente a lista que a tela mostra.
  */
 import { correspondeABusca } from "@/lib/busca-lista";
+import { estaEmEspera, ordemDaEspera, type EsperasDoInterno, type MotivoDaEspera } from "@/lib/aguardando-outras-pessoas";
 import { codigoSubtarefa } from "@/lib/identificadores-hierarquicos";
 import { buscarEOrdenarTarefas, situacaoDoItem } from "@/lib/lista-tarefas";
 import type { TipoLista } from "@/lib/minhas-tarefas-lista";
@@ -30,12 +31,7 @@ export type ParametrosMinhas = {
   mostrarConcluidas?: boolean;
 };
 
-/** Item com pedido de conclusão pendente: já está com quem confirma, então vai para o fim dos abertos. */
-export function aguardaConfirmacao(item: ItemMinha): boolean {
-  return item.tipo === "tarefa" ? item.tarefa.solicitacoesConclusao.length > 0 : item.subtarefa.pedidoPendente;
-}
-
-export function selecionarMinhas(tarefas: readonly TarefaMinha[], subtarefas: readonly SubtarefaMinha[], parametros: ParametrosMinhas, diasAmareloAte: number) {
+export function selecionarMinhas(tarefas: readonly TarefaMinha[], subtarefas: readonly SubtarefaMinha[], parametros: ParametrosMinhas, diasAmareloAte: number, esperas: EsperasDoInterno) {
   const { busca, clienteId, projetoId, tipo, situacao, soAguardando, mostrarConcluidas = false } = parametros;
   const projetosDoColaborador = [...tarefas.map((t) => t.projeto), ...subtarefas.map((s) => s.tarefa.projeto)];
   const clientes = [...new Map(projetosDoColaborador.map((p) => [p.cliente.id, p.cliente.razaoSocial])).entries()]
@@ -51,32 +47,27 @@ export function selecionarMinhas(tarefas: readonly TarefaMinha[], subtarefas: re
     codigoSubtarefa(s.tarefa.projeto.cliente.numeroIdentificacao, s.tarefa.projeto.numeroLocal, s.tarefa.numeroLocal, s.numeroLocal),
   ]));
 
-  // "Aguardando outras pessoas" é um filtro à parte da situação do prazo e vale só para tarefas: o botão conta as da seleção atual.
-  const totalAguardando = tarefasDaSelecao.filter((tarefa) => tarefa.aguardandoOutras).length;
-  const tarefasDaLista = soAguardando ? tarefasDaSelecao.filter((tarefa) => tarefa.aguardandoOutras) : tarefasDaSelecao;
-  const subtarefasDaLista = soAguardando ? [] : subtarefasDaSelecao;
-  const contagemTipo = { todos: tarefasDaLista.length + subtarefasDaLista.length, tarefas: tarefasDaLista.length, subtarefas: subtarefasDaLista.length };
-
-  // Cada item recebe sua situação de prazo; as contagens dos botões usam a lista antes desse filtro, já no tipo escolhido.
   const todos: ItemMinha[] = [
-    ...tarefasDaLista.map((tarefa): ItemMinha => ({ tipo: "tarefa", tarefa, prazo: tarefa.prazo })),
-    ...subtarefasDaLista.map((subtarefa): ItemMinha => ({ tipo: "subtarefa", subtarefa, prazo: subtarefa.prazo })),
+    ...tarefasDaSelecao.map((tarefa): ItemMinha => ({ tipo: "tarefa", tarefa, prazo: tarefa.prazo })),
+    ...subtarefasDaSelecao.map((subtarefa): ItemMinha => ({ tipo: "subtarefa", subtarefa, prazo: subtarefa.prazo })),
   ];
-  const itens = todos
-    .filter((item) => tipoNaLista(item.tipo, tipo))
+  const linhas = todos
     .map((item) => {
       const origem = item.tipo === "tarefa" ? item.tarefa : item.subtarefa;
-      return { item, situacao: situacaoDoItem({ prazo: item.prazo, status: origem.status, ativo: true, emConferenciaDesde: origem.emConferenciaDesde }, diasAmareloAte) as Situacao };
+      const dependencia = item.tipo === "tarefa" && esperas.dependenciasEmSubtarefaAlheia.has(origem.id);
+      const motivo: MotivoDaEspera | undefined = esperas.porItem.get(`${item.tipo}:${origem.id}`) ?? (dependencia ? "responsavel" : undefined);
+      return { item, motivo, situacao: situacaoDoItem({ prazo: item.prazo, status: origem.status, ativo: true, emConferenciaDesde: origem.emConferenciaDesde }, diasAmareloAte) as Situacao };
     })
-    .filter(({ situacao: situacaoAtual }) => mostrarConcluidas || situacaoAtual !== "fechado")
-    // Prazo mais próximo primeiro, sem prazo no fim; a ordenação é estável, então tarefa e subtarefa de mesmo prazo mantêm a ordem.
-    .sort((a, b) => (a.item.prazo?.getTime() ?? Infinity) - (b.item.prazo?.getTime() ?? Infinity));
+    .filter(({ situacao: atual }) => mostrarConcluidas || atual !== "fechado");
+  const bateComPrazo = (linha: (typeof linhas)[number]) => situacao === "todos" || linha.situacao === situacao;
+  const totalAguardando = linhas.filter((linha) => tipoNaLista(linha.item.tipo, tipo) && bateComPrazo(linha) && estaEmEspera(linha.motivo)).length;
+  const daEspera = soAguardando ? linhas.filter((linha) => estaEmEspera(linha.motivo)) : linhas;
+  const contagemTipo = { todos: daEspera.length, tarefas: daEspera.filter(({ item }) => item.tipo === "tarefa").length, subtarefas: daEspera.filter(({ item }) => item.tipo === "subtarefa").length };
+  const itens = daEspera.filter(({ item }) => tipoNaLista(item.tipo, tipo));
   const contagens = contarSituacoes(itens.map((item) => item.situacao));
-  // Como no protótipo: primeiro o que depende dele, depois o que espera confirmação e, no fim, concluídos e cancelados;
-  // dentro de cada grupo, a ordem de prazo.
-  const grupo = ({ item, situacao: s }: (typeof itens)[number]) => (s === "fechado" ? 2 : aguardaConfirmacao(item) ? 1 : 0);
-  const visiveis = (situacao === "todos" ? itens : itens.filter((item) => item.situacao === situacao))
-    .sort((a, b) => grupo(a) - grupo(b));
+  const visiveis = itens.filter(bateComPrazo).sort((a, b) =>
+    ordemDaEspera(a.situacao, a.motivo) - ordemDaEspera(b.situacao, b.motivo)
+    || (a.item.prazo?.getTime() ?? Infinity) - (b.item.prazo?.getTime() ?? Infinity));
 
   return { clientes, projetos, totalAguardando, contagemTipo, contagens, visiveis };
 }

@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { interpretarBuscaLista } from "@/lib/busca-lista";
 import { podeCobrarNaEquipe } from "@/lib/cobranca-regras";
-import { codigoDoItem, papelNaEquipe, podeConferirNaEquipe, selecionarItensDaEquipe, type ItemDaEquipe } from "@/lib/itens-da-equipe";
+import { codigoDoItem, papelNaEquipe, selecionarItensDaEquipe, type ItemDaEquipe } from "@/lib/itens-da-equipe";
+import { rotulosDaEspera, type EsperasDoInterno } from "@/lib/aguardando-outras-pessoas";
 import { interpretarTipoLista, ROTULOS_STATUS_LISTA } from "@/lib/minhas-tarefas-lista";
 import { ROTULO_PERIODICIDADE } from "@/lib/projeto-detalhe-regras";
 import type { LimitesSemaforo } from "@/lib/semaforo";
@@ -21,6 +22,7 @@ export type ParametrosEquipe = {
   responsavel?: string | string[];
   tipo?: string | string[];
   todos?: string;
+  aguardando?: string;
 };
 
 // Como no protótipo: a coluna de ação não tem título.
@@ -39,23 +41,24 @@ const COLUNAS = [
  * ("Cobrar", no item atrasado cujo responsável tem conta, Fase 4b-1). Nos itens em que ele é o responsável há o mesmo
  * "Concluir" da aba "Minhas" (decisão de 11/12/2026, protótipo `colaborador-interno/02-minhas-tarefas`).
  */
-export function TelaEquipe({ todos, parametros, limites }: { todos: readonly ItemDaEquipe[]; parametros: ParametrosEquipe; limites: LimitesSemaforo }) {
+export function TelaEquipe({ todos, parametros, limites, esperas }: { todos: readonly ItemDaEquipe[]; parametros: ParametrosEquipe; limites: LimitesSemaforo; esperas: EsperasDoInterno }) {
   const busca = interpretarBuscaLista(parametros.busca);
   const clienteId = typeof parametros.cliente === "string" ? parametros.cliente : "";
   const projetoId = typeof parametros.projeto === "string" ? parametros.projeto : "";
   const tipoFiltro = interpretarTipoLista(parametros.tipo);
   const responsavelParametro = typeof parametros.responsavel === "string" ? parametros.responsavel : "";
   const mostrarConcluidas = parametros.todos === "1";
+  const soAguardando = parametros.aguardando === "1";
 
   const situacaoFiltro = interpretarSituacao(parametros.situacao);
-  const { clientes, projetos, responsaveis, contagemTipo, contagens, visiveis } = selecionarItensDaEquipe(
-    todos, { busca, clienteId, projetoId, tipo: tipoFiltro, responsavel: parametros.responsavel, situacao: situacaoFiltro, mostrarConcluidas }, limites.diasAmareloAte,
+  const { clientes, projetos, responsaveis, totalAguardando, contagemTipo, contagens, visiveis } = selecionarItensDaEquipe(
+    todos, { busca, clienteId, projetoId, tipo: tipoFiltro, responsavel: parametros.responsavel, situacao: situacaoFiltro, mostrarConcluidas, soAguardando }, limites.diasAmareloAte, esperas,
   );
 
   return (
     <>
       <FiltrosListagens
-        key={`equipe|${clienteId}|${projetoId}|${responsavelParametro}|${situacaoFiltro}|${tipoFiltro}|${mostrarConcluidas}`}
+        key={`equipe|${clienteId}|${projetoId}|${responsavelParametro}|${situacaoFiltro}|${tipoFiltro}|${mostrarConcluidas}|${soAguardando}`}
         rota="/minhas-tarefas"
         aba="equipe"
         clientes={clientes}
@@ -64,6 +67,7 @@ export function TelaEquipe({ todos, parametros, limites }: { todos: readonly Ite
         responsaveis={responsaveis}
         responsavelInicial={responsavelParametro}
         ocultarTarefa
+        botaoAguardando={{ total: totalAguardando, ativoInicial: soAguardando }}
         tipoLista={{ inicial: tipoFiltro, contagens: contagemTipo }}
         clienteInicial={clienteId}
         projetoInicial={projetoId}
@@ -86,12 +90,12 @@ export function TelaEquipe({ todos, parametros, limites }: { todos: readonly Ite
         />
       ) : (
         <TabelaLista rotulo="Tabela de itens da equipe" colunas={COLUNAS}>
-          {visiveis.map(({ item, situacao }) => {
-            const voce = item.responsaveis.some((r) => r.voce);
+          {visiveis.map(({ item, situacao, motivo }) => {
+            const href = `/minhas-tarefas/${item.tarefaId}${item.tipo === "subtarefa" ? `?subtarefa=${item.id}#subtarefa-${item.id}` : ""}`;
             return (
               <LinhaLista key={item.chave}>
                 <CelulaLista larga>
-                  <TituloLinha href={`/minhas-tarefas/${item.tarefaId}${item.tipo === "subtarefa" ? `?subtarefa=${item.id}#subtarefa-${item.id}` : ""}`}>
+                  <TituloLinha href={href}>
                     <span className="mr-1.5 text-[11px] font-semibold uppercase tracking-[0.04em] text-faint">{item.tipo === "tarefa" ? "Tarefa" : "Subtarefa"}</span>{" "}
                     {item.titulo}
                   </TituloLinha>
@@ -119,10 +123,10 @@ export function TelaEquipe({ todos, parametros, limites }: { todos: readonly Ite
                 <CelulaLista alinharADireita>
                   {/* Acima do link esticado do título, para os botões continuarem clicáveis. */}
                   <div className="relative z-10 flex flex-wrap items-center justify-end gap-1.5 max-md:justify-start">
-                    {podeConferirNaEquipe(item) && (
-                      <Link href={`/minhas-tarefas/${item.tarefaId}`} className={botaoPrimarioPequeno} title="Um colaborador externo enviou comprovantes: abra o item para conferir.">Conferir</Link>
+                    {motivo === "conferir" && (
+                      <Link href={href} className={botaoPrimarioPequeno} title="Um colaborador externo enviou comprovantes: abra o item para conferir.">Conferir</Link>
                     )}
-                    {podeCobrarNaEquipe({ atrasado: situacao === "atrasado", emConferenciaDesde: item.emConferenciaDesde, responsaveis: item.responsaveis }) && (
+                    {(motivo === undefined || motivo === "responsavel") && podeCobrarNaEquipe({ atrasado: situacao === "atrasado", emConferenciaDesde: item.emConferenciaDesde, responsaveis: item.responsaveis }) && (
                       <BotaoCobrar tarefaId={item.tarefaId} tipo={item.tipo === "tarefa" ? "TAREFA" : "SUBTAREFA"} itemId={item.id} rotulo="Cobrar" comoLink />
                     )}
                     {item.acao === "concluir" && (
@@ -131,7 +135,7 @@ export function TelaEquipe({ todos, parametros, limites }: { todos: readonly Ite
                     {item.acao === "comprovante" && (
                       <Link href={`/minhas-tarefas/${item.tarefaId}`} className={botaoSecundarioPequeno} title="Este item exige comprovante: envie os arquivos na página dele.">Enviar comprovante</Link>
                     )}
-                    {voce && item.pedidoPendente && <span className="text-[12.5px] text-cinza">Aguardando confirmação</span>}
+                    {(motivo === "confirmacao" || motivo === "responsavel") && <span className="text-[12.5px] text-cinza">{rotulosDaEspera[motivo]}</span>}
                   </div>
                 </CelulaLista>
               </LinhaLista>

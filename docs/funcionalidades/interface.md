@@ -282,12 +282,9 @@ Na segunda entrega (itens 7 a 9), o cartão "Para conferir" entrou no lugar de "
 quantos comprovantes ele tem para conferir. **Comprovantes para conferir** lista os pedidos de conclusão que ele mesmo pode decidir
 (de colaborador externo, em projeto ao qual ele está atribuído, pela mesma função `pode_decidir_solicitacao_delegada` da página do
 item), com a quantidade de arquivos, quem enviou e quando, e Ver, Rejeitar (com o motivo obrigatório) e Confirmar; o bloco some
-quando não há nada. **Aguardando outras pessoas** segue a regra de sempre (pedido de conclusão pendente ou subtarefa aberta de outra
-pessoa) e mostra cada item com quem está: o nome e o papel do responsável, pela função `responsaveis_da_equipe`, com o selo do prazo e
-"Cobrar" quando ele tem conta, ou "Administração · Confirmação da conclusão" com "Aguardando" e a hora do envio. O pedido que ele
-mesmo confere não se repete ali. O cartão leva ao bloco. **Menções e comentários** mostra até 3 avisos de comentário ainda não lidos
-(sem a confirmação que o autor recebe ao mencionar), com o trecho e o contexto, o total e o link "Avisos". Item que espera documento
-do cliente ou o órgão ambiental continua fora de "Aguardando outras pessoas". A proposta de ampliação também cobre Minhas tarefas, o selo de Meus projetos e a contagem de itens próprios abertos no Painel. [Análise aguardando aprovação](../analises/interno-aguardando-outras-pessoas.md).
+quando não há nada. **Aguardando outras pessoas** mostra o trabalho parado com o cliente, o órgão ambiental, a administração ou outro responsável. O cartão leva ao bloco, que conta cada item uma vez. Um envio que o próprio interno pode decidir já aparece em **Para conferir**. O botão **Cobrar** da espera segue as permissões vigentes. **Menções e comentários** mostra até 3 avisos de comentário ainda não lidos, com o trecho, contexto, total e link **Avisos**, omitindo a confirmação que o autor recebe ao mencionar.
+
+Desde 15/12/2026, **Itens seus abertos** no cartão de cada projeto usa o total de **Minhas pendências** de Meus projetos, inclusive os itens próprios em espera. **Fazer agora**, a faixa da semana e os cartões de prazo contam o trabalho que a pessoa pode executar. A pausa de prazo continua vinculada ao envio pendente com comprovante. [Análise aprovada](../analises/interno-aguardando-outras-pessoas.md).
 
 **Detalhes técnicos.** `painel/page.tsx` (administradora), `painel/painel-interno.tsx`, `portal/page.tsx` e `configuracoes/page.tsx`, com
 `src/lib/painel.ts` (separação de atrasados e vencimentos, com teste), `src/lib/painel-interno.ts` (lista "Fazer agora", filtros,

@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { exigirAcessoARota } from "@/server/auth/contexto";
-import { listarProjetosAtribuidos, listarConferenciasDoInterno } from "@/lib/projetos-tarefas";
+import { carregarTrabalhoDoInterno, listarProjetosAtribuidos } from "@/lib/projetos-tarefas";
 import { calcularDiasRestantes } from "@/lib/datas";
-import { corDoPrazo } from "@/lib/painel-interno";
+import { contarEsperasPorProjeto, corDoPrazo, itensAguardando } from "@/lib/painel-interno";
 import { IndicadorSemaforoProjeto } from "@/ui/indicador-dias-restantes";
 import { buscarLimitesSemaforo } from "@/lib/semaforo";
 import { calcularPercentualConclusao } from "@/lib/regras-projetos-tarefas";
@@ -20,9 +20,10 @@ const data = (v: Date | null) => v ? new Intl.DateTimeFormat("pt-BR", { timeZone
 export default async function MeusProjetosPage({ searchParams }: { searchParams: Promise<{ busca?: string | string[]; cliente?: string; situacao?: string | string[]; ordem?: string | string[] }> }) {
   const ctx = await exigirAcessoARota("/meus-projetos");
   const parametros = await searchParams;
-  const [projetos, limites, conferencias] = await Promise.all([
-    listarProjetosAtribuidos(ctx), buscarLimitesSemaforo(ctx), listarConferenciasDoInterno(ctx),
+  const [projetos, limites, { tarefas, conferencias, esperas }] = await Promise.all([
+    listarProjetosAtribuidos(ctx), buscarLimitesSemaforo(ctx), carregarTrabalhoDoInterno(ctx),
   ]);
+  const aguardandoPorProjeto = contarEsperasPorProjeto(itensAguardando(tarefas, new Map(), esperas));
   const paraConferir = new Map<string, number>();
   for (const pedido of conferencias) {
     const id = pedido.subtarefa?.tarefa.projeto.id ?? pedido.tarefa?.projeto.id;
@@ -80,6 +81,7 @@ export default async function MeusProjetosPage({ searchParams }: { searchParams:
               ? (p.status === "CONCLUIDO" ? "var(--verde)" : COR_ANEL.sem)
               : COR_ANEL[corDoPrazo(dias, limites.diasAmareloAte)];
             const pedidos = paraConferir.get(p.id) ?? 0;
+            const aguardando = aguardandoPorProjeto.get(p.id) ?? 0;
             return (
               <li key={p.id} className={`relative flex min-w-0 flex-col rounded-cartao border border-linha bg-branco hover:border-linha-forte ${encerrado ? "opacity-75" : ""}`}>
                 <div className="flex items-start justify-between gap-4 px-5 pt-[18px]">
@@ -100,6 +102,7 @@ export default async function MeusProjetosPage({ searchParams }: { searchParams:
                   {p.dataPrevistaConclusao ? <b className="font-semibold tabular-nums text-ink">{data(p.dataPrevistaConclusao)}</b> : <span className="text-faint">sem previsão</span>}
                   <IndicadorSemaforoProjeto prazo={p.dataPrevistaConclusao} status={p.status} limites={limites} />
                   {pedidos > 0 && <span className="rounded-selo bg-azul-cl px-2 py-0.5 text-xs font-semibold text-azul-esc">{pedidos} para conferir</span>}
+                  {aguardando > 0 && <span className="rounded-selo bg-lilas-cl px-2 py-0.5 text-xs font-semibold text-lilas">{aguardando} aguardando terceiros</span>}
                 </p>
                 <dl className="grid grid-cols-3 border-t border-linha">
                   {[

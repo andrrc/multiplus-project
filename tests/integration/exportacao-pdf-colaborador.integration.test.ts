@@ -115,6 +115,24 @@ describe("PDF do colaborador interno: o que a tela mostra, e nada além", () => 
     expect(ultimoPdf().textos.map((t) => t[0])).toEqual(["Projeto B do PDF"]);
   });
 
+  it("aplica a espera e a ordem por prazo no PDF de cada aba", async () => {
+    const [orgao, cliente] = await Promise.all([
+      ownerDb.tarefa.create({ data: { projetoId: projetoA, nome: "No órgão", status: "SOB_ANALISE_ORGAO_AMBIENTAL", responsavelUsuarioId: colega.usuarioId } }),
+      ownerDb.tarefa.create({ data: { projetoId: projetoA, nome: "Documento em espera", status: "AGUARDANDO_DOCUMENTO_CLIENTE", responsavelUsuarioId: interno.usuarioId, prazo: new Date("2000-01-01T00:00:00Z") } }),
+    ]);
+    try {
+      await gerar(interno, "minhas-tarefas", "aguardando=1&situacao=atrasado");
+      expect(ultimoPdf().textos.map(([nome]) => nome)).toEqual([cliente.nome]);
+      await gerar(interno, "minhas-tarefas", "aba=equipe&aguardando=1");
+      expect(ultimoPdf().resumo).toContain("Só aguardando outras pessoas");
+      expect(ultimoPdf().textos.map(([nome]) => nome)).toEqual([cliente.nome, orgao.nome]);
+      await gerar(internoAlheio, "minhas-tarefas", "aba=equipe&aguardando=1");
+      expect(ultimoPdf().textos).toEqual([]);
+    } finally {
+      await ownerDb.tarefa.deleteMany({ where: { id: { in: [orgao.id, cliente.id] } } });
+    }
+  });
+
   it("exporta primeiro o projeto com subtarefa própria vencida e depois o vencido sem pendências próprias", async () => {
     const responsavel = await usuario("interno-atraso", "ADMIN_INTERNO");
     const empresa = await ownerDb.cliente.create({ data: { razaoSocial: "Empresa de prazos", segmento: "Teste", origemContato: "Teste" } });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { agruparContasPorItem, montarResponsaveis, podeConferirNaEquipe, type LinhaResponsavel, type ResponsavelDoItem } from "@/lib/itens-da-equipe";
+import { agruparContasPorItem, montarResponsaveis, type LinhaResponsavel } from "@/lib/itens-da-equipe";
+import { motivoDaEspera } from "@/lib/aguardando-outras-pessoas";
 import { urlFiltrosListagens } from "@/lib/filtro-responsavel";
 import { interpretarAba } from "@/lib/minhas-tarefas-lista";
 
@@ -47,16 +48,12 @@ describe("responsáveis de um item da equipe", () => {
 });
 
 describe("conferir na aba da equipe", () => {
-  const externo: ResponsavelDoItem = { valor: "usuario:x", nome: "Externo", externo: true, voce: false };
-  const interno: ResponsavelDoItem = { valor: "usuario:i", nome: "Colega", externo: false, voce: false };
-  const enviado = new Date("2026-12-01T12:00:00Z");
-
-  it("só oferece conferir quando há comprovante em conferência e o responsável é externo", () => {
-    expect(podeConferirNaEquipe({ emConferenciaDesde: enviado, responsaveis: [externo] })).toBe(true);
-    expect(podeConferirNaEquipe({ emConferenciaDesde: enviado, responsaveis: [interno, externo] })).toBe(true);
-    expect(podeConferirNaEquipe({ emConferenciaDesde: enviado, responsaveis: [interno] })).toBe(false);
-    expect(podeConferirNaEquipe({ emConferenciaDesde: null, responsaveis: [externo] })).toBe(false);
-    expect(podeConferirNaEquipe({ emConferenciaDesde: enviado, responsaveis: [] })).toBe(false);
+  it("prioriza a conferência quando o interno pode decidir o pedido e a confirmação nos demais pedidos", () => {
+    const tarefa = { ativo: true, tipo: "tarefa", status: "SOB_ANALISE_ORGAO_AMBIENTAL" } as const;
+    expect(motivoDaEspera({ ...tarefa, pedidoId: "pedido", podeConferir: true })).toBe("conferir");
+    expect(motivoDaEspera({ ...tarefa, pedidoId: "pedido", podeConferir: false })).toBe("confirmacao");
+    expect(motivoDaEspera({ ...tarefa, podeConferir: true })).toBe("orgao");
+    expect(motivoDaEspera({ ...tarefa, status: "CONCLUIDO", pedidoId: "pedido", podeConferir: true })).toBeUndefined();
   });
 });
 

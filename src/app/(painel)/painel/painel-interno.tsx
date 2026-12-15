@@ -8,7 +8,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import {
-  listarConferenciasDoInterno, listarProjetosAtribuidos, listarSubtarefasAtribuidas, listarTarefasAtribuidas, responsaveisDasSubtarefas,
+  carregarTrabalhoDoInterno, listarProjetosAtribuidos, listarSubtarefasAtribuidas, responsaveisDasSubtarefas,
 } from "@/lib/projetos-tarefas";
 import { listarComentariosNaoLidos } from "@/lib/notificacoes";
 import { buscarLimitesSemaforo } from "@/lib/semaforo";
@@ -16,7 +16,7 @@ import { calcularPercentualConclusao } from "@/lib/regras-projetos-tarefas";
 import { calcularDiasRestantes } from "@/lib/datas";
 import { quandoEnviado, rotuloDiaPainel, textosJanelaVencimentos, ultimoDiaDaJanela } from "@/lib/painel";
 import {
-  contarFiltros, corDoPrazo, FILTROS_FAZER_AGORA, interpretarDiaDaSemana, interpretarFiltroFazerAgora, itensAbertosPorProjeto,
+  contarFiltros, corDoPrazo, FILTROS_FAZER_AGORA, interpretarDiaDaSemana, interpretarFiltroFazerAgora,
   itensAguardando, itensFazerAgora, noFiltro, rotulosFiltros, semanaDoPainel, type CorDoPrazo, type FiltroFazerAgora,
 } from "@/lib/painel-interno";
 import type { ContextoUsuario } from "@/lib/prisma-app";
@@ -79,14 +79,14 @@ export async function PainelInterno({ ctx, nome, parametros }: {
   parametros: { filtro?: string | string[]; dia?: string | string[] };
 }) {
   const agora = new Date();
-  const [tarefas, subtarefas, projetos, limites, pedidosPrazo, conferencias, comentarios] = await Promise.all([
-    listarTarefasAtribuidas(ctx), listarSubtarefasAtribuidas(ctx), listarProjetosAtribuidos(ctx), buscarLimitesSemaforo(ctx), listarPedidosPrazoPendentes(ctx),
-    listarConferenciasDoInterno(ctx), listarComentariosNaoLidos(ctx),
+  const [{ tarefas, conferencias, esperas }, subtarefas, projetos, limites, pedidosPrazo, comentarios] = await Promise.all([
+    carregarTrabalhoDoInterno(ctx), listarSubtarefasAtribuidas(ctx), listarProjetosAtribuidos(ctx), buscarLimitesSemaforo(ctx), listarPedidosPrazoPendentes(ctx),
+    listarComentariosNaoLidos(ctx),
   ]);
   // Nomes de quem está com as subtarefas das tarefas que aguardam outras pessoas (só nos projetos em que ele está atribuído).
-  const responsaveis = await responsaveisDasSubtarefas(ctx, tarefas.filter((t) => t.aguardandoOutras).map((t) => t.id));
+  const responsaveis = await responsaveisDasSubtarefas(ctx, [...esperas.dependenciasEmSubtarefaAlheia]);
   const n = limites.diasAmareloAte;
-  const itens = itensFazerAgora(tarefas, subtarefas, agora);
+  const itens = itensFazerAgora(tarefas, subtarefas, esperas, agora);
   const contagens = contarFiltros(itens, n);
   const rotulos = rotulosFiltros(n);
   const filtro = interpretarFiltroFazerAgora(parametros.filtro);
@@ -95,8 +95,7 @@ export async function PainelInterno({ ctx, nome, parametros }: {
   const diaEscolhido = distanciaDia === null ? null : semana[distanciaDia];
   const filtrados = itens.filter((i) => noFiltro(i, filtro, n) && (diaEscolhido === null || i.dias === diaEscolhido.distancia));
   const visiveis = filtrados.slice(0, LIMITE_FAZER_AGORA);
-  const aguardando = itensAguardando(tarefas, responsaveis, new Set(conferencias.map((c) => c.id)));
-  const abertosPorProjeto = itensAbertosPorProjeto(itens);
+  const aguardando = itensAguardando(tarefas, responsaveis, esperas);
   const primeiroNome = nome.trim().split(/\s+/)[0] || "colaborador";
   const janela = textosJanelaVencimentos(n);
 
@@ -104,7 +103,7 @@ export async function PainelInterno({ ctx, nome, parametros }: {
     { rotulo: "Atrasados comigo", valor: contagens.atrasados, detalhe: "Resolver primeiro", href: hrefFazerAgora("atrasados"), estilo: ESTILO_CARTAO.critico, icone: ICONES.relogio },
     { rotulo: janela.indicador, valor: contagens.proximos, detalhe: `Até ${diaMes(ultimoDiaDaJanela(n, agora))}`, href: hrefFazerAgora("proximos"), estilo: ESTILO_CARTAO.ambar, icone: ICONES.calendario },
     { rotulo: "Para conferir", valor: conferencias.length, detalhe: "Comprovantes enviados", href: conferencias.length > 0 ? "#conferir" : "/minhas-tarefas", estilo: ESTILO_CARTAO.azul, icone: ICONES.conferir },
-    { rotulo: "Aguardando outras pessoas", valor: aguardando.length, detalhe: "Externos, equipe e confirmações", href: "#aguardando", estilo: ESTILO_CARTAO.lilas, icone: ICONES.pessoas },
+    { rotulo: "Aguardando outras pessoas", valor: aguardando.length, detalhe: "Cliente, órgão, equipe e confirmações", href: "#aguardando", estilo: ESTILO_CARTAO.lilas, icone: ICONES.pessoas },
   ];
 
   return (
@@ -283,7 +282,8 @@ export async function PainelInterno({ ctx, nome, parametros }: {
                     <p className="mt-0.5 text-[12.5px] break-words text-cinza">{item.contexto}{item.enviadoEm ? ` · enviado ${quandoEnviado(item.enviadoEm, agora)}` : ""}</p>
                   </div>
                   <div className="flex flex-col items-end gap-1.5">
-                    {item.enviadoEm ? <span className="rounded-selo bg-papel px-1.5 text-[11.5px] font-semibold text-cinza">Aguardando</span> : <IndicadorSemaforoProjeto prazo={item.prazo} status="EM_ANDAMENTO" limites={limites} />}
+                    {item.prazo ? <IndicadorSemaforoProjeto prazo={item.prazo} status="EM_ANDAMENTO" limites={limites} />
+                      : item.enviadoEm && <span className="rounded-selo bg-papel px-1.5 text-[11.5px] font-semibold text-cinza">Aguardando</span>}
                     {item.cobrar && <BotaoCobrar tarefaId={item.cobrar.tarefaId} tipo="SUBTAREFA" itemId={item.cobrar.itemId} rotulo="Cobrar" comoLink />}
                   </div>
                 </li>
@@ -303,7 +303,7 @@ export async function PainelInterno({ ctx, nome, parametros }: {
                 const conclusao = calcularPercentualConclusao(p.tarefas);
                 const percentual = conclusao.percentual ?? 0;
                 const dias = p.dataPrevistaConclusao && p.status !== "CONCLUIDO" ? calcularDiasRestantes(p.dataPrevistaConclusao, agora) : null;
-                const abertos = abertosPorProjeto.get(p.id) ?? 0;
+                const abertos = p.minhasPendencias;
                 return (
                   <li key={p.id} className="relative grid grid-cols-[52px_minmax(0,1fr)] items-center gap-3.5 border-t border-linha px-5 py-3.5 first:border-t-0 hover:bg-cabecalho">
                     <span

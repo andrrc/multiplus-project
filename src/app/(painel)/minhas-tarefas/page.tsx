@@ -3,7 +3,8 @@
  */
 import { auth } from "@/server/auth";
 import { exigirAcessoARota } from "@/server/auth/contexto";
-import { listarSubtarefasAtribuidas, listarTarefasAtribuidas } from "@/lib/projetos-tarefas";
+import { carregarTrabalhoDoInterno, listarSubtarefasAtribuidas, listarTarefasAtribuidas } from "@/lib/projetos-tarefas";
+import { rotulosDaEspera } from "@/lib/aguardando-outras-pessoas";
 import { concluirSubtarefaFormAction, concluirTarefaFormAction } from "@/app/(painel)/projetos/actions";
 import { acaoDaLinha, interpretarAba, interpretarTipoLista, ROTULOS_STATUS_LISTA as status } from "@/lib/minhas-tarefas-lista";
 import { AbasMinhasTarefas } from "./abas";
@@ -11,7 +12,7 @@ import { BotaoConcluir } from "./botao-concluir";
 import { TelaEquipe, type ParametrosEquipe } from "./tela-equipe";
 import { selecionarMinhas, type ParametrosMinhas, type SubtarefaMinha, type TarefaMinha } from "@/lib/minhas-tarefas-selecao";
 import { contarItensDaEquipeAbertos, listarItensDaEquipe, selecionarItensDaEquipe } from "@/lib/itens-da-equipe";
-import { botaoSecundario, botaoSecundarioPequeno } from "@/ui/botoes";
+import { botaoPrimarioPequeno, botaoSecundario, botaoSecundarioPequeno } from "@/ui/botoes";
 import { urlExportacaoPdf } from "@/lib/filtro-responsavel";
 import Link from "next/link";
 import { buscarLimitesSemaforo } from "@/lib/semaforo";
@@ -55,8 +56,6 @@ type LinhaMinhas = {
   status: string;
   /** Envio com comprovante aguardando conferência: o prazo não conta (etapa 2). */
   emConferenciaDesde?: Date | null;
-  aguardandoOutras: boolean;
-  aguardandoConfirmacao: boolean;
   acao: ReturnType<typeof acaoDaLinha>;
 };
 
@@ -75,8 +74,6 @@ const linhaDaTarefa = (t: TarefaMinha): LinhaMinhas => ({
     prazo: t.prazo,
     status: t.status,
     emConferenciaDesde: t.emConferenciaDesde,
-    aguardandoOutras: t.aguardandoOutras,
-    aguardandoConfirmacao: t.solicitacoesConclusao.length > 0,
     acao: acaoDaLinha({ tipo: "tarefa", meu: t.meu, status: t.status, ativo: t.ativo, comprovanteExigido: t.comprovanteExigido, pedidoPendente: t.solicitacoesConclusao.length > 0 }),
 });
 
@@ -95,8 +92,6 @@ const linhaDaSubtarefa = (s: SubtarefaMinha): LinhaMinhas => ({
     prazo: s.prazo,
     status: s.status,
     emConferenciaDesde: s.emConferenciaDesde,
-    aguardandoOutras: false,
-    aguardandoConfirmacao: s.pedidoPendente,
     acao: acaoDaLinha({ tipo: "subtarefa", meu: true, status: s.status, ativo: s.ativo, comprovanteExigido: s.comprovanteExigido, pedidoPendente: s.pedidoPendente }),
 });
 
@@ -114,17 +109,17 @@ export default async function MinhasTarefasPage({ searchParams }: { searchParams
   const interno = ctx.perfil === "ADMIN_INTERNO";
   const naEquipe = interno && interpretarAba(parametros.aba) === "equipe";
   // As duas abas mostram a contagem uma da outra. A lista da equipe só é carregada na aba dela; na aba "Minhas" basta a contagem.
-  const [tarefas, subtarefasDoColaborador, itensDaEquipe, contagemEquipe, limites] = await Promise.all([
-    listarTarefasAtribuidas(ctx),
+  const [{ tarefas, esperas }, subtarefasDoColaborador, itensDaEquipe, contagemEquipe, limites] = await Promise.all([
+    carregarTrabalhoDoInterno(ctx),
     interno ? listarSubtarefasAtribuidas(ctx) : Promise.resolve([]),
     naEquipe ? listarItensDaEquipe(ctx) : Promise.resolve([]),
     interno && !naEquipe ? contarItensDaEquipeAbertos(ctx) : Promise.resolve(0),
     buscarLimitesSemaforo(ctx),
   ]);
   const contagensAbas = {
-    minhas: selecionarMinhas(tarefas, subtarefasDoColaborador, SEM_FILTROS, limites.diasAmareloAte).visiveis.length,
+    minhas: selecionarMinhas(tarefas, subtarefasDoColaborador, SEM_FILTROS, limites.diasAmareloAte, esperas).visiveis.length,
     equipe: naEquipe
-      ? selecionarItensDaEquipe(itensDaEquipe, { ...SEM_FILTROS, responsavel: undefined, mostrarConcluidas: false }, limites.diasAmareloAte).visiveis.length
+      ? selecionarItensDaEquipe(itensDaEquipe, { ...SEM_FILTROS, responsavel: undefined, mostrarConcluidas: false }, limites.diasAmareloAte, esperas).visiveis.length
       : contagemEquipe,
   };
 
@@ -146,7 +141,7 @@ export default async function MinhasTarefasPage({ searchParams }: { searchParams
         busca: busca || undefined,
         situacao: situacaoFiltro === "todos" ? undefined : situacaoFiltro,
         tipo: tipoFiltro === "todos" ? undefined : tipoFiltro,
-        aguardando: !naEquipe && aguardando === "1" ? "1" : undefined,
+        aguardando: aguardando === "1" ? "1" : undefined,
         todos: mostrarConcluidas ? "1" : undefined,
       })}
       className={botaoSecundario}
@@ -170,7 +165,7 @@ export default async function MinhasTarefasPage({ searchParams }: { searchParams
     return (
       <div className="w-full max-w-[1280px]">
         {cabecalho("Tudo o que está aberto nos projetos atribuídos a você, de todos os responsáveis. Nos itens de outras pessoas você consulta, confere e cobra.")}
-        <div className="mt-4"><TelaEquipe todos={itensDaEquipe} parametros={parametros as ParametrosEquipe} limites={limites} /></div>
+        <div className="mt-4"><TelaEquipe todos={itensDaEquipe} parametros={parametros as ParametrosEquipe} limites={limites} esperas={esperas} /></div>
       </div>
     );
   }
@@ -178,14 +173,14 @@ export default async function MinhasTarefasPage({ searchParams }: { searchParams
   // Busca, cliente, projeto, tipo e situação valem sobre as tarefas e subtarefas que a consulta já entregou a este colaborador.
   // A seleção é a mesma função que o PDF usa, então a exportação traz a lista que a tela mostra.
   const soAguardando = aguardando === "1";
-  const selecao = selecionarMinhas(tarefas, subtarefasDoColaborador, { busca, clienteId, projetoId, tipo: tipoFiltro, situacao: situacaoFiltro, soAguardando, mostrarConcluidas }, limites.diasAmareloAte);
+  const selecao = selecionarMinhas(tarefas, subtarefasDoColaborador, { busca, clienteId, projetoId, tipo: tipoFiltro, situacao: situacaoFiltro, soAguardando, mostrarConcluidas }, limites.diasAmareloAte, esperas);
   const { clientes, projetos, totalAguardando, contagemTipo, contagens } = selecao;
-  const visiveis = selecao.visiveis.map(({ item, situacao }) => ({ linha: item.tipo === "tarefa" ? linhaDaTarefa(item.tarefa) : linhaDaSubtarefa(item.subtarefa), situacao }));
+  const visiveis = selecao.visiveis.map(({ item, motivo }) => ({ linha: item.tipo === "tarefa" ? linhaDaTarefa(item.tarefa) : linhaDaSubtarefa(item.subtarefa), motivo }));
   const semItens = tarefas.length === 0 && subtarefasDoColaborador.length === 0;
 
   return (
     <div className="w-full max-w-[1280px]">
-      {cabecalho("Tarefas e subtarefas em que você é o responsável, em ordem de prazo. As que aguardam confirmação vão para o fim.")}
+      {cabecalho("Tarefas e subtarefas em que você atua. Os itens em espera aparecem depois dos que você pode executar.")}
 
       <FiltrosListagens
         key={`${clienteId}|${projetoId}|${situacaoFiltro}|${soAguardando}|${tipoFiltro}|${mostrarConcluidas}`}
@@ -219,7 +214,7 @@ export default async function MinhasTarefasPage({ searchParams }: { searchParams
         />
       ) : (
         <TabelaLista rotulo="Tabela de minhas tarefas" colunas={COLUNAS}>
-          {visiveis.map(({ linha: l }) => (
+          {visiveis.map(({ linha: l, motivo }) => (
             <LinhaLista key={l.chave}>
               <CelulaLista larga>
                 <TituloLinha href={`/minhas-tarefas/${l.tarefaOrigem?.id ?? l.id}`}>
@@ -249,8 +244,8 @@ export default async function MinhasTarefasPage({ searchParams }: { searchParams
                   {l.acao === "comprovante" && (
                     <Link href={`/minhas-tarefas/${l.tarefaOrigem?.id ?? l.id}`} className={botaoSecundarioPequeno} title="Este item exige comprovante: envie os arquivos na página dele.">Enviar comprovante</Link>
                   )}
-                  {l.acao === null && l.aguardandoConfirmacao && <span className="text-[12.5px] text-cinza">Aguardando confirmação</span>}
-                  {l.acao === null && !l.aguardandoConfirmacao && l.aguardandoOutras && <span className="text-[12.5px] text-cinza">Aguardando outras pessoas</span>}
+                  {motivo === "conferir" && <Link href={`/minhas-tarefas/${l.tarefaOrigem?.id ?? l.id}${l.tarefaOrigem ? `?subtarefa=${l.id}#subtarefa-${l.id}` : ""}`} className={botaoPrimarioPequeno}>Conferir</Link>}
+                  {(motivo === "confirmacao" || motivo === "responsavel") && <span className="text-[12.5px] text-cinza">{rotulosDaEspera[motivo]}</span>}
                 </div>
               </CelulaLista>
             </LinhaLista>

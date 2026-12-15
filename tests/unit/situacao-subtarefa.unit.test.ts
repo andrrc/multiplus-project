@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { StatusSubtarefa } from "@prisma/client";
 import { podeComecarSubtarefa, ROTULO_SITUACAO_SUBTAREFA, SITUACOES_ABERTAS_SUBTAREFA, subtarefaAberta } from "@/lib/situacao-subtarefa";
-import { aguardaOutrasPessoas } from "@/lib/aguardando-outras-pessoas";
+import { mapearEsperasDoInterno } from "@/lib/aguardando-outras-pessoas";
 import { contarMinhasPendencias } from "@/lib/lista-meus-projetos";
 import { STATUS_SUBTAREFA } from "@/lib/exportacao-pdf-tarefas";
 
@@ -35,12 +35,13 @@ describe("situação da subtarefa", () => {
 describe("regras que contam subtarefa aberta", () => {
   it("subtarefa A iniciar de outra pessoa deixa a tarefa aguardando outras pessoas", () => {
     const tarefa = {
+      id: "tarefa",
       ativo: true,
       status: "EM_ANDAMENTO",
       solicitacoesConclusao: [],
-      subtarefas: [{ ativo: true, status: "A_INICIAR", atribuidoAId: null, atribuidoAUsuarioId: "outra", solicitacoesConclusao: [] }],
-    } as unknown as Parameters<typeof aguardaOutrasPessoas>[0];
-    expect(aguardaOutrasPessoas(tarefa, { usuarioId: "eu", pessoaEnvolvidaId: null })).toBe(true);
+      subtarefas: [{ id: "sub", minha: false, ativo: true, status: "A_INICIAR", atribuidoAId: null, atribuidoAUsuarioId: "outra", solicitacoesConclusao: [] }],
+    };
+    expect(mapearEsperasDoInterno([tarefa], new Set()).dependencias.has(tarefa.id)).toBe(true);
   });
 
   it("subtarefa A iniciar vencida conta como pendência e atraso do colaborador", () => {

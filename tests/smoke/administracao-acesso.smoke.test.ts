@@ -40,6 +40,7 @@ import { atualizarPreferenciasNotificacao, listarAvisosQueVoceRecebe } from "@/l
 import { listarAcessosDaTarefaParaInterno } from "@/lib/acessos-tarefa-interno";
 import { buscarContatosDoClienteParaInterno } from "@/lib/contatos-cliente-interno";
 import { buscarResumoClienteDoInterno } from "@/lib/pendencias-clientes-interno";
+import { carregarTrabalhoDoInterno } from "@/lib/projetos-tarefas";
 
 const emailMock = vi.mocked(enviarEmail);
 
@@ -177,6 +178,8 @@ describe("criar usuário interno → convite → definir senha → login → tel
     expect(await buscarResumoClienteDoInterno(ctxJoana, cliente.id)).toMatchObject({
       projetosAtivos: 1, proximo: { tarefa: null, descricao: "Há tarefas abertas sem prazo" },
     });
+    await ownerDb.tarefa.update({ where: { id: tarefa.id }, data: { responsavelUsuarioId: ctxJoana.usuarioId, status: "AGUARDANDO_DOCUMENTO_CLIENTE" } });
+    expect((await carregarTrabalhoDoInterno(ctxJoana)).esperas.porItem.get(`tarefa:${tarefa.id}`)).toBe("cliente");
 
     // 6. E a listagem de usuários agora a mostra como ativa.
     const depois = (await listarUsuarios(ctxAdmin)).find((u) => u.id === criacao.usuarioId);

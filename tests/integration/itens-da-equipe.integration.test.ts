@@ -1,5 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { contarItensDaEquipeAbertos, listarItensDaEquipe, podeConferirNaEquipe, selecionarItensDaEquipe } from "@/lib/itens-da-equipe";
+import { contarItensDaEquipeAbertos, listarItensDaEquipe, selecionarItensDaEquipe } from "@/lib/itens-da-equipe";
+import { carregarTrabalhoDoInterno, listarSubtarefasAtribuidas } from "@/lib/projetos-tarefas";
+import { selecionarMinhas } from "@/lib/minhas-tarefas-selecao";
+import { itensAguardando } from "@/lib/painel-interno";
 import { comoUsuario, ownerDb, limparFixtures, fecharConexoes, type ContextoUsuario } from "./setup/helpers";
 
 let projetoA: string;
@@ -33,6 +36,13 @@ const responsaveisDe = async (ctx: ContextoUsuario, tarefaId: string) =>
 
 const chamarFuncao = (ctx: ContextoUsuario, ids: string[]) => comoUsuario(ctx, (tx) =>
   tx.$queryRaw<Record<string, unknown>[]>`SELECT * FROM responsaveis_da_equipe(${ids}::text[])`);
+
+const semFiltros = { busca: "", clienteId: "", projetoId: "", tipo: "todos", responsavel: undefined, situacao: "todos", mostrarConcluidas: false, soAguardando: false } as const;
+
+async function selecionarEquipe(ctx: ContextoUsuario, filtros: Parameters<typeof selecionarItensDaEquipe>[1] = semFiltros) {
+  const [itens, { esperas }] = await Promise.all([listarItensDaEquipe(ctx), carregarTrabalhoDoInterno(ctx)]);
+  return selecionarItensDaEquipe(itens, filtros, 7, esperas);
+}
 
 beforeAll(async () => {
   await limparFixtures();
@@ -117,10 +127,55 @@ describe("aba Da equipe: o que o interno lê dos projetos dele", () => {
   });
 
   it("oferece 'Conferir' só no item com comprovante em conferência de um responsável externo", async () => {
-    const itens = await listarItensDaEquipe(interno);
-    const conferiveis = itens.filter((i) => podeConferirNaEquipe(i)).map((i) => i.id);
+    const { visiveis } = await selecionarEquipe(interno);
+    const conferiveis = visiveis.filter(({ motivo }) => motivo === "conferir").map(({ item }) => item.id);
     expect(conferiveis).toEqual([tarefaDoExterno]);
-    expect(itens.find((i) => i.id === tarefaDoExterno)?.emConferenciaDesde).toBeInstanceOf(Date);
+    expect(visiveis.find(({ item }) => item.id === tarefaDoExterno)?.item.emConferenciaDesde).toBeInstanceOf(Date);
+  });
+
+  it("mantém o pedido de um externo sem arquivo na espera, fora de Para conferir", async () => {
+    const pedido = await ownerDb.solicitacaoConclusao.create({ data: {
+      subtarefaId: subtarefaDoExterno, solicitadoPorId: externo.usuarioId, solicitadoPorNome: "externo", statusAnterior: "EM_ANDAMENTO",
+    } });
+    try {
+      const trabalho = await carregarTrabalhoDoInterno(interno);
+      expect(trabalho.conferencias.map(({ id }) => id)).not.toContain(pedido.id);
+      const { visiveis } = await selecionarEquipe(interno, { ...semFiltros, soAguardando: true });
+      expect(visiveis.find(({ item }) => item.id === subtarefaDoExterno)).toMatchObject({ motivo: "confirmacao", item: { emConferenciaDesde: null } });
+    } finally {
+      await ownerDb.solicitacaoConclusao.delete({ where: { id: pedido.id } });
+    }
+  });
+
+  it("alinha as esperas de cada aba ao escopo da sessão e mantém o prazo do pedido sem arquivo", async () => {
+    const [parcial, colegaEmEspera, minhaEmEspera] = await Promise.all([
+      usuario("parcial", "ADMIN_INTERNO"),
+      ownerDb.tarefa.create({ data: { projetoId: projetoA, nome: "Análise do órgão", status: "SOB_ANALISE_ORGAO_AMBIENTAL", responsavelUsuarioId: colega.usuarioId } }),
+      ownerDb.tarefa.create({ data: { projetoId: projetoA, nome: "Documento do cliente", status: "AGUARDANDO_DOCUMENTO_CLIENTE", responsavelUsuarioId: interno.usuarioId, prazo: new Date("2000-01-01T00:00:00Z") } }),
+    ]);
+    const sub = await ownerDb.subtarefa.create({ data: { tarefaId: minhaEmEspera.id, titulo: "Só o interno parcial", atribuidoAUsuarioId: parcial.usuarioId, prazo: new Date("2000-01-01T00:00:00Z") } });
+    const pedido = await ownerDb.solicitacaoConclusao.create({ data: { subtarefaId: sub.id, solicitadoPorId: parcial.usuarioId, solicitadoPorNome: "parcial", statusAnterior: "EM_ANDAMENTO" } });
+    try {
+      const filtros = { ...semFiltros, soAguardando: true };
+      const equipe = await selecionarEquipe(interno, filtros);
+      expect(equipe.visiveis.map(({ item }) => item.id)).toEqual(expect.arrayContaining([colegaEmEspera.id, minhaEmEspera.id, sub.id, subtarefaDoExterno]));
+      expect(equipe.visiveis.find(({ item }) => item.id === sub.id)).toMatchObject({ motivo: "confirmacao", situacao: "atrasado" });
+      expect(equipe.visiveis.some(({ item }) => item.id === tarefaDoExterno)).toBe(false);
+      expect(equipe.totalAguardando).toBe(equipe.visiveis.length);
+
+      const trabalho = await carregarTrabalhoDoInterno(interno);
+      expect(itensAguardando(trabalho.tarefas, new Map(), trabalho.esperas).map((linha) => linha.chave)).toEqual(expect.arrayContaining([`tarefa:${minhaEmEspera.id}`, `subtarefa:${sub.id}`]));
+      expect(trabalho.esperas.porItem.has(`tarefa:${colegaEmEspera.id}`)).toBe(false);
+      const trabalhoParcial = await carregarTrabalhoDoInterno(parcial);
+      const suas = selecionarMinhas(trabalhoParcial.tarefas, await listarSubtarefasAtribuidas(parcial), { ...filtros, tipo: "subtarefas" }, 7, trabalhoParcial.esperas);
+      expect(suas.visiveis).toMatchObject([{ item: { tipo: "subtarefa", subtarefa: { id: sub.id } }, motivo: "confirmacao", situacao: "atrasado" }]);
+      expect((await selecionarEquipe(internoAlheio, filtros)).visiveis).toEqual([]);
+    } finally {
+      await ownerDb.solicitacaoConclusao.delete({ where: { id: pedido.id } });
+      await ownerDb.subtarefa.delete({ where: { id: sub.id } });
+      await ownerDb.tarefa.deleteMany({ where: { id: { in: [colegaEmEspera.id, minhaEmEspera.id] } } });
+      await ownerDb.usuario.delete({ where: { id: parcial.usuarioId } });
+    }
   });
 
   it("não entrega campo financeiro, e-mail, telefone nem documento de ninguém", async () => {
@@ -136,9 +191,8 @@ describe("aba Da equipe: o que o interno lê dos projetos dele", () => {
   });
 
   it("a contagem da aba é a mesma da seleção sem filtros, sem carregar a lista", async () => {
-    const semFiltros = { busca: "", clienteId: "", projetoId: "", tipo: "todos", responsavel: undefined, situacao: "todos", mostrarConcluidas: false } as const;
     for (const ctx of [interno, internoAlheio, colega]) {
-      const esperado = selecionarItensDaEquipe(await listarItensDaEquipe(ctx), semFiltros, 7).visiveis.length;
+      const esperado = (await selecionarEquipe(ctx)).visiveis.length;
       expect(await contarItensDaEquipeAbertos(ctx)).toBe(esperado);
     }
     // A tarefa concluída fica fora da contagem, como na lista sem "Mostrar concluídas".

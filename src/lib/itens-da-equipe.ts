@@ -6,6 +6,8 @@
  * financeiro, proposta, laudo, e-mail ou telefone entra aqui: os `select` abaixo são explícitos.
  */
 import { correspondeABusca } from "@/lib/busca-lista";
+import { estaEmEspera, motivoDaEspera, ordemDaEspera, type EsperasDoInterno } from "@/lib/aguardando-outras-pessoas";
+import { tarefaEmAberto } from "@/lib/lista-meus-projetos";
 import { interpretarResponsavel } from "@/lib/filtro-responsavel";
 import { codigoSubtarefa, codigoTarefa } from "@/lib/identificadores-hierarquicos";
 import { situacaoDoItem } from "@/lib/lista-tarefas";
@@ -58,14 +60,11 @@ export function papelNaEquipe(responsavel: ResponsavelDoItem): string {
   return responsavel.valor.startsWith("pessoa:") ? "Sem acesso ao sistema" : "Equipe Múltiplus";
 }
 
-/** Conferir comprovante: o item está em conferência e quem o responde é colaborador externo (a decisão é do interno do projeto). */
-export function podeConferirNaEquipe(item: { emConferenciaDesde: Date | null; responsaveis: readonly ResponsavelDoItem[] }): boolean {
-  return item.emConferenciaDesde !== null && item.responsaveis.some((responsavel) => responsavel.externo);
-}
-
 const projetoDoItem = {
   select: { id: true, nome: true, numeroLocal: true, cliente: { select: { id: true, razaoSocial: true, numeroIdentificacao: true } } },
 } as const;
+
+const pedidoDaEquipe = { ...PEDIDO_PENDENTE_PARA_PRAZO, select: { ...PEDIDO_PENDENTE_PARA_PRAZO.select, id: true } } as const;
 
 /** Agrupa as linhas de `responsaveis_da_equipe` por item numa passada só, mantendo a ordem em que a função as devolveu. */
 export function agruparContasPorItem(contas: readonly LinhaResponsavel[]): Map<string, LinhaResponsavel[]> {
@@ -97,7 +96,7 @@ export async function listarItensDaEquipe(ctx: ContextoUsuario, opcoes: { projet
         comprovanteExigido: true,
         responsavel: { select: { id: true, nome: true } },
         projeto: projetoDoItem,
-        solicitacoesConclusao: PEDIDO_PENDENTE_PARA_PRAZO,
+        solicitacoesConclusao: pedidoDaEquipe,
         subtarefas: {
           where: { ativo: true },
           select: {
@@ -108,7 +107,7 @@ export async function listarItensDaEquipe(ctx: ContextoUsuario, opcoes: { projet
             status: true,
             comprovanteExigido: true,
             atribuidoA: { select: { id: true, nome: true } },
-            solicitacoesConclusao: PEDIDO_PENDENTE_PARA_PRAZO,
+            solicitacoesConclusao: pedidoDaEquipe,
           },
         },
       },
@@ -139,7 +138,8 @@ export async function listarItensDaEquipe(ctx: ContextoUsuario, opcoes: { projet
         responsaveis: daTarefa,
         periodicidade: tarefa.periodicidade,
         progresso: tarefa.subtarefas.length > 0 ? { concluidas: tarefa.subtarefas.filter((s) => s.status === "CONCLUIDO").length, total: tarefa.subtarefas.length } : null,
-        pedidoPendente: tarefa.solicitacoesConclusao.length > 0,
+        pedidoId: tarefa.solicitacoesConclusao[0]?.id,
+        tarefaMaeAberta: true,
         // Concluir só no item em que quem olha é o responsável, como na aba "Minhas"; o banco confere de novo ao pedir.
         acao: acaoDaLinha({ tipo: "tarefa", meu: daTarefa.some((r) => r.voce), status: tarefa.status, ativo: true, comprovanteExigido: tarefa.comprovanteExigido, pedidoPendente: tarefa.solicitacoesConclusao.length > 0 }),
       };
@@ -162,7 +162,8 @@ export async function listarItensDaEquipe(ctx: ContextoUsuario, opcoes: { projet
         responsaveis,
         periodicidade: null as typeof tarefa.periodicidade,
         progresso: null as { concluidas: number; total: number } | null,
-        pedidoPendente: sub.solicitacoesConclusao.length > 0,
+        pedidoId: sub.solicitacoesConclusao[0]?.id,
+        tarefaMaeAberta: tarefaEmAberto({ ativo: true, status: tarefa.status }),
         acao: acaoDaLinha({ tipo: "subtarefa", meu: responsaveis.some((r) => r.voce), status: sub.status, ativo: true, comprovanteExigido: sub.comprovanteExigido, pedidoPendente: sub.solicitacoesConclusao.length > 0 }),
         };
       });
@@ -202,14 +203,15 @@ export type ParametrosSelecaoEquipe = {
   responsavel: string | string[] | undefined;
   situacao: FiltroSituacao;
   mostrarConcluidas: boolean;
+  soAguardando: boolean;
 };
 
 /**
  * Seleção da aba "Da equipe": busca, cliente, projeto, responsável, tipo e situação do prazo sobre os itens que a consulta já
  * entregou. É lógica pura: a tela e o PDF chamam esta mesma função, então a exportação traz exatamente a lista que a tela mostra.
  */
-export function selecionarItensDaEquipe(todos: readonly ItemDaEquipe[], parametros: ParametrosSelecaoEquipe, diasAmareloAte: number) {
-  const { busca, clienteId, projetoId, tipo, responsavel, situacao, mostrarConcluidas } = parametros;
+export function selecionarItensDaEquipe(todos: readonly ItemDaEquipe[], parametros: ParametrosSelecaoEquipe, diasAmareloAte: number, esperas: EsperasDoInterno) {
+  const { busca, clienteId, projetoId, tipo, responsavel, situacao, mostrarConcluidas, soAguardando } = parametros;
   const filtroResponsavel = interpretarResponsavel(responsavel);
   const clientes = [...new Map(todos.map((i) => [i.cliente.id, i.cliente.razaoSocial])).entries()]
     .map(([id, razaoSocial]) => ({ id, razaoSocial }))
@@ -227,18 +229,24 @@ export function selecionarItensDaEquipe(todos: readonly ItemDaEquipe[], parametr
       || (filtroResponsavel.tipo === "sem" ? item.responsaveis.length === 0
         : filtroResponsavel.tipo === "invalido" ? false
           : item.responsaveis.some((r) => r.valor === `${filtroResponsavel.tipo}:${filtroResponsavel.id}`))));
-  const contagemTipo = {
-    todos: daSelecao.length,
-    tarefas: daSelecao.filter((i) => i.tipo === "tarefa").length,
-    subtarefas: daSelecao.filter((i) => i.tipo === "subtarefa").length,
-  };
-  const comSituacao = daSelecao
-    .filter((item) => tipoNaLista(item.tipo, tipo))
-    .map((item) => ({ item, situacao: situacaoDoItem({ prazo: item.prazo, status: item.status, ativo: true, emConferenciaDesde: item.emConferenciaDesde }, diasAmareloAte) }))
+  const linhas = daSelecao
+    .map((item) => ({
+      item,
+      motivo: item.tarefaMaeAberta ? (esperas.porItem.get(item.chave) ?? motivoDaEspera({
+        ...item, ativo: true, podeConferir: item.pedidoId !== undefined && esperas.pedidosQueEuConfiro.has(item.pedidoId),
+      })) : undefined,
+      situacao: situacaoDoItem({ prazo: item.prazo, status: item.status, ativo: true, emConferenciaDesde: item.emConferenciaDesde }, diasAmareloAte),
+    }))
     // Concluídas e canceladas só aparecem com "Mostrar concluídas e canceladas".
     .filter(({ situacao: situacaoDoItemAtual }) => mostrarConcluidas || situacaoDoItemAtual !== "fechado");
-  const contagens = contarSituacoes(comSituacao.map(({ situacao: s }) => s));
-  const visiveis = (situacao === "todos" ? comSituacao : comSituacao.filter(({ situacao: s }) => s === situacao))
-    .sort((a, b) => Number(a.situacao === "fechado") - Number(b.situacao === "fechado"));
-  return { clientes, projetos, responsaveis, contagemTipo, contagens, visiveis };
+  const bateComPrazo = (linha: (typeof linhas)[number]) => situacao === "todos" || linha.situacao === situacao;
+  const totalAguardando = linhas.filter((linha) => tipoNaLista(linha.item.tipo, tipo) && bateComPrazo(linha) && estaEmEspera(linha.motivo)).length;
+  const daEspera = soAguardando ? linhas.filter((linha) => estaEmEspera(linha.motivo)) : linhas;
+  const contagemTipo = { todos: daEspera.length, tarefas: daEspera.filter(({ item }) => item.tipo === "tarefa").length, subtarefas: daEspera.filter(({ item }) => item.tipo === "subtarefa").length };
+  const itens = daEspera.filter(({ item }) => tipoNaLista(item.tipo, tipo));
+  const contagens = contarSituacoes(itens.map(({ situacao: s }) => s));
+  const visiveis = itens.filter(bateComPrazo).sort((a, b) =>
+    ordemDaEspera(a.situacao, a.motivo) - ordemDaEspera(b.situacao, b.motivo)
+    || (a.item.prazo?.getTime() ?? Infinity) - (b.item.prazo?.getTime() ?? Infinity));
+  return { clientes, projetos, responsaveis, totalAguardando, contagemTipo, contagens, visiveis };
 }

@@ -18,7 +18,7 @@ import { dataDeHojeEmSaoPaulo } from "@/lib/datas";
 import { contarMinhasPendencias } from "@/lib/lista-meus-projetos";
 import { calcularProximaOcorrencia, calcularPercentualConclusaoPorContagem, calcularPercentualEmDia, dataDaSerieDaOcorrencia, indexarMaterializadas, projetarOcorrenciasFuturas, type ContagemParaConclusao, type IndicadorConclusao, type TarefaParaProjecao } from "@/lib/regras-projetos-tarefas";
 import { definirAtivo } from "@/lib/desativacao";
-import { aguardaOutrasPessoas } from "@/lib/aguardando-outras-pessoas";
+import { mapearEsperasDoInterno } from "@/lib/aguardando-outras-pessoas";
 import { emConferenciaDesde, PEDIDO_PENDENTE_PARA_PRAZO, SEM_CONFERENCIA_EM_ANDAMENTO } from "@/lib/prazo-em-conferencia";
 import { situacaoDaTarefaDoColaborador, situacaoDoEnvio } from "@/lib/comprovantes-arquivos";
 import { dispararNotificacaoAtribuicaoRecebida } from "@/lib/notificacoes";
@@ -990,6 +990,7 @@ export async function listarTarefasAtribuidas(ctx: ContextoUsuario) {
             ativo: true,
             atribuidoAId: true,
             atribuidoAUsuarioId: true,
+            atribuidoA: { select: { nome: true } },
             solicitacoesConclusao: { orderBy: { solicitadoEm: "desc" }, take: 1, select: { id: true, status: true, comentarioDecisao: true, solicitadoEm: true, quantidadeArquivos: true } },
           },
         },
@@ -1024,7 +1025,7 @@ export async function listarTarefasAtribuidas(ctx: ContextoUsuario) {
           ultimaSolicitacao: sub.solicitacoesConclusao[0] ?? null,
         })),
       );
-      return { ...doColaborador, meu, aguardandoOutras: aguardaOutrasPessoas(doColaborador, eu), situacaoEnvio: situacao, motivoDevolucao };
+      return { ...doColaborador, meu, situacaoEnvio: situacao, motivoDevolucao };
     });
   });
 }
@@ -1069,6 +1070,13 @@ export async function listarSubtarefasAtribuidas(ctx: ContextoUsuario) {
       emConferenciaDesde: emConferenciaDesde(solicitacoesConclusao),
     }));
   });
+}
+
+/** Um mesmo conjunto de esperas para o Painel, os cartões de projeto, Minhas tarefas e seu PDF. */
+export async function carregarTrabalhoDoInterno(ctx: ContextoUsuario) {
+  const [tarefas, conferencias] = await Promise.all([listarTarefasAtribuidas(ctx), listarConferenciasDoInterno(ctx)]);
+  const esperas = mapearEsperasDoInterno(tarefas, new Set(conferencias.map((pedido) => pedido.id)));
+  return { tarefas, conferencias, esperas };
 }
 
 /** Busca detalhe da tarefa e calcula capacidades específicas do colaborador atual. */
@@ -1866,8 +1874,19 @@ export async function listarConferenciasDoInterno(ctx: ContextoUsuario, projetoI
   if (ctx.perfil !== "ADMIN_INTERNO") return [];
   return comContextoDeUsuario(ctx, async (tx) => {
     const projeto = { select: { id: true, nome: true, cliente: { select: { razaoSocial: true } } } } as const;
+    const tarefaAberta = {
+      ativo: true, status: { notIn: [StatusTarefa.CONCLUIDO, StatusTarefa.CANCELADO] },
+      projetoId, projeto: { ativo: true, cliente: { ativo: true } },
+    };
     const pendentes = await tx.solicitacaoConclusao.findMany({
-      where: { status: StatusSolicitacaoConclusao.PENDENTE, ...(projetoId && { OR: [{ tarefa: { projetoId } }, { subtarefa: { tarefa: { projetoId } } }] }) },
+      where: {
+        status: StatusSolicitacaoConclusao.PENDENTE,
+        quantidadeArquivos: { gt: 0 },
+        OR: [
+          { tarefa: tarefaAberta },
+          { subtarefa: { ativo: true, status: { in: [StatusSubtarefa.A_INICIAR, StatusSubtarefa.EM_ANDAMENTO] }, tarefa: tarefaAberta } },
+        ],
+      },
       orderBy: { solicitadoEm: "asc" },
       select: {
         id: true, solicitadoPorNome: true, solicitadoEm: true, quantidadeArquivos: true, subtarefaId: true,

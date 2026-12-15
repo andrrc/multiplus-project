@@ -18,7 +18,7 @@ import { interpretarOrdemMeusProjetos, interpretarSituacaoMeusProjetos, preparar
 import { interpretarAba, interpretarTipoLista } from "@/lib/minhas-tarefas-lista";
 import { selecionarMinhas } from "@/lib/minhas-tarefas-selecao";
 import type { ContextoUsuario } from "@/lib/prisma-app";
-import { buscarProjetoAtribuido, carregarAgendaColaborador, listarProjetosAtribuidos, listarSubtarefasAtribuidas, listarTarefasAtribuidas } from "@/lib/projetos-tarefas";
+import { buscarProjetoAtribuido, carregarAgendaColaborador, carregarTrabalhoDoInterno, listarProjetosAtribuidos, listarSubtarefasAtribuidas } from "@/lib/projetos-tarefas";
 import { calcularPercentualConclusao } from "@/lib/regras-projetos-tarefas";
 import { buscarLimitesSemaforo } from "@/lib/semaforo";
 import { interpretarSituacao, rotulosSituacao } from "@/lib/situacao-prazo";
@@ -57,14 +57,18 @@ async function exportarMinhasTarefas(ctx: ContextoUsuario, params: URLSearchPara
   const tipo = interpretarTipoLista(valorUnico(params, "tipo"));
   const situacao = interpretarSituacao(valorUnico(params, "situacao"));
   const mostrarConcluidas = valorUnico(params, "todos") === "1";
-  const limites = await buscarLimitesSemaforo(ctx);
+  const soAguardando = valorUnico(params, "aguardando") === "1";
+  const [limites, { tarefas, esperas }, itensDaEquipe, subtarefas] = await Promise.all([
+    buscarLimitesSemaforo(ctx), carregarTrabalhoDoInterno(ctx),
+    aba === "equipe" ? listarItensDaEquipe(ctx) : [],
+    aba === "minhas" ? listarSubtarefasAtribuidas(ctx) : [],
+  ]);
   const rotuloSituacao = situacao === "todos" ? undefined : rotulosSituacao(limites.diasAmareloAte).find(([valor]) => valor === situacao)?.[1];
   const rotuloTipo = tipo === "tarefas" ? "Só tarefas" : tipo === "subtarefas" ? "Só subtarefas" : "Tarefas e subtarefas";
 
   if (aba === "equipe") {
     const responsavel = valorUnico(params, "responsavel");
-    const todos = await listarItensDaEquipe(ctx);
-    const selecao = selecionarItensDaEquipe(todos, { busca, clienteId, projetoId, tipo, responsavel, situacao, mostrarConcluidas }, limites.diasAmareloAte);
+    const selecao = selecionarItensDaEquipe(itensDaEquipe, { busca, clienteId, projetoId, tipo, responsavel, situacao, soAguardando, mostrarConcluidas }, limites.diasAmareloAte, esperas);
     const nomeResponsavel = !responsavel ? "Todos"
       : responsavel === "sem" ? "Sem responsável"
         : (selecao.responsaveis.find((r) => r.valor === responsavel)?.nome ?? "Sem correspondência");
@@ -75,6 +79,7 @@ async function exportarMinhasTarefas(ctx: ContextoUsuario, params: URLSearchPara
       `Responsável: ${nomeResponsavel}`,
       `Itens: ${rotuloTipo}`,
       `Situação: ${mostrarConcluidas ? "Todas" : "Pendentes"}`,
+      ...(soAguardando ? ["Só aguardando outras pessoas"] : []),
       ...(rotuloSituacao ? [`Situação do prazo: ${rotuloSituacao}`] : []),
       textoDaBusca(busca),
     ].join("  ·  ");
@@ -90,9 +95,7 @@ async function exportarMinhasTarefas(ctx: ContextoUsuario, params: URLSearchPara
     return gerarBufferPdf("Minhas tarefas · Da equipe", plural(linhas.length, "item", "itens"), resumo, COLUNAS_EQUIPE, LARGURAS_EQUIPE, linhas);
   }
 
-  const [tarefas, subtarefas] = await Promise.all([listarTarefasAtribuidas(ctx), listarSubtarefasAtribuidas(ctx)]);
-  const soAguardando = valorUnico(params, "aguardando") === "1";
-  const selecao = selecionarMinhas(tarefas, subtarefas, { busca, clienteId, projetoId, tipo, situacao, soAguardando, mostrarConcluidas }, limites.diasAmareloAte);
+  const selecao = selecionarMinhas(tarefas, subtarefas, { busca, clienteId, projetoId, tipo, situacao, soAguardando, mostrarConcluidas }, limites.diasAmareloAte, esperas);
   const resumo = [
     "Aba: Minhas",
     `Cliente: ${rotuloDe(clienteId, selecao.clientes.map((c) => ({ id: c.id, nome: c.razaoSocial })), "Todos")}`,

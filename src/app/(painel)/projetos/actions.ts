@@ -4,6 +4,7 @@
  */
 
 import { revalidatePath } from "next/cache";
+import { revalidarTrabalhoDoInterno } from "../minhas-tarefas/revalidar-trabalho";
 import { EventoNotificacao, Periodicidade, Prisma, StatusProjeto, StatusSubtarefa, StatusTarefa } from "@prisma/client";
 import { redirect } from "next/navigation";
 import { obterContexto } from "@/server/auth/contexto";
@@ -287,6 +288,7 @@ export async function alterarStatusTarefaAction(tarefaId: string, formData: Form
   revalidatePath(`/projetos/${tarefa.projetoId}`);
   revalidatePath("/tarefas");
   revalidatePath("/subtarefas");
+  revalidarTrabalhoDoInterno();
 }
 
 export async function atualizarTarefaERedirecionarAction(tarefaId: string, formData: FormData) {
@@ -314,6 +316,7 @@ export async function criarSubtarefaAction(formData: FormData) {
   revalidatePath(`/tarefas/${subtarefa.tarefaId}`);
   revalidatePath(`/minhas-tarefas/${subtarefa.tarefaId}`);
   revalidatePath("/subtarefas");
+  revalidarTrabalhoDoInterno();
   return subtarefa;
 }
 
@@ -517,7 +520,7 @@ async function concluirTarefaComObservacao(tarefaId: string, observacao: string 
   revalidatePath(`/minhas-tarefas/${tarefaId}`);
   revalidatePath("/notificacoes");
   revalidatePath("/subtarefas");
-  revalidatePath("/painel");
+  revalidarTrabalhoDoInterno();
 }
 
 export async function concluirTarefaFormAction(tarefaId: string, formData?: FormData): Promise<void> {
@@ -536,7 +539,7 @@ async function concluirSubtarefaComObservacao(subtarefaId: string, observacao: s
   revalidatePath(`/minhas-tarefas/${resultado.tarefaId}`);
   revalidatePath("/notificacoes");
   revalidatePath("/subtarefas");
-  revalidatePath("/painel");
+  revalidarTrabalhoDoInterno();
 }
 
 export async function atualizarStatusSubtarefaAction(subtarefaId: string, formData: FormData) {
@@ -560,6 +563,7 @@ export async function atualizarStatusSubtarefaAction(subtarefaId: string, formDa
   revalidatePath(`/minhas-tarefas/${subtarefa.tarefaId}`);
   revalidatePath("/notificacoes");
   revalidatePath("/subtarefas");
+  revalidarTrabalhoDoInterno();
 }
 
 async function avisarResultadoConclusao(
@@ -602,7 +606,7 @@ export async function decidirSolicitacaoConclusaoFormAction(solicitacaoId: strin
   revalidatePath(`/minhas-tarefas/${decisao.tarefaId}`);
   revalidatePath("/tarefas");
   revalidatePath(`/projetos/${decisao.projetoId}`);
-  revalidatePath("/painel");
+  revalidarTrabalhoDoInterno();
 }
 
 export async function cancelarSolicitacaoConclusaoFormAction(solicitacaoId: string): Promise<void> {
@@ -610,6 +614,7 @@ export async function cancelarSolicitacaoConclusaoFormAction(solicitacaoId: stri
   const solicitacao = await cancelarSolicitacaoConclusao(ctx, solicitacaoId);
   revalidatePath("/subtarefas");
   revalidatePath("/notificacoes");
+  revalidarTrabalhoDoInterno();
   if (solicitacao.tarefaId) {
     revalidatePath(`/minhas-tarefas/${solicitacao.tarefaId}`);
     revalidatePath(`/tarefas/${solicitacao.tarefaId}`);

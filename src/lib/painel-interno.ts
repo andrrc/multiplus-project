@@ -6,7 +6,7 @@
 import { calcularDiasRestantes, dataDeHojeEmSaoPaulo } from "@/lib/datas";
 import { acaoDaLinha, type AcaoDaLinha } from "@/lib/minhas-tarefas-lista";
 import type { SubtarefaMinha, TarefaMinha } from "@/lib/minhas-tarefas-selecao";
-import { subtarefaAberta } from "@/lib/situacao-subtarefa";
+import { estaEmEspera, rotulosDaEspera, type EsperasDoInterno } from "@/lib/aguardando-outras-pessoas";
 
 export type ItemFazerAgora = {
   chave: string;
@@ -47,13 +47,13 @@ export function interpretarDiaDaSemana(valor: string | string[] | undefined, ago
  * aguarda outras pessoas (vai para "Aguardando outras pessoas") e o item com pedido de conclusão pendente, que já está com a
  * administração ou com quem confere. Tarefa em que ele não é o responsável também não entra: não é dele fazer.
  */
-export function itensFazerAgora(tarefas: readonly TarefaMinha[], subtarefas: readonly SubtarefaMinha[], agora: Date = new Date()): ItemFazerAgora[] {
+export function itensFazerAgora(tarefas: readonly TarefaMinha[], subtarefas: readonly SubtarefaMinha[], esperas: EsperasDoInterno, agora: Date = new Date()): ItemFazerAgora[] {
   const dias = (prazo: Date | null) => (prazo ? calcularDiasRestantes(prazo, agora) : null);
   const itens: ItemFazerAgora[] = [];
   for (const t of tarefas) {
     const pedidoPendente = t.solicitacoesConclusao.length > 0;
     const acao = acaoDaLinha({ tipo: "tarefa", meu: t.meu, status: t.status, ativo: t.ativo, comprovanteExigido: t.comprovanteExigido, pedidoPendente });
-    if (!t.meu || t.aguardandoOutras || pedidoPendente || acao === null) continue;
+    if (!t.meu || esperas.porItem.has(`tarefa:${t.id}`) || esperas.dependencias.has(t.id) || acao === null) continue;
     itens.push({
       chave: `tarefa:${t.id}`, tipo: "Tarefa", id: t.id, tarefaId: t.id, titulo: t.nome, href: `/minhas-tarefas/${t.id}`,
       contexto: `${t.projeto.cliente.razaoSocial} · ${t.projeto.nome}`, projetoId: t.projeto.id,
@@ -128,8 +128,7 @@ export function semanaDoPainel(itens: readonly Pick<ItemFazerAgora, "dias">[], d
   });
 }
 
-/** Quantos itens dele (de "Fazer agora") estão abertos em cada projeto. */
-export function itensAbertosPorProjeto(itens: readonly Pick<ItemFazerAgora, "projetoId">[]): Map<string, number> {
+export function contarEsperasPorProjeto(itens: readonly ItemAguardando[]): Map<string, number> {
   const contagem = new Map<string, number>();
   for (const item of itens) contagem.set(item.projetoId, (contagem.get(item.projetoId) ?? 0) + 1);
   return contagem;
@@ -140,6 +139,7 @@ export type ItemAguardando = {
   tipo: "Tarefa" | "Subtarefa";
   titulo: string;
   href: string;
+  projetoId: string;
   contexto: string;
   /** Com quem o item está: o nome do responsável ou "Administração" (confirmação da conclusão). */
   quem: string;
@@ -154,41 +154,41 @@ export type ItemAguardando = {
 export type ResponsavelDaSubtarefa = { nome: string; externo: boolean };
 
 /**
- * "Aguardando outras pessoas": nas tarefas dele que não andam só por ele (a mesma regra do cartão e de Minhas tarefas), o que
- * está com outra pessoa. O pedido de conclusão pendente fica com a administração; a subtarefa aberta de outra pessoa fica com
- * ela, com "Cobrar" quando ela tem conta. O pedido que ele mesmo confere não entra: já está em "Comprovantes para conferir".
+ * Uma linha por item que está em espera no trabalho do interno. Os motivos vêm da regra compartilhada com as listas.
  */
 export function itensAguardando(
   tarefas: readonly TarefaMinha[],
   responsaveis: ReadonlyMap<string, ResponsavelDaSubtarefa>,
-  pedidosQueEuConfiro: ReadonlySet<string>,
+  esperas: EsperasDoInterno,
 ): ItemAguardando[] {
-  const itens: ItemAguardando[] = [];
+  const itens = new Map<string, ItemAguardando>();
   for (const t of tarefas) {
-    if (!t.aguardandoOutras || !t.ativo || t.status === "CONCLUIDO" || t.status === "CANCELADO") continue;
     const contexto = `${t.projeto.cliente.razaoSocial} · ${t.projeto.nome}`;
     const pedidoDaTarefa = t.solicitacoesConclusao[0];
-    if (pedidoDaTarefa && !pedidosQueEuConfiro.has(pedidoDaTarefa.id)) {
-      itens.push({
-        chave: `tarefa:${t.id}`, tipo: "Tarefa", titulo: t.nome, href: `/minhas-tarefas/${t.id}`, contexto,
-        quem: "Administração", papel: "Confirmação da conclusão", prazo: null, enviadoEm: pedidoDaTarefa.solicitadoEm, cobrar: null,
+    const chave = `tarefa:${t.id}`;
+    const motivo = esperas.porItem.get(chave);
+    if (motivo && estaEmEspera(motivo)) {
+      const quem = motivo === "confirmacao" ? "Administração" : motivo === "cliente" ? t.projeto.cliente.razaoSocial : "Órgão ambiental";
+      itens.set(chave, {
+        chave, tipo: "Tarefa", titulo: t.nome, href: `/minhas-tarefas/${t.id}`, contexto, projetoId: t.projeto.id,
+        quem, papel: motivo === "confirmacao" ? "Confirmação da conclusão" : rotulosDaEspera[motivo],
+        prazo: pedidoDaTarefa && t.emConferenciaDesde ? null : t.prazo, enviadoEm: pedidoDaTarefa?.solicitadoEm ?? null, cobrar: null,
       });
     }
     for (const s of t.subtarefas) {
-      if (!s.ativo) continue;
-      const base = { chave: `subtarefa:${s.id}`, tipo: "Subtarefa" as const, titulo: s.titulo, href: `/minhas-tarefas/${t.id}?subtarefa=${s.id}#subtarefa-${s.id}`, contexto: `${t.projeto.cliente.razaoSocial} · ${t.nome}` };
+      const chave = `subtarefa:${s.id}`;
+      const motivo = esperas.porItem.get(chave);
+      if (!estaEmEspera(motivo)) continue;
+      const base = { chave, tipo: "Subtarefa" as const, titulo: s.titulo, href: `/minhas-tarefas/${t.id}?subtarefa=${s.id}#subtarefa-${s.id}`, contexto: `${t.projeto.cliente.razaoSocial} · ${t.nome}`, projetoId: t.projeto.id };
       const pedido = s.solicitacoesConclusao[0];
-      if (pedido) {
-        if (pedidosQueEuConfiro.has(pedido.id)) continue;
-        itens.push({ ...base, quem: "Administração", papel: "Confirmação da conclusão", prazo: null, enviadoEm: pedido.solicitadoEm, cobrar: null });
+      if (motivo === "confirmacao") {
+        itens.set(chave, { ...base, quem: "Administração", papel: "Confirmação da conclusão", prazo: s.emConferenciaDesde ? null : s.prazo, enviadoEm: pedido?.solicitadoEm ?? null, cobrar: null });
         continue;
       }
-      const comOutraPessoa = !s.minha && (s.atribuidoAUsuarioId !== null || s.atribuidoAId !== null);
-      if (!comOutraPessoa || !subtarefaAberta(s.status)) continue;
       const responsavel = responsaveis.get(s.id);
-      itens.push({
+      itens.set(chave, {
         ...base,
-        quem: responsavel?.nome ?? "Outra pessoa",
+        quem: responsavel?.nome ?? s.atribuidoA?.nome ?? "Outra pessoa",
         papel: responsavel ? (responsavel.externo ? "Colaborador externo" : "Equipe Múltiplus") : "Responsável pela subtarefa",
         prazo: s.prazo, enviadoEm: null,
         cobrar: responsavel ? { tarefaId: t.id, itemId: s.id } : null,
@@ -196,7 +196,7 @@ export function itensAguardando(
     }
   }
   // Primeiro o que tem prazo, do mais antigo; depois as confirmações, da mais antiga.
-  return itens.sort((a, b) => {
+  return [...itens.values()].sort((a, b) => {
     if (a.prazo && b.prazo) return a.prazo.getTime() - b.prazo.getTime();
     if (a.prazo || b.prazo) return a.prazo ? -1 : 1;
     return (a.enviadoEm?.getTime() ?? 0) - (b.enviadoEm?.getTime() ?? 0);

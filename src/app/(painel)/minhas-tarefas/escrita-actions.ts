@@ -8,6 +8,7 @@ import { redirect } from "next/navigation";
 import { obterContexto } from "@/server/auth/contexto";
 import { alterarStatusDoInterno, cancelarItemDoInterno, criarTarefaDoInterno, duplicarTarefaDoInterno, editarSubtarefaDoInterno, editarTarefaDoInterno } from "@/lib/escrita-do-interno";
 import { comecarSubtarefa } from "@/lib/comecar-subtarefa";
+import { revalidarTrabalhoDoInterno } from "./revalidar-trabalho";
 
 const texto = (formData: FormData, campo: string) => String(formData.get(campo) ?? "").trim();
 
@@ -35,8 +36,7 @@ export async function criarTarefaDoInternoAction(formData: FormData): Promise<vo
     status: texto(formData, "status") || null,
     ...responsavelDoFormulario(formData),
   });
-  revalidatePath("/minhas-tarefas");
-  revalidatePath("/meus-projetos");
+  revalidarTrabalhoDoInterno();
   revalidatePath(`/meus-projetos/${tarefa.projetoId}`);
   redirect(`/minhas-tarefas/${tarefa.id}`);
 }
@@ -48,8 +48,7 @@ export async function duplicarTarefaDoInternoAction(tarefaId: string, formData: 
     prazo: prazoObrigatorio(formData),
     ...responsavelDoFormulario(formData),
   });
-  revalidatePath("/minhas-tarefas");
-  revalidatePath("/meus-projetos");
+  revalidarTrabalhoDoInterno();
   revalidatePath(`/meus-projetos/${tarefa.projetoId}`);
   redirect(`/minhas-tarefas/${tarefa.id}`);
 }
@@ -62,9 +61,8 @@ export async function editarTarefaDoInternoAction(tarefaId: string, formData: Fo
     prazo: prazoObrigatorio(formData),
     ...responsavelDoFormulario(formData),
   });
-  revalidatePath("/minhas-tarefas");
+  revalidarTrabalhoDoInterno();
   revalidatePath(`/minhas-tarefas/${tarefaId}`);
-  revalidatePath("/meus-projetos");
   redirect(`/minhas-tarefas/${tarefaId}`);
 }
 
@@ -72,19 +70,17 @@ export async function editarTarefaDoInternoAction(tarefaId: string, formData: Fo
 export async function comecarSubtarefaAction(subtarefaId: string): Promise<void> {
   const ctx = await obterContexto();
   const { tarefaId } = await comecarSubtarefa(ctx, subtarefaId);
-  revalidatePath("/minhas-tarefas");
+  revalidarTrabalhoDoInterno();
   revalidatePath(`/minhas-tarefas/${tarefaId}`);
   revalidatePath(`/tarefas/${tarefaId}`);
   revalidatePath("/subtarefas");
-  revalidatePath("/meus-projetos");
 }
 
 export async function alterarStatusDoInternoAction(tarefaId: string, formData: FormData): Promise<void> {
   const ctx = await obterContexto();
   await alterarStatusDoInterno(ctx, tarefaId, texto(formData, "status"));
-  revalidatePath("/minhas-tarefas");
+  revalidarTrabalhoDoInterno();
   revalidatePath(`/minhas-tarefas/${tarefaId}`);
-  revalidatePath("/meus-projetos");
 }
 
 export async function editarSubtarefaDoInternoAction(subtarefaId: string, formData: FormData): Promise<void> {
@@ -98,7 +94,7 @@ export async function editarSubtarefaDoInternoAction(subtarefaId: string, formDa
     atribuidoAId: responsavel.responsavelId,
     atribuidoAUsuarioId: responsavel.responsavelUsuarioId,
   });
-  revalidatePath("/minhas-tarefas");
+  revalidarTrabalhoDoInterno();
   revalidatePath(`/minhas-tarefas/${tarefaId}`);
   redirect(`/minhas-tarefas/${tarefaId}?subtarefa=${subtarefaId}`);
 }
@@ -106,16 +102,15 @@ export async function editarSubtarefaDoInternoAction(subtarefaId: string, formDa
 export async function cancelarTarefaDoInternoAction(tarefaId: string, formData: FormData): Promise<void> {
   const ctx = await obterContexto();
   await cancelarItemDoInterno(ctx, "TAREFA", tarefaId, texto(formData, "motivo"));
-  revalidatePath("/minhas-tarefas");
+  revalidarTrabalhoDoInterno();
   revalidatePath(`/minhas-tarefas/${tarefaId}`);
-  revalidatePath("/meus-projetos");
   redirect(`/minhas-tarefas/${tarefaId}`);
 }
 
 export async function cancelarSubtarefaDoInternoAction(subtarefaId: string, formData: FormData): Promise<void> {
   const ctx = await obterContexto();
   const { tarefaId } = await cancelarItemDoInterno(ctx, "SUBTAREFA", subtarefaId, texto(formData, "motivo"));
-  revalidatePath("/minhas-tarefas");
+  revalidarTrabalhoDoInterno();
   revalidatePath(`/minhas-tarefas/${tarefaId}`);
   redirect(`/minhas-tarefas/${tarefaId}`);
 }

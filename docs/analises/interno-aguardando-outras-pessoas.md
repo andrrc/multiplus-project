@@ -1,8 +1,8 @@
 # Aguardando outras pessoas no trabalho do colaborador interno
 
-**15/12/2026 · Aguardando aprovação.**
+**15/12/2026 · Aprovada e implementada.**
 
-O Painel já reúne pedidos de conclusão pendentes e subtarefas abertas com outra pessoa. A aba **Minhas** filtra as tarefas relacionadas a essas esperas, mas deixa todas as subtarefas fora do resultado. A aba **Da equipe** ainda não tem o filtro. O cartão **Meus projetos** do Painel diz “itens seus abertos” e usa a lista **Fazer agora**, que exclui parte desses itens. [Painel](../../src/lib/painel-interno.ts) · [Seleção de Minhas tarefas](../../src/lib/minhas-tarefas-selecao.ts)
+Antes desta entrega, o Painel reunia pedidos de conclusão pendentes e subtarefas abertas com outra pessoa. A aba **Minhas** filtrava apenas as tarefas relacionadas a essas esperas. A aba **Da equipe** ainda não tinha o filtro. O cartão **Meus projetos** do Painel dizia “itens seus abertos” e usava a lista **Fazer agora**, que excluía parte desses itens. [Painel](../../src/lib/painel-interno.ts) · [Seleção de Minhas tarefas](../../src/lib/minhas-tarefas-selecao.ts)
 
 ## 1. Quais itens estão em espera
 

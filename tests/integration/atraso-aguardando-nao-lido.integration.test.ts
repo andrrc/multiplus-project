@@ -4,7 +4,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { listarClientes, listarClientesContextuais } from "@/lib/clientes";
-import { listarTarefasAtribuidas } from "@/lib/projetos-tarefas";
+import { carregarTrabalhoDoInterno } from "@/lib/projetos-tarefas";
 import { marcarNotificacaoLida, marcarNotificacaoNaoLida } from "@/lib/notificacoes";
 import { ownerDb, limparFixtures, fecharConexoes } from "./setup/helpers";
 
@@ -112,15 +112,15 @@ describe("cliente com atraso", () => {
 
 describe("tarefa aguardando outras pessoas", () => {
   it("marca a tarefa com subtarefa em andamento de outra pessoa ou com pedido de conclusão pendente", async () => {
-    const tarefas = await listarTarefasAtribuidas(ctxInterno());
-    const por = Object.fromEntries(tarefas.map((t) => [t.nome, t.aguardandoOutras]));
+    const { tarefas, esperas } = await carregarTrabalhoDoInterno(ctxInterno());
+    const por = Object.fromEntries(tarefas.map((t) => [t.nome, esperas.dependencias.has(t.id) || esperas.porItem.has(`tarefa:${t.id}`)]));
     expect(por["Delegada"]).toBe(true);
     expect(por["Com pedido"]).toBe(true);
   });
 
   it("não marca a tarefa só dele, mesmo com subtarefa concluída de outra pessoa", async () => {
-    const tarefas = await listarTarefasAtribuidas(ctxInterno());
-    const por = Object.fromEntries(tarefas.map((t) => [t.nome, t.aguardandoOutras]));
+    const { tarefas, esperas } = await carregarTrabalhoDoInterno(ctxInterno());
+    const por = Object.fromEntries(tarefas.map((t) => [t.nome, esperas.dependencias.has(t.id) || esperas.porItem.has(`tarefa:${t.id}`)]));
     expect(por["Sozinha"]).toBe(false);
     expect(por["No prazo"]).toBe(false);
   });

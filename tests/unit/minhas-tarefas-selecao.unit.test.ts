@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { aguardaConfirmacao, selecionarMinhas, type ParametrosMinhas, type SubtarefaMinha } from "@/lib/minhas-tarefas-selecao";
+import { mapearEsperasDoInterno } from "@/lib/aguardando-outras-pessoas";
+import { selecionarMinhas as selecionar, type ParametrosMinhas, type SubtarefaMinha } from "@/lib/minhas-tarefas-selecao";
 import { papelNaEquipe } from "@/lib/itens-da-equipe";
 
 const projeto = { id: "p1", nome: "Projeto", numeroLocal: 1, cliente: { id: "c1", razaoSocial: "Cliente", numeroIdentificacao: 1 } };
@@ -12,7 +13,7 @@ const subtarefa = (titulo: string, prazo: string | null, extra: { status?: strin
 }) as unknown as SubtarefaMinha;
 
 const semFiltros: ParametrosMinhas = { busca: "", clienteId: "", projetoId: "", tipo: "todos", situacao: "todos", soAguardando: false };
-const titulos = (lista: ReturnType<typeof selecionarMinhas>["visiveis"]) => lista.map(({ item }) => (item.tipo === "subtarefa" ? item.subtarefa.titulo : item.tarefa.nome));
+const titulos = (lista: ReturnType<typeof selecionar>["visiveis"]) => lista.map(({ item }) => (item.tipo === "subtarefa" ? item.subtarefa.titulo : item.tarefa.nome));
 
 describe("lista Minhas de Minhas tarefas", () => {
   const itens = [
@@ -21,6 +22,11 @@ describe("lista Minhas de Minhas tarefas", () => {
     subtarefa("depois", "2030-01-05T00:00:00Z"),
     subtarefa("antes", "2030-01-03T00:00:00Z"),
   ];
+  const esperas = mapearEsperasDoInterno([{
+    id: "t1", ativo: true, status: "EM_ANDAMENTO", solicitacoesConclusao: [],
+    subtarefas: [{ id: "aguardando", ativo: true, status: "A_INICIAR", minha: true, atribuidoAId: null, atribuidoAUsuarioId: "eu", solicitacoesConclusao: [{ id: "pedido" }] }],
+  }], new Set());
+  const selecionarMinhas = (...args: [Parameters<typeof selecionar>[0], SubtarefaMinha[], ParametrosMinhas, number]) => selecionar(...args, esperas);
 
   it("esconde concluídas e canceladas, a menos que o filtro as mostre", () => {
     expect(titulos(selecionarMinhas([], itens, semFiltros, 3).visiveis)).not.toContain("concluida");
@@ -36,12 +42,13 @@ describe("lista Minhas de Minhas tarefas", () => {
     expect(selecionarMinhas([], itens, { ...semFiltros, mostrarConcluidas: true }, 3).contagens.todos).toBe(4);
   });
 
-  it("reconhece o pedido de conclusão pendente de subtarefa e de tarefa", () => {
-    expect(aguardaConfirmacao({ tipo: "subtarefa", subtarefa: itens[1], prazo: null })).toBe(true);
-    expect(aguardaConfirmacao({ tipo: "subtarefa", subtarefa: itens[2], prazo: null })).toBe(false);
-    const tarefa = (pedidos: number) => ({ solicitacoesConclusao: Array.from({ length: pedidos }, (_, i) => ({ id: `s${i}` })) }) as never;
-    expect(aguardaConfirmacao({ tipo: "tarefa", tarefa: tarefa(1), prazo: null })).toBe(true);
-    expect(aguardaConfirmacao({ tipo: "tarefa", tarefa: tarefa(0), prazo: null })).toBe(false);
+  it("combina a espera da subtarefa com o tipo e o prazo selecionados", () => {
+    const filtro = { ...semFiltros, soAguardando: true, tipo: "subtarefas" } as const;
+    const resultado = selecionarMinhas([], itens, filtro, 3);
+    expect(titulos(resultado.visiveis)).toEqual(["aguardando"]);
+    expect(resultado.totalAguardando).toBe(1);
+    expect(selecionarMinhas([], itens, { ...filtro, tipo: "tarefas" }, 3).totalAguardando).toBe(0);
+    expect(selecionarMinhas([], itens, { ...filtro, situacao: "sem" }, 3).totalAguardando).toBe(0);
   });
 });
 
