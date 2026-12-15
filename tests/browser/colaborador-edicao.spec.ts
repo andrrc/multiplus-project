@@ -126,7 +126,7 @@ test("o interno edita a tarefa e a subtarefa, troca o status e vê o histórico"
   await protocolado.click();
   await page.getByRole("menuitem", { name: "Concluir e enviar para confirmação" }).click();
   const dialogo = page.getByRole("dialog");
-  await expect(dialogo.getByText(/o prazo continua contando/)).toBeVisible();
+  await expect(dialogo.getByText(/O prazo continua contando enquanto o item aguarda confirmação\./)).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialogo).toHaveCount(0);
   await protocolado.click();
