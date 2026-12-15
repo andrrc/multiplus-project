@@ -105,7 +105,9 @@ o número dos dias do mês anterior e do seguinte, esmaecido, e um ícone nos it
 |---|---|---|
 | L1 | Itens com o mesmo projeto, nome e data são unificados na tela. | Duas tarefas distintas com o mesmo nome e prazo no mesmo projeto aparecem como uma só. |
 | L2 | A agenda mostra só tarefas. | Prazos de subtarefas não aparecem. |
-| L3 | O calendário segue o protótipo `09-agenda` só no visual (13/11/2026). | Faltam os prazos de subtarefas e de projeto, que dependem de dados e regras novos (as duas agendas; fica para análise). A hora da visita do protótipo não existe no sistema. O filtro por responsável e o "Exportar PDF" foram feitos em 18/11/2026 e a faixa de atrasados de meses anteriores, em 23/11/2026. A agenda do colaborador interno foi aberta em `/minha-agenda` (G4). |
+| L3 | A Agenda mostra a data de visita ou reunião. | A hora da visita do protótipo exige um campo no cadastro da tarefa. O prazo de projeto já está cadastrado e ainda precisa ser incluído como evento na Agenda. |
+
+A [análise de 15/12/2026 para a Agenda do colaborador interno](../analises/agenda-interno-prazos-e-visitas.md) reúne os ajustes de prazos, identidade das ocorrências, faixa de atrasados e hora de visita ou reunião. Aguarda aprovação.
 
 ## Histórico de alterações
 
