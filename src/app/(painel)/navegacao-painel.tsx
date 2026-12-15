@@ -18,6 +18,11 @@ const gruposEquipe = [
   { titulo: "Dia a dia", rotas: ["/painel", "/minha-agenda", "/minhas-tarefas", "/minhas-notificacoes"] },
   { titulo: "Trabalho", rotas: ["/meus-projetos", "/meus-clientes"] },
 ];
+const gruposInterno = [
+  { titulo: "Dia a dia", rotas: ["/painel", "/minha-agenda", "/minhas-notificacoes"] },
+  { titulo: "Trabalho", rotas: ["/meus-projetos", "/minhas-tarefas"] },
+  { titulo: "Consulta", rotas: ["/meus-clientes"] },
+];
 
 /** "Meu perfil" fica no rodapé do menu (ícone ao lado do nome), não na lista de itens. */
 const ROTAS_FORA_DA_LISTA = new Set(["/meu-perfil", "/busca"]);
@@ -83,7 +88,10 @@ export function NavegacaoPainel({ perfil, naoLidas = 0, linkDocumentos, tituloDo
   tituloDoCliente?: string | null;
 }) {
   const itens = menuDoPerfil(perfil).filter((item) => !ROTAS_FORA_DA_LISTA.has(item.href));
-  const grupos = perfil === "ADMIN" ? gruposAdmin : perfil === "CLIENTE" ? [{ titulo: tituloDoCliente || "Acompanhamento", rotas: ["/portal", "/portal/projetos", "/portal/relatorios"] }] : gruposEquipe;
+  const grupos = perfil === "ADMIN" ? gruposAdmin
+    : perfil === "ADMIN_INTERNO" ? gruposInterno
+      : perfil === "CLIENTE" ? [{ titulo: tituloDoCliente || "Acompanhamento", rotas: ["/portal", "/portal/projetos", "/portal/relatorios"] }]
+        : gruposEquipe;
   const porHref = new Map(itens.map((item) => [item.href, item]));
   const soltos = itens.filter((item) => !grupos.some((grupo) => grupo.rotas.includes(item.href)));
   // Sub-rota com item próprio (ex.: /portal/relatorios) não acende o item pai (/portal).
@@ -98,7 +106,7 @@ export function NavegacaoPainel({ perfil, naoLidas = 0, linkDocumentos, tituloDo
         });
         if (!encontrados.length) return null;
         return (
-          <div key={grupo.titulo} className="mt-[18px] first:mt-1">
+          <div key={grupo.titulo} role="group" aria-label={grupo.titulo} className="mt-[18px] first:mt-1">
             <p className="break-words px-3 pb-1.5 font-[family-name:var(--font-interface)] text-[11px] font-semibold uppercase tracking-[0.08em] text-menu-grupo">
               {grupo.titulo}
             </p>

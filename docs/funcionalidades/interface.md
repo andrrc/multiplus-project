@@ -82,6 +82,9 @@ para Novo projeto, Novo cliente e Novo usuário; no celular ela traz o botão qu
 No celular o menu abre como gaveta lateral sobre um fundo escurecido, fecha ao navegar, ao
 tocar fora ou com Esc. A caixa de avisos aparece como Avisos, com o contador de não lidos.
 
+O menu do colaborador interno mostra **Painel**, **Agenda** e **Avisos** em **Dia a dia**, **Meus projetos** e **Minhas tarefas** em
+**Trabalho** e **Clientes** em **Consulta**. Nomes longos do interno quebram linha no rodapé.
+
 **Detalhes técnicos.** `casca-painel.tsx` guarda o estado da gaveta e monta menu, barra e
 conteúdo; `layout.tsx` (servidor) entrega o menu, o rodapé e as ações. `navegacao-painel.tsx`
 organiza visualmente os itens de `menuDoPerfil`, sem alterar a matriz de permissões nem as

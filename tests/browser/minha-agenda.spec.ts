@@ -9,6 +9,7 @@ import { CELULAR, DESKTOP, entrarComSenha, semRolagemLateral, SENHA_TESTE } from
 validarDestinosDeTeste(process.env.TEST_DATABASE_URL, process.env.TEST_APP_DATABASE_URL);
 const db = new PrismaClient({ datasources: { db: { url: process.env.TEST_DATABASE_URL } } });
 const email = `agenda-${randomBytes(6).toString("hex")}@teste.local`;
+const nomeInterno = "Colaborador interno com nome comprido para o menu da agenda";
 const hoje = new Date(dataDeHojeEmSaoPaulo());
 const diaDoMes = (deslocamento: number, dia: number) => new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() + deslocamento, dia));
 const mes = diaDoMes(0, 1).toISOString().slice(0, 7);
@@ -21,7 +22,7 @@ let visitaId: string;
 
 test.beforeAll(async () => {
   const usuario = await db.usuario.create({
-    data: { nome: "Colaborador da agenda", perfil: "ADMIN_INTERNO", email, senhaHash: await bcrypt.hash(SENHA_TESTE, 4) },
+    data: { nome: nomeInterno, perfil: "ADMIN_INTERNO", email, senhaHash: await bcrypt.hash(SENHA_TESTE, 4) },
   });
   usuarioId = usuario.id;
   const cliente = await db.cliente.create({ data: { razaoSocial: "Cliente da agenda", segmento: "Teste", origemContato: "Teste" } });
@@ -78,4 +79,41 @@ test("o interno edita a hora da visita e a Agenda a mostra no calendário, no di
   const pdf = await page.request.get(href!);
   expect(pdf.ok()).toBe(true);
   expect(pdf.headers()["content-type"]).toContain("application/pdf");
+});
+
+test("o interno vê os grupos do menu e a Agenda se ajusta entre lista, calendário e painel lateral", async ({ page }) => {
+  await page.setViewportSize(DESKTOP);
+  await entrarComSenha(page, email);
+  await expect(page).toHaveURL(/\/painel$/);
+  const menu = page.getByRole("complementary", { name: "Menu principal" });
+  await expect(menu.getByRole("group", { name: "Dia a dia" }).getByRole("link")).toHaveText(["Painel", "Agenda", /Avisos/]);
+  await expect(menu.getByRole("group", { name: "Trabalho" }).getByRole("link")).toHaveText(["Meus projetos", "Minhas tarefas"]);
+  await expect(menu.getByRole("group", { name: "Consulta" }).getByRole("link")).toHaveText(["Clientes"]);
+  const linhasDoNome = await menu.getByText(nomeInterno, { exact: true }).evaluate((no) => {
+    const texto = document.createRange();
+    texto.selectNodeContents(no);
+    return texto.getClientRects().length;
+  });
+  expect(linhasDoNome).toBeGreaterThan(1);
+
+  const mesAnterior = diaDoMes(-1, 1).toISOString().slice(0, 7);
+  await page.goto(`/minha-agenda?mes=${mesAnterior}&dia=2`);
+  const noCalendario = page.getByTitle("Marco do projeto — Prazo do projeto · Cliente da agenda");
+  const noPainel = page.getByRole("listitem").getByRole("link", { name: "Marco do projeto", exact: true });
+  await expect(noCalendario.locator("svg")).toBeVisible();
+
+  await page.setViewportSize({ width: 1101, height: 800 });
+  expect((await noPainel.boundingBox())!.x).toBeGreaterThan((await noCalendario.boundingBox())!.x);
+  for (const largura of [1100, 901]) {
+    await page.setViewportSize({ width: largura, height: 800 });
+    const marco = (await noCalendario.boundingBox())!;
+    const painel = (await noPainel.boundingBox())!;
+    expect(painel.y).toBeGreaterThan(marco.y);
+    expect(painel.x).toBeLessThan(marco.x + marco.width);
+    expect(await semRolagemLateral(page)).toBe(true);
+  }
+  await page.setViewportSize({ width: 900, height: 800 });
+  await expect(noCalendario).toBeHidden();
+  await expect(page.getByRole("region", { name: /^Prazos em 02/ }).getByRole("link", { name: "Marco do projeto" })).toBeVisible();
+  expect(await semRolagemLateral(page)).toBe(true);
 });

@@ -83,6 +83,9 @@ Regras que valem para todas as fases (AGENTS.md): trabalhar na `staging`, um com
 
 | Item | Classe | Observação |
 |---|---|---|
+| Revisão final do menu, do detalhe da tarefa e da Agenda | **Feito em 15/12/2026** | Menu nos grupos do protótipo, nome longo no rodapé, cobrança com destinatário elegível no detalhe da tarefa e bandeira e larguras do calendário do interno. |
+| Anexo opcional ao concluir (Painel e Minhas tarefas) | **Análise aguardando aprovação** | [Anexos de apoio](interno-anexo-opcional-conclusao.md) em pedidos de itens próprios, com leitura restrita e sem pausa de prazo. |
+| Cobrar responsável em Avisos | **Análise aguardando aprovação** | [Cobrança nos Avisos](interno-cobranca-nos-avisos.md) com escalada para internos elegíveis do projeto inteiro, preferência própria e mesmo limite de cobrança. |
 | Clientes do interno (`06-clientes`) | **Feito em 15/12/2026** | Prefixo do documento, Cidade/UF, retorno à lista com os filtros e quebras da lista e da ficha. [Pendências](clientes-interno-pendencias.md) pessoais na lista e resumo na ficha. [Pessoas da empresa](clientes-interno-pessoas-da-empresa.md) e [Ponto de contato](clientes-interno-ponto-de-contato.md) para quem tem atribuição ao projeto inteiro. |
 | Aguardando outras pessoas (`01-painel`, `02-minhas-tarefas` e `03-meus-projetos`) | **Feito em 15/12/2026** | Inclui esperas por cliente e órgão, filtro nas duas abas, selo por projeto e o mesmo total de itens próprios abertos de Meus projetos no Painel. [Análise aprovada](interno-aguardando-outras-pessoas.md). |
 | Subtarefas dentro da lista de tarefas | **Feito em 23/11/2026** | Consulta; RLS já limita ao escopo. |

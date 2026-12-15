@@ -24,11 +24,14 @@ const dataLonga = (v: Date) => `${new Intl.DateTimeFormat("pt-BR", { timeZone: "
 
 const SETA_ESQUERDA = <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6" /></svg>;
 const SETA_DIREITA = <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6" /></svg>;
-const classeNavegacao = "flex size-11 items-center justify-center rounded-controle border border-linha-forte bg-branco text-ink hover:bg-papel md:size-9";
+const classeNavegacao = "flex size-11 items-center justify-center rounded-controle border border-linha-forte bg-branco text-ink hover:bg-papel";
 // Ícones dos itens do calendário, como no protótipo: visita ou reunião (local) e tarefa recorrente (setas).
 const ICONE_VISITA = <svg aria-hidden="true" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="mr-1 inline-block shrink-0 align-[-1px]"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z" /><circle cx="12" cy="9.5" r="2.5" /></svg>;
 const ICONE_RECORRENTE = <svg aria-hidden="true" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="mr-1 inline-block shrink-0 align-[-1px]"><path d="M17 2l4 4-4 4" /><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4" /><path d="M21 13v2a3 3 0 0 1-3 3H3" /></svg>;
-const iconeDoItem = (item: ItemAgenda) => ehVisitaDaAgenda(item) ? ICONE_VISITA : item.periodicidade ? ICONE_RECORRENTE : null;
+const ICONE_PROJETO = <svg aria-hidden="true" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mr-1 inline-block shrink-0 align-[-1px]"><path d="M4 22V4l8 3 8-3v12l-8 3-8-3" /></svg>;
+const iconeDoItem = (item: ItemAgenda) => ehVisitaDaAgenda(item) ? ICONE_VISITA
+  : item.periodicidade ? ICONE_RECORRENTE
+    : item.tipo === "projeto" ? ICONE_PROJETO : null;
 const seloNeutro = "inline-block whitespace-nowrap rounded-selo bg-papel px-2 py-0.5 text-xs font-semibold text-cinza";
 
 export type ParametrosAgenda = { mes?: string; projeto?: string; cliente?: string; responsavel?: string; visitas?: string; tipo?: string; visao?: string; dia?: string };
@@ -72,6 +75,15 @@ export function VisaoAgenda({
   }
 
   const visao = filtros.visao === "lista" ? "lista" : "mes";
+  const agendaInterna = rotaBase === "/minha-agenda";
+  const mostraCalendario = agendaInterna ? "min-[901px]:block" : "md:block";
+  const ocultaLista = agendaInterna ? "min-[901px]:hidden" : "md:hidden";
+  const colunasDoMes = agendaInterna
+    ? "min-[1101px]:grid-cols-[minmax(0,1fr)_320px] min-[1101px]:items-start"
+    : "lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start";
+  const tamanhoNavegacao = agendaInterna ? "min-[901px]:size-9" : "md:size-9";
+  const posicaoDoMes = agendaInterna ? "min-[901px]:order-none min-[901px]:w-auto" : "md:order-none md:w-auto";
+  const mostraControles = agendaInterna ? "min-[901px]:inline-flex" : "md:inline-flex";
   const classeDe = (item: ItemAgenda) => classeDoItemAgenda(item, calcularDiasRestantes(item.prazo, hoje), diasAmareloAte);
   // Dia aberto no painel: o escolhido na URL, ou hoje quando o mês exibido é o atual.
   const diaEscolhido = Number(filtros.dia);
@@ -170,21 +182,21 @@ export function VisaoAgenda({
     ))}
 
     <div className="mb-3.5 flex flex-wrap items-center gap-2.5">
-      <Link href={href({ data: anterior })} aria-label="Mês anterior" className={classeNavegacao}>{SETA_ESQUERDA}</Link>
-      <Link href={href({ data: proximo })} aria-label="Próximo mês" className={classeNavegacao}>{SETA_DIREITA}</Link>
-      <h2 className="order-first w-full min-w-[170px] text-lg font-semibold md:order-none md:w-auto">{nomesMeses[atual.mes]} {atual.ano}</h2>
+      <Link href={href({ data: anterior })} aria-label="Mês anterior" className={`${classeNavegacao} ${tamanhoNavegacao}`}>{SETA_ESQUERDA}</Link>
+      <Link href={href({ data: proximo })} aria-label="Próximo mês" className={`${classeNavegacao} ${tamanhoNavegacao}`}>{SETA_DIREITA}</Link>
+      <h2 className={`order-first w-full min-w-[170px] text-lg font-semibold ${posicaoDoMes}`}>{nomesMeses[atual.mes]} {atual.ano}</h2>
       <Link href={href({ data: hojeCivil })} className={botaoSecundario}>Hoje</Link>
       <span className="flex-1" />
-      <div role="group" aria-label="Visualização" className="hidden overflow-hidden rounded-controle border border-linha-forte bg-branco md:inline-flex">
+      <div role="group" aria-label="Visualização" className={`hidden overflow-hidden rounded-controle border border-linha-forte bg-branco ${mostraControles}`}>
         {([["mes", "Mês"], ["lista", "Lista"]] as const).map(([valor, rotulo]) => (
           <Link key={valor} href={href({ visao: valor })} aria-current={visao === valor ? "true" : undefined} className={`inline-flex h-9 items-center px-3.5 text-[13px] hover:bg-papel hover:text-ink ${visao === valor ? "bg-selecionado font-semibold text-ink" : "font-medium text-cinza"}`}>{rotulo}</Link>
         ))}
       </div>
     </div>
 
-    <div className={`grid gap-6 ${visao === "mes" ? "lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start" : ""}`}>
+    <div className={`grid gap-6 ${visao === "mes" ? colunasDoMes : ""}`}>
       <div className="min-w-0">
-        {visao === "mes" && <div className="hidden overflow-hidden rounded-cartao border border-linha bg-branco md:block">
+        {visao === "mes" && <div className={`hidden overflow-hidden rounded-cartao border border-linha bg-branco ${mostraCalendario}`}>
           <div className="grid grid-cols-7 border-b border-linha bg-cabecalho text-xs font-semibold text-cinza">{semana.map(d => <div key={d} className="px-2.5 py-2">{d}</div>)}</div>
           <div className="grid grid-cols-7">{celulas.map((dia, i) => {
             // Dias do mês anterior e do seguinte, com o número esmaecido, como no protótipo; os prazos deles ficam no mês deles.
@@ -208,7 +220,7 @@ export function VisaoAgenda({
         </div>}
 
         {/* No celular, e na visualização em lista, os prazos aparecem agrupados por dia. */}
-        {itens.length > 0 && <div className={visao === "mes" ? "mt-0 md:hidden" : ""}>{listaPorDia}</div>}
+        {itens.length > 0 && <div className={visao === "mes" ? ocultaLista : ""}>{listaPorDia}</div>}
         {itens.length === 0 && <p className="mt-2 rounded-cartao border border-linha bg-branco px-5 py-10 text-center text-sm text-cinza">Nenhum prazo neste mês.</p>}
 
         <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-[12.5px] text-cinza">
@@ -218,7 +230,7 @@ export function VisaoAgenda({
         </div>
       </div>
 
-      {visao === "mes" && <div className="hidden md:block">
+      {visao === "mes" && <div className={`hidden ${mostraCalendario}`}>
         <Cartao titulo={diaSelecionado ? dataLonga(new Date(Date.UTC(atual.ano, atual.mes, diaSelecionado))) : "Dia"} semMargem>
           {!diaSelecionado ? <p className="px-5 py-7 text-center text-[13.5px] text-cinza">Selecione um dia no calendário para ver os prazos.</p>
             : doDiaSelecionado.length === 0 ? <p className="px-5 py-7 text-center text-[13.5px] text-cinza">Nenhum prazo neste dia.</p>

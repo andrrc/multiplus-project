@@ -11,9 +11,11 @@ const sufixo = randomBytes(6).toString("hex");
 const email = (conta: string) => `acessos-tarefa-${conta}-${sufixo}@teste.local`;
 const empresa = `Empresa de acessos ${sufixo}`;
 const nomeDaTarefa = `Licença da empresa ${sufixo}`;
+const nomeDaAdministradora = `Administradora de teste ${sufixo}`;
 const tituloDaLista = "Quem acessa esta tarefa";
 let clienteId: string;
 let caminho: string;
+let tarefaSemDestinatarioId: string | undefined;
 
 test.beforeAll(async () => {
   const cliente = await db.cliente.create({ data: { razaoSocial: empresa, segmento: "Teste", origemContato: "Teste" } });
@@ -30,7 +32,7 @@ test.beforeAll(async () => {
     criar("alheio", "Colaborador alheio", "ADMIN_INTERNO"),
     criar("portal-1", "Contato do portal", "CLIENTE"),
     criar("portal-2", "Outro contato do portal", "CLIENTE"),
-    criar("admin", "Administradora de teste", "ADMIN"),
+    criar("admin", nomeDaAdministradora, "ADMIN"),
   ]);
   const tarefa = await db.tarefa.create({ data: { projetoId: projeto.id, nome: nomeDaTarefa, responsavelUsuarioId: responsavel.id } });
   caminho = `/minhas-tarefas/${tarefa.id}`;
@@ -42,9 +44,17 @@ test.beforeAll(async () => {
     { tarefaId: tarefa.id, titulo: "Verificar licença", atribuidoAUsuarioId: subtarefa.id },
     { tarefaId: tarefa.id, titulo: "Organizar documentos", atribuidoAUsuarioId: subtarefa.id },
   ] });
+  const semDestinatario = await db.tarefa.create({ data: { projetoId: projeto.id, nome: "Tarefa sem responsável" } });
+  tarefaSemDestinatarioId = semDestinatario.id;
+  const prestador = await db.pessoaEnvolvida.create({ data: { clienteId, nome: "Prestador sem conta" } });
+  await db.subtarefa.createMany({ data: [
+    { tarefaId: semDestinatario.id, titulo: "Subtarefa da coordenadora", atribuidoAUsuarioId: coordenadora.id },
+    { tarefaId: semDestinatario.id, titulo: "Subtarefa do prestador", atribuidoAId: prestador.id },
+  ] });
 });
 
 test.afterAll(async () => {
+  if (tarefaSemDestinatarioId) await db.tarefa.deleteMany({ where: { id: tarefaSemDestinatarioId } });
   if (clienteId) await db.cliente.deleteMany({ where: { id: clienteId } });
   await db.usuario.deleteMany({ where: { email: { endsWith: `-${sufixo}@teste.local` } } });
   await db.$disconnect();
@@ -61,7 +71,7 @@ test("o interno do projeto vê os alcances na lateral e o portal agrupado, no ce
   await expect(page.getByRole("heading", { name: tituloDaLista })).toBeVisible();
   const lista = page.getByRole("list", { name: "Pessoas com acesso à tarefa" });
   await expect(lista.getByRole("listitem").filter({ hasText: "Você" })).toContainText("Colaborador interno · Pelo projeto");
-  await expect(lista.getByRole("listitem").filter({ hasText: "Administradora de teste" })).toContainText("Administração");
+  await expect(lista.getByRole("listitem").filter({ hasText: nomeDaAdministradora })).toContainText("Administração");
   await expect(lista.getByRole("listitem").filter({ hasText: "Responsável da licença" })).toContainText("Só esta tarefa");
   await expect(lista.getByRole("listitem").filter({ hasText: "Consultor externo" })).toContainText("Só esta tarefa");
   await expect(lista.getByRole("listitem").filter({ hasText: "Apoio da licença" })).toContainText("2 subtarefas");
@@ -73,6 +83,21 @@ test("o interno do projeto vê os alcances na lateral e o portal agrupado, no ce
   await page.setViewportSize(DESKTOP);
   await expect(lista).toBeVisible();
   expect(await semRolagemLateral(page)).toBe(true);
+});
+
+test("o detalhe só oferece cobrança quando outra pessoa tem conta no item", async ({ page }) => {
+  await entrarComSenha(page, email("inteiro"));
+  await expect(page).toHaveURL(/\/painel$/);
+  const cobrar = page.getByRole("button", { name: "Cobrar responsável", exact: true });
+  await page.goto(caminho);
+  await expect(page.getByRole("region", { name: "Resumo da tarefa" }).getByRole("button", { name: "Cobrar responsável" })).toBeVisible();
+  await page.getByText("Verificar licença", { exact: true }).click();
+  await expect(cobrar).toHaveCount(2);
+
+  await page.goto(`/minhas-tarefas/${tarefaSemDestinatarioId}`);
+  await page.getByText("Subtarefa da coordenadora", { exact: true }).click();
+  await page.getByText("Subtarefa do prestador", { exact: true }).click();
+  await expect(cobrar).toHaveCount(0);
 });
 
 for (const conta of ["tarefa", "subtarefa", "externo", "alheio", "portal-1"]) {
@@ -88,6 +113,6 @@ for (const conta of ["tarefa", "subtarefa", "externo", "alheio", "portal-1"]) {
       await expect(page.getByRole("heading", { name: nomeDaTarefa, level: 1 })).toBeVisible();
     }
     await expect(page.getByRole("heading", { name: tituloDaLista })).toHaveCount(0);
-    await expect(page.getByText("Administradora de teste", { exact: true })).toHaveCount(0);
+    await expect(page.getByText(nomeDaAdministradora, { exact: true })).toHaveCount(0);
   });
 }

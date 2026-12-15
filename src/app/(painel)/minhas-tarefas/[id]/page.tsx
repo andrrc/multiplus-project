@@ -30,6 +30,7 @@ import { STATUS_INTERMEDIARIOS_DO_INTERNO } from "@/lib/escrita-do-interno";
 import { alterarStatusDoInternoAction, comecarSubtarefaAction } from "../escrita-actions";
 import { podeComecarSubtarefa, ROTULO_SITUACAO_SUBTAREFA, subtarefaAberta } from "@/lib/situacao-subtarefa";
 import { BotaoCobrar } from "../../cobranca/botao-cobrar";
+import { temResponsavelCobravel } from "@/lib/cobranca-regras";
 import { LinhaDoTempo } from "../../linha-do-tempo";
 import { ROTULOS_STATUS_LISTA } from "@/lib/minhas-tarefas-lista";
 import { AnelSubtarefa } from "@/ui/anel-subtarefa";
@@ -184,7 +185,8 @@ export default async function MinhaTarefaDetalhePage({ params, searchParams }: {
       </CelulaResumo>
       {interno && (
         <CelulaResumo rotulo="Responsável"
-          acao={t.internoDoProjeto && tarefaAberta && !solicitacao ? <BotaoCobrar tarefaId={id} tipo="TAREFA" itemId={id} comoLink /> : undefined}>
+          acao={t.internoDoProjeto && tarefaAberta && !solicitacao && temResponsavelCobravel(responsaveis)
+            ? <BotaoCobrar tarefaId={id} tipo="TAREFA" itemId={id} comoLink /> : undefined}>
           {responsaveis.length ? (
             <ul className="w-full space-y-2">
               {responsaveis.map((r) => (
@@ -276,7 +278,9 @@ export default async function MinhaTarefaDetalhePage({ params, searchParams }: {
                   {!recorrente && !s.solicitacaoConclusao && <Link href={`${caminho}/subtarefas/${s.id}/cancelar`} className={botaoPerigoPequeno}>Cancelar subtarefa</Link>}
                 </div>
               )}
-              {t.internoDoProjeto && tarefaAberta && subtarefaAberta(s.status) && !s.solicitacaoConclusao && (s.responsaveisDoResumo.length > 0 || s.atribuidoA || s.atribuidoAUsuario) && <div className="mt-3"><BotaoCobrar tarefaId={t.id} tipo="SUBTAREFA" itemId={s.id} pequeno /></div>}
+              {t.internoDoProjeto && tarefaAberta && subtarefaAberta(s.status) && !s.solicitacaoConclusao && temResponsavelCobravel(s.responsaveisDoResumo) && (
+                <div className="mt-3"><BotaoCobrar tarefaId={t.id} tipo="SUBTAREFA" itemId={s.id} pequeno /></div>
+              )}
               <EtiquetasSubtarefa nomes={s.etiquetas} catalogo={catalogoEtiquetas} />
               {/* Fase 7: o responsável (ou o interno do projeto) marca o início; enviar comprovante ou pedir a conclusão também começa. */}
               {podeComecarSubtarefa({ ativo: true, status: s.status }, !tarefaAberta) && (s.responsavelDaSessao || t.internoDoProjeto) && (

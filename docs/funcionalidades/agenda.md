@@ -86,6 +86,9 @@ colaborador externo não tem agenda.
 use **Todos os responsáveis**, pois o projeto carece de responsável individual. A lista e o painel do dia identificam o responsável da
 tarefa ou subtarefa, com **Você** para o interno. O PDF traz o nome de cada pessoa.
 
+Na Agenda interna, os marcos de projeto têm uma bandeira no calendário. Até 900 px, a Agenda usa a lista por dia. De 901 a 1100 px,
+o painel do dia fica abaixo do calendário. A partir de 1101 px, fica à direita.
+
 **Ver atrasados** abre na própria Agenda a lista que a faixa conta. Inclui os itens reais e abertos do escopo, anteriores ao início
 do mês exibido e a hoje em Brasília. O pedido de conclusão pendente com comprovante pausa somente o prazo do próprio item.
 A espera por cliente ou órgão e o pedido sem comprovante mantêm o prazo em contagem.
@@ -125,6 +128,7 @@ A [análise de 15/12/2026](../analises/agenda-interno-prazos-e-visitas.md) regis
 
 | Data | Commit | Alteração |
 |---|---|---|
+| 2026-12-15 | este commit | Bandeira nos marcos de projeto e larguras do calendário e do painel do dia alinhadas ao protótipo interno |
 | 2026-12-15 | este commit | Prazos de subtarefas e de projetos, identidade por registro e série, faixa com os itens contados e hora opcional de visita com histórico na Agenda do interno |
 | 2026-12-12 | este commit | Agenda do interno alinhada ao protótipo `colaborador-interno/07-agenda`: filtros Cliente, Responsável e Tipo ("Só os meus"), nome do responsável dos colegas, Exportar PDF; nas duas agendas, linha do item com tipo, responsável, selo do prazo e recorrência, dias de fora do mês e ícones no calendário |
 | 2026-11-23 | este commit | Classe "Em conferência" para a tarefa com envio de comprovante aguardando conferência (etapa 2) |

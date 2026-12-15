@@ -424,7 +424,7 @@ O botão **Exportar PDF** (Minhas tarefas, Meus projetos e a página do projeto)
 
 **Como funciona.** O botão **Cobrar responsável** avisa quem responde por uma tarefa ou subtarefa **abertas**, com um clique e sem texto livre (a mensagem é fixa: "<quem cobrou> pede uma atualização sobre “<item>”. Prazo: dd/mm/aaaa (atrasado há N dias)."). Aparece:
 
-- na **tarefa** (cabeçalho) e na **subtarefa aberta** ("A iniciar" ou "Em andamento"), para a administração em `/tarefas/<id>` e para o interno atribuído ao projeto em `/minhas-tarefas/<id>`;
+- na **tarefa** e na **subtarefa aberta** ("A iniciar" ou "Em andamento"), para a administração em `/tarefas/<id>` e para o interno atribuído ao projeto em `/minhas-tarefas/<id>`. No detalhe do interno, o botão aparece quando há pelo menos outro responsável com conta ativa e o item está aberto e sem pedido de conclusão pendente;
 - na aba **Da equipe** do interno, como "Cobrar", **só no item atrasado** (decisão 5 da análise) e fora de conferência, quando algum responsável tem conta.
 
 **Quem cobra quem.** A administração cobra qualquer responsável com **conta ativa**; o interno, qualquer responsável com conta (externo, outro interno ou administração) de item **de projeto a que está atribuído**. Externo e cliente nunca cobram. Ninguém cobra a si mesmo, e pessoa envolvida **sem conta** não recebe cobrança (a tela explica "sem acesso ao sistema"). Com mais de um responsável com conta, todos são cobrados e cada um ganha o seu evento.
@@ -435,7 +435,7 @@ O botão **Exportar PDF** (Minhas tarefas, Meus projetos e a página do projeto)
 
 **Detalhes técnicos.** Migration `20261203100000_cobrar_responsavel`: valor `COBRANCA` no enum de avisos, preferências por perfil, `CHECK` do histórico ampliada e a função `cobrar_responsavel(tipo, id)` (`SECURITY DEFINER`, só a role da aplicação executa), que confere perfil, atribuição, estado do item (reaproveita `item_do_pedido_prazo` e `responsaveis_da_equipe`), limite e grava o evento. A aplicação só chama a função e envia o aviso (`src/lib/cobranca.ts`; regras puras em `src/lib/cobranca-regras.ts`; ação e botão em `src/app/(painel)/cobranca/`). Testes: `tests/unit/cobranca-regras.unit.test.ts`, `tests/integration/cobrar-responsavel.integration.test.ts` (perfis, estado, limite, simultaneidade, registro) e `tests/browser/cobrar-responsavel.spec.ts`. Análise: [fase4-cobrar-responsavel](../analises/fase4-cobrar-responsavel.md).
 
-**Limitações.** O botão **dentro do aviso** (em aviso de prazo atrasado) fica para a Fase 6, junto do aviso de item atrasado (decidido em 03/12/2026, na [análise da 4b-2](../analises/fase4-avisos-com-contexto.md)); a 4b-2 entregou o contexto de cada aviso. O painel do interno (onde o protótipo também tem "Cobrar") ainda não existe. A tela da tarefa só mostra o botão quando há responsável visível; se o responsável vier só de uma atribuição, o botão não aparece, embora o banco aceitasse a cobrança.
+**Outros atalhos.** No Painel do interno, **Aguardando outras pessoas** oferece **Cobrar** nas subtarefas com responsável elegível. Em **Avisos**, a administração pode cobrar nos avisos de escalada. A [proposta de estender esse atalho ao interno](../analises/interno-cobranca-nos-avisos.md) aguarda aprovação.
 
 ### T7. Desativar e reativar (RF-039)
 

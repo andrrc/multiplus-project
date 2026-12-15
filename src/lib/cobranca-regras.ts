@@ -34,6 +34,10 @@ export function rotaDaCobranca(perfil: Perfil, tarefaId: string, subtarefaId: st
   return `${rota}/${encodeURIComponent(tarefaId)}${consulta}`;
 }
 
+export function temResponsavelCobravel(responsaveis: readonly { valor: string; voce: boolean }[]): boolean {
+  return responsaveis.some((responsavel) => responsavel.valor.startsWith("usuario:") && !responsavel.voce);
+}
+
 /**
  * Aba "Da equipe" (decisão 5 da análise): o botão só aparece no item **atrasado**, fora de conferência e com ao menos um
  * responsável que tenha conta e não seja o próprio colaborador. Pessoa envolvida sem conta (`pessoa:`) não é cobrada.
@@ -45,5 +49,5 @@ export function podeCobrarNaEquipe(item: {
   responsaveis: readonly { valor: string; voce: boolean }[];
 }): boolean {
   return item.atrasado && item.emConferenciaDesde === null
-    && item.responsaveis.some((responsavel) => responsavel.valor.startsWith("usuario:") && !responsavel.voce);
+    && temResponsavelCobravel(item.responsaveis);
 }

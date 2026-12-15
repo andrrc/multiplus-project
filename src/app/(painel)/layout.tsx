@@ -32,9 +32,10 @@ function Navegacao({ perfil, naoLidas, linkDocumentos, empresa }: { perfil: Perf
   return <NavegacaoPainel perfil={perfil} naoLidas={naoLidas} linkDocumentos={linkDocumentos} tituloDoCliente={empresa} />;
 }
 
-/** O cliente vê o cargo ao lado do perfil ("Cliente · Diretoria"), como no protótipo; os demais perfis não mudam. */
+/** O cliente vê o cargo ao lado do perfil e o nome do interno pode quebrar linha. */
 function BlocoUsuario({ nome, perfil, cargo }: { nome?: string | null; perfil: string; cargo?: string | null }) {
   const inicial = (nome ?? "?").trim().charAt(0).toUpperCase();
+  const classeNome = perfil === "ADMIN_INTERNO" ? "break-words" : "truncate";
   const classeIcone =
     "flex h-11 w-11 items-center justify-center rounded-controle text-menu-inativo hover:bg-branco/10 hover:text-branco lg:h-8 lg:w-8";
   return (
@@ -46,7 +47,7 @@ function BlocoUsuario({ nome, perfil, cargo }: { nome?: string | null; perfil: s
         {inicial}
       </span>
       <div className="min-w-0 leading-snug">
-        <p className="truncate font-[family-name:var(--font-interface)] text-sm font-medium text-branco">{nome}</p>
+        <p className={`${classeNome} font-[family-name:var(--font-interface)] text-sm font-medium text-branco`}>{nome}</p>
         <p className="break-words text-xs text-menu-inativo">{NOME_PERFIL[perfil] ?? perfil}{perfil === "CLIENTE" && cargo ? ` · ${cargo}` : ""}</p>
       </div>
       <div className="ml-auto flex shrink-0 gap-0.5">
