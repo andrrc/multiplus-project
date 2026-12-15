@@ -165,7 +165,7 @@ describe("editar tarefa pelo interno", () => {
 });
 
 describe("trocar o status da tarefa pelo interno", () => {
-  it("troca entre os sete intermediários e registra cada troca", async () => {
+  it("registra as sete trocas de status e a entrada e saída do agendamento da visita", async () => {
     const tarefa = (await ownerDb.tarefa.create({ data: { projetoId: projetoA, nome: "Para trocar status", prazo: PRAZO } })).id;
     const sequencia: [string, string][] = [
       ["PROTOCOLADO", "Protocolado"], ["SOB_ANALISE_ORGAO_AMBIENTAL", "Sob análise do órgão ambiental"], ["COM_EXIGENCIA_A_CUMPRIR", "Com exigência a cumprir"],
@@ -176,11 +176,18 @@ describe("trocar o status da tarefa pelo interno", () => {
       expect((await ownerDb.tarefa.findUniqueOrThrow({ where: { id: tarefa } })).status).toBe(status);
     }
     const historico = await eventos({ tarefaId: tarefa });
-    expect(historico.map((e) => e.evento)).toEqual(Array(sequencia.length).fill("STATUS"));
-    expect(historico[0]).toMatchObject({ antes: "A iniciar", depois: "Protocolado", autorId: interno.usuarioId });
+    const mudancasDeStatus = historico.filter((e) => e.evento === "STATUS");
+    expect(mudancasDeStatus.map((e) => e.depois)).toEqual(sequencia.map(([, rotulo]) => rotulo));
+    expect(mudancasDeStatus[0]).toMatchObject({ antes: "A iniciar", depois: "Protocolado", autorId: interno.usuarioId });
+    const mudancasDeVisita = historico.filter((e) => e.evento === "EDITADO");
+    expect(mudancasDeVisita.map(({ antes, depois, autorId }) => ({ antes, depois, autorId }))).toEqual([
+      { antes: "Agendamento: sem visita ou reunião", depois: "Agendamento: visita ou reunião sem horário", autorId: interno.usuarioId },
+      { antes: "Agendamento: visita ou reunião sem horário", depois: "Agendamento: sem visita ou reunião", autorId: interno.usuarioId },
+    ]);
+    expect(historico).toHaveLength(sequencia.length + 2);
     // Repetir o status de hoje não grava nada.
     await alterarStatusDoInterno(interno, tarefa, "A_INICIAR");
-    expect(await ownerDb.historicoItem.count({ where: { tarefaId: tarefa } })).toBe(sequencia.length);
+    expect(await ownerDb.historicoItem.count({ where: { tarefaId: tarefa } })).toBe(historico.length);
   });
 
   it("recusa Concluído, Cancelado e nomes inventados, item fechado e pedido de conclusão pendente", async () => {
