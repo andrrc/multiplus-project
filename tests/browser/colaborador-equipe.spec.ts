@@ -1,14 +1,15 @@
 /** Fase 3: a aba "Da equipe" e os comentários da tarefa e do projeto para o colaborador interno, no celular e no desktop. */
 import { test, expect, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
+import bcrypt from "bcryptjs";
 import { validarDestinosDeTeste } from "../integration/setup/banco-teste-seguro";
+import { entrarComSenha, SENHA_TESTE } from "./apoio/sessao";
 
 validarDestinosDeTeste(process.env.TEST_DATABASE_URL, process.env.TEST_APP_DATABASE_URL);
 const db = new PrismaClient({ datasources: { db: { url: process.env.TEST_DATABASE_URL } } });
 const sufixo = randomBytes(6).toString("hex");
-const senha = "SenhaForte123!";
-const token = randomBytes(32).toString("hex");
+const email = `eu-${sufixo}@teste.local`;
 let clienteId: string | undefined;
 let projetoId = "";
 let tarefaDoColegaId = "";
@@ -25,13 +26,10 @@ test.beforeAll(async () => {
   const semItens = await db.projeto.create({ data: { clienteId, nome: nome("Arquivo em revisão"), dataPrevistaConclusao: prazoVencido } });
   projetoId = projeto.id;
   const usuario = (dados: { nome: string; perfil: "ADMIN" | "ADMIN_INTERNO" | "ADMIN_EXTERNO"; email: string }) => db.usuario.create({ data: dados });
-  const eu = await usuario({ nome: "Colaborador de teste", perfil: "ADMIN_INTERNO", email: `eu-${sufixo}@teste.local` });
+  const eu = await db.usuario.create({ data: { nome: "Colaborador de teste", perfil: "ADMIN_INTERNO", email, senhaHash: await bcrypt.hash(SENHA_TESTE, 4) } });
   const colega = await usuario({ nome: "Colega de Equipe", perfil: "ADMIN_INTERNO", email: `colega-${sufixo}@teste.local` });
   const externo = await usuario({ nome: "Carlos Externo", perfil: "ADMIN_EXTERNO", email: `externo-${sufixo}@teste.local` });
   const admin = await usuario({ nome: "Talita Administradora", perfil: "ADMIN", email: `admin-${sufixo}@teste.local` });
-  await db.tokenAcesso.create({ data: {
-    usuarioId: eu.id, tipo: "DEFINIR_SENHA", tokenHash: createHash("sha256").update(token).digest("hex"), expiraEm: new Date(Date.now() + 3_600_000),
-  } });
   await db.atribuicao.createMany({ data: [
     { usuarioId: eu.id, entidadeTipo: "PROJETO", entidadeId: projetoId },
     { usuarioId: eu.id, entidadeTipo: "PROJETO", entidadeId: semItens.id },
@@ -67,14 +65,11 @@ test.afterAll(async () => {
 const semRolagemLateral = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 
 async function entrar(page: Page) {
-  await page.goto(`/definir-senha?token=${token}`);
-  await page.getByLabel("Nova senha").fill(senha);
-  await page.getByLabel("Confirmar senha").fill(senha);
-  await page.getByRole("button", { name: "Definir senha e entrar" }).click();
+  await entrarComSenha(page, email);
   await expect(page.getByRole("heading", { name: /^(Bom dia|Boa tarde|Boa noite), Colaborador$/, level: 1 })).toBeVisible();
 }
 
-test("o interno vê o que é da equipe, conclui só o que é dele e comenta na tarefa e no projeto", async ({ page }) => {
+test("o interno vê os itens da equipe, pode concluir os próprios e comenta na tarefa", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await entrar(page);
 
@@ -129,6 +124,11 @@ test("o interno vê o que é da equipe, conclui só o que é dele e comenta na t
   await page.getByRole("button", { name: "Publicar", exact: true }).first().click();
   await expect(page.getByText(resposta)).toBeVisible();
   expect(await semRolagemLateral(page), "tarefa a 375 px").toBe(true);
+});
+
+test("o interno confere o acesso ao projeto, comenta e adiciona documento operacional", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await entrar(page);
 
   // Comentário do projeto, na página do projeto do interno.
   await page.goto(`/meus-projetos/${projetoId}`);
@@ -153,8 +153,24 @@ test("o interno vê o que é da equipe, conclui só o que é dele e comenta na t
   await expect(page.getByText(respostaProjeto)).toBeVisible();
   expect(await semRolagemLateral(page), "projeto a 375 px").toBe(true);
 
-  // Desktop: a aba da equipe também cabe, e a tarefa dele continua só na aba "Minhas".
   await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(page.getByRole("link", { name: "Exportar PDF" })).toHaveAttribute("href", `/api/exportacao-pdf/meu-projeto?id=${projetoId}`);
+  expect(await semRolagemLateral(page), "projeto com o botão a 1280 px").toBe(true);
+  await lateral.getByRole("button", { name: "Adicionar", exact: true }).click();
+  await expect(lateral.getByText("Este documento também poderá aparecer no portal do cliente.")).toBeVisible();
+  await lateral.getByLabel("Nome do documento").fill(nome("Licença operacional"));
+  await lateral.getByLabel("Link do Google Drive").fill("https://drive.google.com/file/d/licenca-operacional");
+  await lateral.getByRole("button", { name: "Salvar", exact: true }).click();
+  const licenca = lateral.getByRole("link", { name: /Licença operacional/ });
+  await expect(licenca).toBeVisible();
+  await page.reload();
+  await expect(licenca).toHaveAttribute("href", "https://drive.google.com/file/d/licenca-operacional");
+});
+
+test("o interno exporta PDFs, ordena os projetos e filtra a agenda", async ({ page }) => {
+  // A aba da equipe também cabe no desktop e exporta com a mesma seleção.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await entrar(page);
   await page.goto("/minhas-tarefas?aba=equipe");
   await expect(page.getByRole("link", { name: nome("Tarefa minha") })).toBeVisible();
   expect(await semRolagemLateral(page), "aba Da equipe a 1280 px").toBe(true);
@@ -182,19 +198,6 @@ test("o interno vê o que é da equipe, conclui só o que é dele e comenta na t
   await page.getByRole("combobox", { name: "Ordenar" }).selectOption("minhas");
   await expect(page.getByRole("heading", { level: 2 })).toHaveText([nome("Projeto equipe"), nome("Arquivo em revisão")]);
   await expect(page.getByRole("link", { name: "Exportar PDF" })).toHaveAttribute("href", /situacao=atraso&ordem=minhas/);
-  await page.goto(`/meus-projetos/${projetoId}`);
-  await expect(page.getByRole("link", { name: "Exportar PDF" })).toHaveAttribute("href", `/api/exportacao-pdf/meu-projeto?id=${projetoId}`);
-  expect(await semRolagemLateral(page), "projeto com o botão a 1280 px").toBe(true);
-  await lateral.getByRole("button", { name: "Adicionar", exact: true }).click();
-  await expect(lateral.getByText("Este documento também poderá aparecer no portal do cliente.")).toBeVisible();
-  await lateral.getByLabel("Nome do documento").fill(nome("Licença operacional"));
-  await lateral.getByLabel("Link do Google Drive").fill("https://drive.google.com/file/d/licenca-operacional");
-  await lateral.getByRole("button", { name: "Salvar", exact: true }).click();
-  const licenca = lateral.getByRole("link", { name: /Licença operacional/ });
-  await expect(licenca).toBeVisible();
-  await page.reload();
-  await expect(licenca).toHaveAttribute("href", "https://drive.google.com/file/d/licenca-operacional");
-
   // Agenda: o painel do dia mostra quem responde por cada item ("Você" e o nome do colega, que ele não lê em usuarios),
   // e o "Só os meus" deixa só o que é dele; o PDF leva os filtros.
   await page.goto("/minha-agenda?mes=2030-01&dia=5");
