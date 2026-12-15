@@ -19,23 +19,26 @@ export type ColunaLista = { titulo: string; largura: string; ordenacao?: { href:
 export function TabelaLista({
   rotulo,
   colunas,
+  cartoesAte900,
   children,
 }: {
   rotulo: string;
   colunas: ColunaLista[];
+  cartoesAte900?: boolean;
   children: ReactNode;
 }) {
   return (
     <div
       role="region"
       aria-label={rotulo}
-      className="overflow-hidden rounded-cartao border border-linha bg-branco max-md:overflow-visible max-md:border-0 max-md:bg-transparent"
+      data-cartoes-ate-900={cartoesAte900 || undefined}
+      className="overflow-hidden rounded-cartao border border-linha bg-branco lista-compacta:overflow-visible lista-compacta:border-0 lista-compacta:bg-transparent"
     >
-      <table className={`w-full table-fixed border-collapse text-left text-sm leading-normal ${FONTE} max-md:block`}>
-        <colgroup className="max-md:hidden">
+      <table className={`w-full table-fixed border-collapse text-left text-sm leading-normal ${FONTE} lista-compacta:block`}>
+        <colgroup className="lista-compacta:hidden">
           {colunas.map((coluna) => <col key={coluna.titulo} style={{ width: coluna.largura }} />)}
         </colgroup>
-        <thead className="max-md:hidden">
+        <thead className="lista-compacta:hidden">
           <tr>
             {colunas.map((coluna) => (
               <th
@@ -54,7 +57,7 @@ export function TabelaLista({
             ))}
           </tr>
         </thead>
-        <tbody className="max-md:block">{children}</tbody>
+        <tbody className="lista-compacta:block">{children}</tbody>
       </table>
     </div>
   );
@@ -63,7 +66,7 @@ export function TabelaLista({
 /** `esmaecida` deixa a linha mais clara, como o registro desativado do protótipo 06-clientes. */
 export function LinhaLista({ children, esmaecida }: { children: ReactNode; esmaecida?: boolean }) {
   return (
-    <tr className={`${esmaecida ? "opacity-60 " : ""}relative border-t border-linha first:border-t-0 hover:bg-cabecalho max-md:mb-2.5 max-md:grid max-md:grid-cols-[1fr_auto] max-md:gap-x-3 max-md:gap-y-1.5 max-md:rounded-cartao max-md:border max-md:bg-branco max-md:p-3.5`}>
+    <tr className={`${esmaecida ? "opacity-60 " : ""}relative border-t border-linha first:border-t-0 hover:bg-cabecalho lista-compacta:mb-2.5 lista-compacta:grid lista-compacta:grid-cols-[1fr_auto] lista-compacta:gap-x-3 lista-compacta:gap-y-1.5 lista-compacta:rounded-cartao lista-compacta:border lista-compacta:bg-branco lista-compacta:p-3.5`}>
       {children}
     </tr>
   );
@@ -85,7 +88,7 @@ export function CelulaLista({
   return (
     <td
       data-l={rotulo}
-      className={`overflow-hidden px-4 py-[13px] align-middle max-md:block max-md:overflow-visible max-md:p-0 ${larga ? "max-md:col-span-full" : ""} ${alinharADireita ? "text-right max-md:text-left" : ""} ${rotulo ? "max-md:before:mb-0.5 max-md:before:block max-md:before:text-[11px] max-md:before:font-semibold max-md:before:uppercase max-md:before:tracking-[0.04em] max-md:before:text-faint max-md:before:content-[attr(data-l)]" : ""}`}
+      className={`overflow-hidden px-4 py-[13px] align-middle lista-compacta:block lista-compacta:overflow-visible lista-compacta:p-0 ${larga ? "lista-compacta:col-span-full" : ""} ${alinharADireita ? "text-right lista-compacta:text-left" : ""} ${rotulo ? "lista-compacta:before:mb-0.5 lista-compacta:before:block lista-compacta:before:text-[11px] lista-compacta:before:font-semibold lista-compacta:before:uppercase lista-compacta:before:tracking-[0.04em] lista-compacta:before:text-faint lista-compacta:before:content-[attr(data-l)]" : ""}`}
     >
       {children}
     </td>
@@ -98,7 +101,7 @@ export function TituloLinha({ href, children, rotuloAcessivel }: { href: string;
     <Link
       href={href}
       aria-label={rotuloAcessivel}
-      className="block truncate font-medium text-ink before:absolute before:inset-0 before:content-[''] hover:text-azul-esc max-md:whitespace-normal"
+      className="block truncate font-medium text-ink before:absolute before:inset-0 before:content-[''] hover:text-azul-esc lista-compacta:whitespace-normal"
     >
       {children}
     </Link>
@@ -115,11 +118,11 @@ export function LinkSecundario({ href, children, suave }: { href: string; childr
 }
 
 export function TextoPrincipal({ children }: { children: ReactNode }) {
-  return <span className="block truncate max-md:whitespace-normal">{children}</span>;
+  return <span className="block truncate lista-compacta:whitespace-normal">{children}</span>;
 }
 
 export function TextoSecundario({ children }: { children: ReactNode }) {
-  return <span className="mt-px block truncate text-[12.5px] text-cinza max-md:whitespace-normal">{children}</span>;
+  return <span className="mt-px block truncate text-[12.5px] text-cinza lista-compacta:whitespace-normal">{children}</span>;
 }
 
 export function CodigoLinha({ children }: { children: ReactNode }) {

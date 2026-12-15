@@ -177,10 +177,11 @@ A ficha administrativa lista os CNPJs, nomes, situação e quantidade de projeto
 ### C6. Clientes do colaborador (RF-046)
 
 **Como funciona.**
-- **Onde:** o colaborador vê em "Clientes" apenas os clientes ligados ao trabalho dele. A lista usa tabela no desktop e cartões no celular, com mensagens para dados não informados.
-- **Busca e filtros (16/11/2026):** busca por ID, nome, CNPJ, CPF ou cidade e filtros de segmento e cidade, sobre os clientes que o colaborador já alcança. A coluna **Projetos comigo** conta os projetos ativos dele no cliente. "Pendências" e as abas "Com pendências" e "Com atraso" do protótipo ficaram de fora.
+- **Onde:** o colaborador vê em "Clientes" apenas os clientes ligados ao trabalho dele. A lista usa cartões até 900 px e tabela em telas maiores. O documento tem o prefixo **CNPJ** ou **CPF** e a cidade inclui a UF quando informada.
+- **Busca e filtros:** busca por ID, nome, CNPJ, CPF ou cidade, filtros de segmento e Cidade/UF e abas **Todos** e **Com atraso**. Links antigos com apenas o município continuam incluindo todas as UFs desse município. **Com atraso** considera itens visíveis vencidos, inclusive de colegas. **Projetos comigo** conta os projetos acessíveis que estão ativos no cadastro.
 - **Na ficha:** documento (CNPJ/CPF), segmento, atividade, porte, município, origem do contato, links do Drive e os projetos a que tem
-  acesso. **RG, endereço e CEP não são entregues** ao colaborador (13/11/2026). A rota é só do colaborador interno; o externo não tem a lista de clientes.
+  acesso. A lateral fica abaixo dos projetos até 1100 px. A trilha **Clientes** preserva a busca e os filtros usados para abrir a ficha. **RG, endereço e CEP não são entregues** ao colaborador (13/11/2026). A rota é só do colaborador interno.
+- **Em análise:** [Pendências](../analises/clientes-interno-pendencias.md), [Pessoas da empresa](../analises/clientes-interno-pessoas-da-empresa.md) e [Ponto de contato](../analises/clientes-interno-ponto-de-contato.md).
 
 **Detalhes técnicos.**
 - **Rotas:** `/meus-clientes` e `/meus-clientes/[id]` (só `ADMIN_INTERNO`).

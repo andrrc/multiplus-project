@@ -2,36 +2,42 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { buscarClienteContextual } from "@/lib/clientes";
 import { buscarPastaDrive } from "@/lib/pasta-drive";
-import { documentoCliente, numeroCliente } from "@/lib/formatacao";
+import { numeroCliente } from "@/lib/formatacao";
 import { exigirAcessoARota } from "@/server/auth/contexto";
 import { BlocoLateral, Cartao, CartaoLateral, ListaChaveValor, NaoInformado, Trilha } from "@/ui/cartao";
 import { StatusPonto } from "@/ui/lista";
+import { cidadeComUf, documentoComTipo } from "../apresentacao";
+import { caminhoMeusClientes, lerFiltrosClientes, type ParametrosClientes } from "../filtros-url";
 
 const status: Record<string, string> = { A_INICIAR: "A iniciar", EM_ANDAMENTO: "Em andamento", CONCLUIDO: "Concluído", CANCELADO: "Cancelado" };
 const data = (valor: Date | null) => valor ? new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" }).format(valor) : null;
 const ouNaoInformado = (valor: React.ReactNode) => (valor ? valor : <NaoInformado />);
 
-export default async function MeuClienteDetalhePage({ params }: { params: Promise<{ id: string }> }) {
+export default async function MeuClienteDetalhePage({ params, searchParams }: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<ParametrosClientes>;
+}) {
   const ctx = await exigirAcessoARota("/meus-clientes");
   const { id } = await params;
-  const [cliente, pastaDrive] = await Promise.all([buscarClienteContextual(ctx, id), buscarPastaDrive(ctx, id)]);
+  const [cliente, pastaDrive, parametros] = await Promise.all([buscarClienteContextual(ctx, id), buscarPastaDrive(ctx, id), searchParams]);
   if (!cliente) notFound();
 
-  const documento = documentoCliente(cliente);
+  const documento = documentoComTipo(cliente);
+  const cidade = cidadeComUf(cliente);
   return <div className="w-full max-w-[1280px]">
-    <Trilha itens={[{ rotulo: "Clientes", href: "/meus-clientes" }, { rotulo: `${numeroCliente(cliente.numeroIdentificacao)} · ${cliente.razaoSocial}` }]} />
+    <Trilha itens={[{ rotulo: "Clientes", href: caminhoMeusClientes(lerFiltrosClientes(parametros)) }, { rotulo: `${numeroCliente(cliente.numeroIdentificacao)} · ${cliente.razaoSocial}` }]} />
 
     <div className="mb-5">
       <h1 className="break-words text-[26px]">{cliente.razaoSocial}</h1>
       <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[13.5px] text-cinza">
         <span className="font-medium tabular-nums text-ink">ID {numeroCliente(cliente.numeroIdentificacao)}</span>
-        {documento !== "—" && <span className="tabular-nums">{documento}</span>}
+        {documento && <span className="tabular-nums">{documento}</span>}
         <span>{cliente.segmento}{cliente.tipo === "PESSOA_JURIDICA" && cliente.porte ? ` · ${cliente.porte}` : ""}</span>
-        {cliente.municipio && <span>{cliente.estado ? `${cliente.municipio}/${cliente.estado}` : cliente.municipio}</span>}
+        {cidade && <span>{cidade}</span>}
       </div>
     </div>
 
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+    <div className="grid gap-6 min-[1101px]:grid-cols-[minmax(0,1fr)_340px] min-[1101px]:items-start">
       <Cartao titulo={<>Projetos acessíveis <span className="rounded-full bg-papel px-2 py-px text-xs font-semibold tabular-nums text-ink">{cliente.projetos.length}</span></>} semMargem>
         {cliente.projetos.length === 0 ? <p className="px-5 py-8 text-center text-sm text-cinza">Nenhum projeto disponível para você.</p> : (
           <ul>
@@ -54,7 +60,7 @@ export default async function MeuClienteDetalhePage({ params }: { params: Promis
             itens={[
               { rotulo: "Atividade principal", valor: ouNaoInformado(cliente.atividadePrincipal) },
               ...(cliente.tipo === "PESSOA_JURIDICA" ? [{ rotulo: "Porte", valor: ouNaoInformado(cliente.porte) }] : []),
-              { rotulo: "Município", valor: ouNaoInformado(cliente.municipio ? (cliente.estado ? `${cliente.municipio} - ${cliente.estado}` : cliente.municipio) : null) },
+              { rotulo: "Município", valor: ouNaoInformado(cidade) },
               { rotulo: "Origem do contato", valor: ouNaoInformado(cliente.origemContato) },
             ]}
           />

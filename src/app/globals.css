@@ -1,5 +1,17 @@
 @import "tailwindcss";
 
+/* Clientes mantém os cartões até 900 px. As outras tabelas usam o ponto de quebra md. */
+@custom-variant lista-compacta {
+  @media (width < 48rem) {
+    @slot;
+  }
+  @media (48rem <= width <= 900px) {
+    &:where([data-cartoes-ate-900], [data-cartoes-ate-900] *) {
+      @slot;
+    }
+  }
+}
+
 /* Identidade visual Múltiplus Ambiental — ver docs/Identidade_Visual_Multiplus.md */
 /* Tokens abaixo alimentam tanto o CSS base quanto as classes utilitárias do Tailwind. */
 :root {

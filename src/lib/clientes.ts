@@ -390,6 +390,7 @@ export async function listarClientesContextuais(ctx: ContextoUsuario) {
         razaoSocial: true,
         segmento: true,
         municipio: true,
+        estado: true,
         projetos: {
           where: { ativo: true },
           select: { id: true, nome: true, status: true },
