@@ -3,18 +3,18 @@
 import { useActionState } from "react";
 import type { TipoItemCobravel } from "@/lib/cobranca-regras";
 import { botaoSecundario, botaoSecundarioPequeno } from "@/ui/botoes";
-import { cobrarResponsavelAction, type EstadoCobranca } from "./actions";
+import { cobrarPeloAvisoAction, cobrarResponsavelAction, type EstadoCobranca } from "./actions";
 
 /**
  * "Cobrar responsável": um clique, sem texto livre. Depois de cobrar, o botão fica desabilitado com quem foi cobrado; se o banco
  * recusar (item fechado, em conferência, já cobrado nas últimas 24 horas...), a mensagem aparece logo abaixo.
  */
 /** `comoLink`: texto azul, sem moldura, para caber na linha do rótulo da faixa de resumo. */
-export function BotaoCobrar({ tarefaId, tipo, itemId, rotulo = "Cobrar responsável", pequeno = false, comoLink = false }: {
-  tarefaId: string; tipo: TipoItemCobravel; itemId: string; rotulo?: string; pequeno?: boolean; comoLink?: boolean;
+export function BotaoCobrar({ tarefaId, tipo, itemId, avisoId, rotulo = "Cobrar responsável", pequeno = false, comoLink = false }: {
+  tarefaId: string; tipo: TipoItemCobravel; itemId: string; avisoId?: string; rotulo?: string; pequeno?: boolean; comoLink?: boolean;
 }) {
   const [estado, formAction, enviando] = useActionState(
-    async (): Promise<EstadoCobranca> => cobrarResponsavelAction(tarefaId, tipo, itemId),
+    async (): Promise<EstadoCobranca> => avisoId ? cobrarPeloAvisoAction(avisoId) : cobrarResponsavelAction(tarefaId, tipo, itemId),
     {} as EstadoCobranca,
   );
   const enviada = Boolean(estado.cobrados);

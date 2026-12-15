@@ -498,7 +498,16 @@ export async function concluirTarefaAction(tarefaId: string) {
   await concluirTarefaComObservacao(tarefaId, null);
 }
 
-async function concluirTarefaComObservacao(tarefaId: string, observacao: string | null) {
+function anexosApoioDoFormulario(formData?: FormData): string[] {
+  return (formData?.getAll("anexoApoio") ?? []).map((valor) => {
+    if (typeof valor !== "string" || !/^apoio-[0-9a-f-]{36}$/.test(valor)) {
+      throw new Error("ANEXO: Um anexo selecionado não está disponível neste item.");
+    }
+    return valor;
+  });
+}
+
+async function concluirTarefaComObservacao(tarefaId: string, observacao: string | null, anexosApoio: string[] = []) {
   const ctx = await obterContexto();
   if (ctx.perfil === "ADMIN") {
     const resultado = await concluirTarefa(ctx, tarefaId);
@@ -519,7 +528,7 @@ async function concluirTarefaComObservacao(tarefaId: string, observacao: string 
     return;
   }
 
-  const resultado = await solicitarConclusao(ctx, "TAREFA", tarefaId, observacao);
+  const resultado = await solicitarConclusao(ctx, "TAREFA", tarefaId, observacao, anexosApoio);
   await avisarPedidoDeConclusao(ctx, resultado);
   revalidatePath(`/tarefas/${tarefaId}`);
   revalidatePath(`/minhas-tarefas/${tarefaId}`);
@@ -529,16 +538,16 @@ async function concluirTarefaComObservacao(tarefaId: string, observacao: string 
 }
 
 export async function concluirTarefaFormAction(tarefaId: string, formData?: FormData): Promise<void> {
-  await concluirTarefaComObservacao(tarefaId, formData ? texto(formData, "observacao") : null);
+  await concluirTarefaComObservacao(tarefaId, formData ? texto(formData, "observacao") : null, anexosApoioDoFormulario(formData));
 }
 
 export async function concluirSubtarefaAction(subtarefaId: string) {
   await concluirSubtarefaComObservacao(subtarefaId, null);
 }
 
-async function concluirSubtarefaComObservacao(subtarefaId: string, observacao: string | null) {
+async function concluirSubtarefaComObservacao(subtarefaId: string, observacao: string | null, anexosApoio: string[] = []) {
   const ctx = await obterContexto();
-  const resultado = await solicitarConclusao(ctx, "SUBTAREFA", subtarefaId, observacao);
+  const resultado = await solicitarConclusao(ctx, "SUBTAREFA", subtarefaId, observacao, anexosApoio);
   await avisarPedidoDeConclusao(ctx, resultado);
   revalidatePath(`/tarefas/${resultado.tarefaId}`);
   revalidatePath(`/minhas-tarefas/${resultado.tarefaId}`);
@@ -627,7 +636,7 @@ export async function cancelarSolicitacaoConclusaoFormAction(solicitacaoId: stri
 }
 
 export async function concluirSubtarefaFormAction(subtarefaId: string, formData?: FormData): Promise<void> {
-  await concluirSubtarefaComObservacao(subtarefaId, formData ? texto(formData, "observacao") : null);
+  await concluirSubtarefaComObservacao(subtarefaId, formData ? texto(formData, "observacao") : null, anexosApoioDoFormulario(formData));
 }
 
 export async function definirAtivoProjetoAction(id: string, ativo: boolean) {

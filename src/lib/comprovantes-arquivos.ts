@@ -8,6 +8,7 @@ import { subtarefaAberta } from "@/lib/situacao-subtarefa";
 export const LIMITE_ARQUIVO_COMPROVANTE_BYTES = 10 * 1024 * 1024;
 /** Máximo de arquivos por envio (o banco repete este limite). */
 export const MAX_ARQUIVOS_POR_ENVIO = 20;
+export const MAX_ANEXOS_APOIO = 5;
 /** Quantidade máxima que um item pode exigir. */
 export const MAX_COMPROVANTES_EXIGIDOS = 20;
 
@@ -97,7 +98,7 @@ export function validarTamanhoComprovante(tamanho: number): void {
 /** Extrai a mensagem de regra de negócio (RN-009) de um erro do banco; qualquer outro erro vira uma mensagem genérica. */
 export function mensagemDeErroComprovante(erro: unknown): string {
   const texto = erro instanceof Error ? erro.message : String(erro);
-  const regra = texto.match(/RN-00[479]: ([^`\n]+)/);
+  const regra = texto.match(/(?:RN-00[479]|ANEXO): ([^`\n]+)/);
   if (regra) return regra[1].trim();
   const conhecida = [
     "O arquivo está vazio.",

@@ -36,6 +36,11 @@ export const AVISOS: Record<EventoNotificacao, DefinicaoDoAviso> = {
     descricao: "Aviso de atraso ao responsável e escalada à administração.",
     perfis: ["ADMIN", "ADMIN_INTERNO", "ADMIN_EXTERNO"],
   },
+  ATRASO_NA_EQUIPE: {
+    rotulo: "Atraso na equipe",
+    descricao: "Quando um item de outro responsável em um projeto atribuído passa do limite de atraso.",
+    perfis: ["ADMIN_INTERNO"],
+  },
   COBRANCA: {
     rotulo: "Cobrança",
     descricao: "Quando alguém cobra o responsável por um item.",

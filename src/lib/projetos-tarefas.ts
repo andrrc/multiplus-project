@@ -306,7 +306,7 @@ export async function listarSolicitacoesConclusaoPendentes(ctx: ContextoUsuario)
     where: { status: StatusSolicitacaoConclusao.PENDENTE },
     include: {
       // Pedido com comprovantes é conferido na página do item, onde os arquivos aparecem.
-      _count: { select: { arquivos: true } },
+      _count: { select: { arquivos: true, anexosApoio: true } },
       solicitadoPor: { select: { id: true, nome: true } },
       tarefa: {
         include: {
@@ -339,11 +339,14 @@ export async function buscarSolicitacaoConclusaoPendente(ctx: ContextoUsuario, t
  * Registra o pedido do colaborador via função SQL que valida vínculo e permissão. Os comprovantes anexados antes (rascunhos
  * do próprio colaborador neste item) entram no envio; se o item exige comprovante, o banco confere a quantidade.
  */
-export async function solicitarConclusao(ctx: ContextoUsuario, tipo: "TAREFA" | "SUBTAREFA", itemId: string, observacao?: string | null) {
+export async function solicitarConclusao(ctx: ContextoUsuario, tipo: "TAREFA" | "SUBTAREFA", itemId: string, observacao?: string | null, anexosApoio: string[] = []) {
   if (ctx.perfil !== "ADMIN_INTERNO" && ctx.perfil !== "ADMIN_EXTERNO") throw new Error("Ação disponível somente para colaboradores.");
   return comContextoDeUsuario(ctx, async (tx) => {
     // A função SQL verifica a autorização e grava a solicitação atomicamente.
-    const linhas = await tx.$queryRaw<{ id: string }[]>`SELECT solicitar_conclusao(${tipo}, ${itemId}, CAST(${observacao?.trim() || null} AS TEXT)) AS id`;
+    const texto = observacao?.trim() || null;
+    const linhas = anexosApoio.length > 0
+      ? await tx.$queryRaw<{ id: string }[]>`SELECT solicitar_conclusao_com_apoio(${tipo}, ${itemId}, ${texto}::text, ${anexosApoio}::text[]) AS id`
+      : await tx.$queryRaw<{ id: string }[]>`SELECT solicitar_conclusao(${tipo}, ${itemId}, ${texto}::text) AS id`;
     const solicitacao = await tx.solicitacaoConclusao.findUniqueOrThrow({ where: { id: linhas[0].id } });
     const item = tipo === "TAREFA"
       ? await tx.tarefa.findUniqueOrThrow({ where: { id: itemId }, select: { id: true, nome: true, projetoId: true } })
@@ -359,7 +362,7 @@ export async function solicitarConclusao(ctx: ContextoUsuario, tipo: "TAREFA" | 
       titulo: tipo === "TAREFA" ? (item as { nome: string }).nome : (item as { titulo: string }).titulo,
       tarefaId,
       projetoId,
-      totalComprovantes: await tx.arquivoComprovante.count({ where: { solicitacaoId: solicitacao.id } }),
+      totalComprovantes: solicitacao.quantidadeArquivos,
     };
   });
 }
@@ -1258,6 +1261,7 @@ export async function buscarTarefaParaColaborador(ctx: ContextoUsuario, tarefaId
     return {
       ...tarefa,
       podeConcluirTarefa,
+      responsavelDaSessao: responsavelDiretoDaTarefa,
       /** O interno está atribuído ao projeto da tarefa (pode duplicar e, nas entregas seguintes, editar e cancelar). */
       internoDoProjeto,
       ocorrenciasAnteriores: historicoOperacional?.ocorrenciasAnteriores,
@@ -1302,6 +1306,7 @@ async function carregarEnvios(tx: Prisma.TransactionClient, ctx: ContextoUsuario
       id: true, tarefaId: true, subtarefaId: true, status: true, solicitadoPorId: true, solicitadoPorNome: true, solicitadoEm: true,
       observacaoEnvio: true, decididoPorNome: true, decididoEm: true, comentarioDecisao: true, quantidadeArquivos: true,
       arquivos: { select: { id: true, nomeOriginal: true, tipo: true, tamanhoBytes: true, enviadoEm: true }, orderBy: { enviadoEm: "asc" } },
+      anexosApoio: { select: { id: true, nomeOriginal: true, tipo: true, tamanhoBytes: true, enviadoEm: true }, orderBy: { enviadoEm: "asc" } },
     },
   });
   const decisoes = new Map<string, boolean>();

@@ -71,7 +71,7 @@ describe("action de conclusão de tarefa", () => {
 
     await concluirTarefaAction("tarefa-1");
 
-    expect(mocks.solicitarConclusao).toHaveBeenCalledWith({ usuarioId: "interno-1", perfil: "ADMIN_INTERNO" }, "TAREFA", "tarefa-1", null);
+    expect(mocks.solicitarConclusao).toHaveBeenCalledWith({ usuarioId: "interno-1", perfil: "ADMIN_INTERNO" }, "TAREFA", "tarefa-1", null, []);
     expect(mocks.concluirTarefa).not.toHaveBeenCalled();
     expect(mocks.dispararEventoNotificacao).toHaveBeenCalledWith(EventoNotificacao.CONCLUSAO_SOLICITADA, expect.objectContaining({
       entidadeId: "pedido-1",

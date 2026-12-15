@@ -148,6 +148,7 @@ const chamadaPorEvento: Record<EventoNotificacao, string> = {
   PRAZO_PROXIMO: "Há uma tarefa ou subtarefa chegando ao prazo.",
   RESUMO_MENSAL: "Veja o andamento dos projetos da sua empresa.",
   PRAZO_VENCIDO: "Há uma tarefa ou subtarefa com o prazo vencido. Abra o item no sistema para ver o que falta.",
+  ATRASO_NA_EQUIPE: "Há um item atrasado em um projeto atribuído a você. Consulte seus avisos no sistema.",
   TAREFA_CONCLUIDA: "Uma tarefa foi concluída.",
   CONCLUSAO_SOLICITADA: "Há uma solicitação de conclusão aguardando decisão ou um resultado para consultar.",
   PEDIDO_PRAZO_RECEBIDO: "Há um pedido de prazo ou impedimento aguardando sua decisão.",

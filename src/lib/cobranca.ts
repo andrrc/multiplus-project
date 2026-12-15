@@ -46,3 +46,7 @@ export async function avisarCobranca(cobrados: readonly CobradoPelaFuncao[], ite
     usuarioIds: g.ids,
   })));
 }
+
+export async function cobrarResponsavelPorAviso(ctx: ContextoUsuario, avisoId: string): Promise<CobradoPelaFuncao[]> {
+  return comContextoDeUsuario(ctx, (tx) => tx.$queryRaw<CobradoPelaFuncao[]>`SELECT * FROM cobrar_responsavel_por_aviso(${avisoId})`);
+}

@@ -35,7 +35,7 @@ export type ItemAviso = {
   resultado?: ResultadoDaConclusao | null;
   motivo?: string | null;
   /** Só na escalada de item atrasado, para a administração, com o item aberto (Fase 6.1). */
-  cobrar?: { tarefaId: string; tipo: TipoItemCobravel; itemId: string } | null;
+  cobrar?: { tarefaId: string; tipo: TipoItemCobravel; itemId: string; avisoId?: string } | null;
 };
 
 const SVG = (children: ReactNode) => (
@@ -56,6 +56,7 @@ const ESTILO_EVENTO: Record<Exclude<EventoNotificacao, "RESUMO_MENSAL">, { icone
   COBRANCA: { icone: SVG(<><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.7 21a2 2 0 0 1-3.4 0" /></>), cores: "bg-ambar-cl text-ambar" },
   PROJETO_CONCLUIDO: { icone: SVG(<path d="m5 12 5 5 9-10" />), cores: "bg-verde-cl text-verde-esc" },
   PRAZO_VENCIDO: { icone: SVG(<><circle cx="12" cy="12" r="9" /><path d="M12 7v6M12 16.5h.01" /></>), cores: "bg-critico-cl text-critico" },
+  ATRASO_NA_EQUIPE: { icone: SVG(<><circle cx="12" cy="12" r="9" /><path d="M12 7v6M12 16.5h.01" /></>), cores: "bg-critico-cl text-critico" },
 };
 
 /** A resposta ao pedido de conclusão tem cor própria: confirmada em verde, não confirmada em vermelho (protótipo 08-avisos). */
@@ -110,7 +111,7 @@ export function ListaAvisos({ itens, filtrado }: { itens: ItemAviso[]; filtrado:
                   <div className="col-span-full flex flex-wrap items-center gap-1.5 sm:col-span-1 sm:col-start-3 sm:justify-end">
                     {/* Abrir passa pela rota que marca o aviso como lido e segue para o registro. Link comum: a rota responde com redirecionamento. */}
                     {item.url && <a href={`/api/avisos/${item.id}/abrir`} className={botaoSecundarioPequeno}>{item.rotuloAcao ?? "Abrir registro"}</a>}
-                    {item.cobrar && <BotaoCobrar pequeno tarefaId={item.cobrar.tarefaId} tipo={item.cobrar.tipo} itemId={item.cobrar.itemId} />}
+                    {item.cobrar && <BotaoCobrar pequeno {...item.cobrar} />}
                     <form action={(item.lida ? marcarNotificacaoNaoLidaAction : marcarNotificacaoLidaAction).bind(null, item.id)}>
                       <button className={botaoDiscretoPequeno}>{item.lida ? "Marcar como não lido" : "Marcar como lido"}</button>
                     </form>

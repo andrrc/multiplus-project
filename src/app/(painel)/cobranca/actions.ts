@@ -3,7 +3,7 @@
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
-import { avisarCobranca, cobrarResponsavel } from "@/lib/cobranca";
+import { avisarCobranca, cobrarResponsavel, cobrarResponsavelPorAviso } from "@/lib/cobranca";
 import type { TipoItemCobravel } from "@/lib/cobranca-regras";
 import { obterContexto } from "@/server/auth/contexto";
 
@@ -19,6 +19,23 @@ function mensagemErro(erro: unknown) {
     return "Não foi possível cobrar. Tente novamente.";
   }
   return erro instanceof Error ? erro.message : "Não foi possível cobrar. Tente novamente.";
+}
+
+export async function cobrarPeloAvisoAction(avisoId: string): Promise<EstadoCobranca> {
+  const ctx = await obterContexto();
+  try {
+    const cobrados = await cobrarResponsavelPorAviso(ctx, avisoId);
+    const primeiro = cobrados[0];
+    if (primeiro) {
+      after(() => avisarCobranca(cobrados, primeiro.subtarefa_id ?? primeiro.tarefa_id).catch((erro) => console.error("[cobranca] falha no aviso", erro)));
+      revalidatePath(`/minhas-tarefas/${primeiro.tarefa_id}`);
+      revalidatePath(`/tarefas/${primeiro.tarefa_id}`);
+      revalidatePath("/minhas-notificacoes");
+    }
+    return { cobrados: cobrados.map((c) => c.destinatario_nome) };
+  } catch (erro) {
+    return { erro: mensagemErro(erro) };
+  }
 }
 
 /**

@@ -79,6 +79,7 @@ export default async function MinhaTarefaDetalhePage({ params, searchParams }: {
   if (podeCancelar) acoes.push({ rotulo: "Cancelar tarefa", href: `${caminho}/cancelar`, perigo: true });
   const rotuloStatus = ROTULOS_STATUS_LISTA[t.status] ?? t.status;
   const concluirSemComprovante = podeSolicitar && !solicitacao && !t.comprovanteExigido;
+  const apoioDaTarefa = t.responsavelDaSessao ? { tipo: "TAREFA" as const, itemId: id } : undefined;
   const baseDaSerie = t.prazoOriginal ?? t.prazo;
   const recorrencia = t.periodicidade ? textoDaRecorrencia(t.periodicidade, baseDaSerie, t.diaSemana) : null;
   const proximaOcorrencia = interno ? proximaOcorrenciaDaTarefa(t) : null;
@@ -92,7 +93,7 @@ export default async function MinhaTarefaDetalhePage({ params, searchParams }: {
     .sort((a, b) => a.solicitadoEm.getTime() - b.solicitadoEm.getTime());
   const titulosDasSubtarefas = new Map(t.subtarefas.map((s) => [s.id, s.titulo]));
   const abriuComprovantesDaTarefa = pedidosParaConferir.some((envio) => envio.tarefaId === t.id);
-  const comprovantesDaTarefa = t.enviosDaTarefa.some((envio) => envio.arquivos.length > 0 || envio.status === "PENDENTE")
+  const comprovantesDaTarefa = t.enviosDaTarefa.some((envio) => envio.arquivos.length > 0 || envio.anexosApoio.length > 0 || envio.status === "PENDENTE")
     ? <div id="comprovantes-da-tarefa" className="scroll-mt-24"><EnviosComprovantes envios={t.enviosDaTarefa} titulo="Comprovantes da tarefa" /></div>
     : null;
   const descricaoDaTarefa = t.descricao && (
@@ -129,11 +130,11 @@ export default async function MinhaTarefaDetalhePage({ params, searchParams }: {
       <div className="flex min-w-0 flex-wrap items-center gap-2 lg:max-w-[60%] lg:justify-end">
         {editarStatus ? (
           <StatusCardInline status={t.status} label={rotuloStatus} opcoes={statusDoInterno} action={alterarStatusDoInternoAction.bind(null, id)} alinhar="esquerda"
-            rodape={concluirSemComprovante ? <BotaoConcluir titulo={t.nome} concluir={concluirTarefaFormAction.bind(null, id)} variante="menu" /> : undefined} />
+            rodape={concluirSemComprovante ? <BotaoConcluir titulo={t.nome} concluir={concluirTarefaFormAction.bind(null, id)} variante="menu" apoio={apoioDaTarefa} /> : undefined} />
         ) : <StatusPonto status={t.status}>{rotuloStatus}</StatusPonto>}
         {t.internoDoProjeto && tarefaAberta && <Link href={`/minhas-tarefas/${t.id}/editar`} className={botaoSecundario}>Editar</Link>}
         {acoes.length > 0 && <div className="ml-auto lg:ml-0"><MenuMaisAcoes itens={acoes} /></div>}
-        {interno && concluirSemComprovante && !editarStatus && <BotaoConcluir titulo={t.nome} concluir={concluirTarefaFormAction.bind(null, id)} variante="detalhe" />}
+        {interno && concluirSemComprovante && !editarStatus && <BotaoConcluir titulo={t.nome} concluir={concluirTarefaFormAction.bind(null, id)} variante="detalhe" apoio={apoioDaTarefa} />}
         {!interno && concluirSemComprovante && (
           <form action={concluirTarefaFormAction.bind(null, t.id)}>
             <button className={botaoPrimario} title="A conclusão só será registrada depois da confirmação da Talita.">Solicitar conclusão</button>
@@ -304,7 +305,8 @@ export default async function MinhaTarefaDetalhePage({ params, searchParams }: {
                       />
                     </div>
                   : interno
-                    ? <div className="mt-3"><BotaoConcluir titulo={s.titulo} concluir={concluirSubtarefaFormAction.bind(null, s.id)} variante="detalhe" /></div>
+                    ? <div className="mt-3"><BotaoConcluir titulo={s.titulo} concluir={concluirSubtarefaFormAction.bind(null, s.id)} variante="detalhe"
+                        apoio={{ tipo: "SUBTAREFA", itemId: s.id }} /></div>
                     : <form action={concluirSubtarefaFormAction.bind(null, s.id)} className="mt-3"><button className={botaoPrimarioPequeno}>Solicitar conclusão</button></form>)}
               <div className="mt-3 empty:hidden">
                 <CartaoPedidosPrazo tarefaId={id} alvo={{ tipo: "SUBTAREFA", id: s.id }} prazoVigente={s.prazo}

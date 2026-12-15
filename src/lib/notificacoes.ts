@@ -106,7 +106,7 @@ export async function dispararEventoNotificacao(evento: EventoNotificacao, dados
         destinatario.perfil,
       );
 
-      const reservaEnvio = evento === EventoNotificacao.PRAZO_PROXIMO || evento === EventoNotificacao.PRAZO_VENCIDO ||
+      const reservaEnvio = evento === EventoNotificacao.PRAZO_PROXIMO || evento === EventoNotificacao.PRAZO_VENCIDO || evento === EventoNotificacao.ATRASO_NA_EQUIPE ||
         evento === EventoNotificacao.PEDIDO_PRAZO_RECEBIDO || evento === EventoNotificacao.PEDIDO_PRAZO_RESPONDIDO ||
         evento === EventoNotificacao.MENSAGEM_ITEM;
       if (dados.dedupeKey && reservaEnvio) {
@@ -297,6 +297,7 @@ function responsavelComConta(direto: ContaDoItem, daPessoa: ContaDoItem) {
 }
 
 type ItemNaRegua = ItemDaRegua & {
+  tarefaId: string;
   nome: string;
   prazo: Date;
   antecedencia: number;
@@ -330,9 +331,42 @@ export async function lerConfiguracaoDaRegua() {
     regua,
     horarioEnvio: configuracao?.horarioEnvio ?? 8,
     reguaIniciadaEm: configuracao?.reguaIniciadaEm ?? null,
+    avisosEquipeDisponiveisDesde: configuracao?.avisosEquipeDisponiveisDesde ?? null,
     ultimoSucessoPrazoEm: configuracao?.ultimoSucessoPrazoEm ?? null,
     ultimoSucessoResumoMensalEm: configuracao?.ultimoSucessoResumoMensalEm ?? null,
   };
+}
+
+/** A rotina do sistema compara as atribuições com a mesma lista de destinatários da cobrança. */
+async function destinatariosDoAtrasoNaEquipe(itens: readonly ItemNaRegua[]) {
+  const porItem = new Map<string, string[]>();
+  if (itens.length === 0) return porItem;
+  const tarefas = [...new Set(itens.map((item) => item.tarefaId))];
+  const linhas = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT set_config('app.perfil', 'ADMIN', true)`;
+    return tx.$queryRaw<{ tipo: string; item_id: string; usuario_id: string }[]>`
+      WITH responsaveis AS (SELECT tipo, item_id, usuario_id FROM responsaveis_da_equipe(${tarefas}::text[]))
+      SELECT DISTINCT r.tipo, r.item_id, a."usuarioId" AS usuario_id
+      FROM responsaveis r
+      LEFT JOIN "subtarefas" s ON r.tipo = 'SUBTAREFA' AND s."id" = r.item_id
+      JOIN "tarefas" t ON t."id" = CASE WHEN r.tipo = 'TAREFA' THEN r.item_id ELSE s."tarefaId" END
+      JOIN "atribuicoes" a ON a."entidadeTipo" = 'PROJETO' AND a."entidadeId" = t."projetoId"
+      JOIN "usuarios" u ON u."id" = a."usuarioId" AND u."ativo" AND u."perfil" = 'ADMIN_INTERNO'
+      WHERE NOT EXISTS (
+        SELECT 1 FROM responsaveis proprio
+        WHERE proprio.tipo = r.tipo AND proprio.item_id = r.item_id AND proprio.usuario_id = a."usuarioId"
+      )
+    `;
+  });
+  const chaves = new Set(itens.map((item) => `${item.tipo}:${item.id}`));
+  for (const linha of linhas) {
+    const chave = `${linha.tipo}:${linha.item_id}`;
+    if (!chaves.has(chave)) continue;
+    const destinatarios = porItem.get(chave);
+    if (destinatarios) destinatarios.push(linha.usuario_id);
+    else porItem.set(chave, [linha.usuario_id]);
+  }
+  return porItem;
 }
 
 /**
@@ -342,7 +376,7 @@ export async function lerConfiguracaoDaRegua() {
  * Fica fora quem está em conferência, fechado, desativado, de projeto ou cliente desativado, e a subtarefa de tarefa fechada.
  */
 export async function dispararReguaDePrazo(hoje = new Date()) {
-  const { regua, reguaIniciadaEm } = await lerConfiguracaoDaRegua();
+  const { regua, reguaIniciadaEm, avisosEquipeDisponiveisDesde } = await lerConfiguracaoDaRegua();
   // Usa o início do dia de São Paulo para que avisos e semáforo mudem de data juntos.
   const inicio = new Date(dataDeHojeEmSaoPaulo(hoje));
   const tarefaAberta: Prisma.TarefaWhereInput = {
@@ -380,13 +414,13 @@ export async function dispararReguaDePrazo(hoje = new Date()) {
 
   const itens: ItemNaRegua[] = [
     ...tarefas.filter((t) => t.prazo).map((t) => ({
-      tipo: "TAREFA" as const, id: t.id, nome: t.nome, prazo: t.prazo as Date,
+      tipo: "TAREFA" as const, id: t.id, tarefaId: t.id, nome: t.nome, prazo: t.prazo as Date,
       antecedencia: t.diasAntecedencia ?? regua.antecedenciaPadrao,
       url: `/tarefas/${t.id}`,
       responsavel: responsavelComConta(t.responsavelUsuario, t.responsavel?.usuario),
     })),
     ...subtarefas.filter((s) => s.prazo).map((s) => ({
-      tipo: "SUBTAREFA" as const, id: s.id, nome: s.titulo, prazo: s.prazo as Date,
+      tipo: "SUBTAREFA" as const, id: s.id, tarefaId: s.tarefaId, nome: s.titulo, prazo: s.prazo as Date,
       antecedencia: s.tarefa.diasAntecedencia ?? regua.antecedenciaPadrao,
       url: `/tarefas/${s.tarefaId}?subtarefa=${s.id}#subtarefa-${s.id}`,
       responsavel: responsavelComConta(s.atribuidoAUsuario, s.atribuidoA?.usuario),
@@ -402,14 +436,22 @@ export async function dispararReguaDePrazo(hoje = new Date()) {
   const itensComMarcos = itens
     .map((item) => ({ item, marcos: marcosDoDia(calcularDiasRestantes(item.prazo, hoje), item.antecedencia, regua) }))
     .filter(({ marcos }) => marcos.length > 0);
+  const inicioDaEquipe = avisosEquipeDisponiveisDesde && dataDeHojeEmSaoPaulo(avisosEquipeDisponiveisDesde);
+  const itensDaEquipe = inicioDaEquipe === null ? [] : itensComMarcos.flatMap(({ item, marcos }) => {
+    const marco = new Date(item.prazo);
+    marco.setUTCDate(marco.getUTCDate() + regua.escalarAdminAposDias + 1);
+    return marco.getTime() >= inicioDaEquipe && marcos.some((m) => m.tipo === "escalada") ? [item] : [];
+  });
+  const equipePorItem = await destinatariosDoAtrasoNaEquipe(itensDaEquipe);
   const idsEnvolvidos = [...new Set([
     ...administradores,
+    ...[...equipePorItem.values()].flat(),
     ...itensComMarcos.flatMap(({ item }) => (item.responsavel ? [item.responsavel.id] : [])),
   ])];
   const [preferenciasDosPrazos, contas] = itensComMarcos.length === 0 && !primeiraExecucao
     ? [[], []]
     : await Promise.all([
-      lerPreferenciasComCanal([EventoNotificacao.PRAZO_PROXIMO, EventoNotificacao.PRAZO_VENCIDO]),
+      lerPreferenciasComCanal([EventoNotificacao.PRAZO_PROXIMO, EventoNotificacao.PRAZO_VENCIDO, EventoNotificacao.ATRASO_NA_EQUIPE]),
       idsEnvolvidos.length === 0 ? [] : prisma.usuario.findMany({
         where: { ativo: true, id: { in: idsEnvolvidos } },
         select: SELECAO_CONTA_DESTINATARIO,
@@ -423,6 +465,7 @@ export async function dispararReguaDePrazo(hoje = new Date()) {
   const preCarregados = {
     [EventoNotificacao.PRAZO_PROXIMO]: preCarregadosPorEvento(EventoNotificacao.PRAZO_PROXIMO),
     [EventoNotificacao.PRAZO_VENCIDO]: preCarregadosPorEvento(EventoNotificacao.PRAZO_VENCIDO),
+    [EventoNotificacao.ATRASO_NA_EQUIPE]: preCarregadosPorEvento(EventoNotificacao.ATRASO_NA_EQUIPE),
   };
 
   // Itens são independentes (cada marco tem chave própria); os marcos de um mesmo item seguem em ordem.
@@ -433,6 +476,21 @@ export async function dispararReguaDePrazo(hoje = new Date()) {
       const chave = chaveDoMarco(item, item.prazo, marco);
       let destinatarios: string[];
       if (marco.tipo === "escalada") {
+        const equipe = equipePorItem.get(`${item.tipo}:${item.id}`);
+        if (equipe?.length) {
+          const avisos = await dispararEventoNotificacao(EventoNotificacao.ATRASO_NA_EQUIPE, {
+            titulo: "Atraso na equipe",
+            mensagem: "Há um item atrasado em um projeto atribuído a você. Consulte seus avisos no sistema.",
+            url: "/minhas-notificacoes",
+            alvo: { tipo: item.tipo, id: item.id },
+            dedupeKey: `equipe:${item.tipo}:${item.id}:${item.prazo.toISOString().slice(0, 10)}`,
+            usuarioIds: equipe,
+          }, preCarregados[EventoNotificacao.ATRASO_NA_EQUIPE]);
+          totais.emailsEnviados += avisos.emailsEnviados;
+          totais.inAppCriadas += avisos.inAppCriadas;
+          totais.falhas += avisos.falhas;
+          if (avisos.emailsEnviados + avisos.inAppCriadas > 0) enviouAlgo = true;
+        }
         // A escalada só faz sentido quando alguém fora da administração responde pelo item: sem responsável com conta, o
         // próprio aviso de atraso já foi à administração; com a administração responsável, não há a quem escalar.
         if (!item.responsavel || item.responsavel.perfil === "ADMIN" || administradores.length === 0) continue;
@@ -524,7 +582,7 @@ export type AvisoComContexto = Notificacao & {
   trecho: string | null;
   rotuloAcao: RotuloDoBotaoDoAviso;
   /** Escalada de item atrasado, para a administração, com o item ainda aberto: o aviso mostra "Cobrar responsável". */
-  cobrar: { tarefaId: string; tipo: TipoItemCobravel; itemId: string } | null;
+  cobrar: { tarefaId: string; tipo: TipoItemCobravel; itemId: string; avisoId?: string } | null;
   /** Resposta ao pedido de conclusão de quem lê: confirmada ou não, com o motivo lido do pedido (sob o RLS, só o de quem pediu). */
   resultado: ResultadoDaConclusao | null;
   motivo: string | null;
@@ -535,6 +593,18 @@ export type AvisoComContexto = Notificacao & {
  * acesso, o comentário que não é dela) simplesmente não aparece. Cada nível é uma consulta em lote e uma linha ausente é ignorada,
  * nunca um erro: um item invisível não derruba a caixa.
  */
+type AvisoDaEquipeResolvido = { aviso_id: string; tarefa_id: string; subtarefa_id: string | null; titulo: string; cobravel: boolean };
+
+async function resolverAvisosDaEquipe(tx: Prisma.TransactionClient, ids: string[]) {
+  if (ids.length === 0) return [];
+  return tx.$queryRaw<AvisoDaEquipeResolvido[]>`SELECT * FROM resolver_avisos_atraso_na_equipe(${ids}::text[])`;
+}
+
+function rotaDoAvisoDaEquipe(alvo: AvisoDaEquipeResolvido) {
+  const caminho = `/minhas-tarefas/${alvo.tarefa_id}`;
+  return alvo.subtarefa_id ? `${caminho}?subtarefa=${alvo.subtarefa_id}#subtarefa-${alvo.subtarefa_id}` : caminho;
+}
+
 async function anexarContexto(tx: Prisma.TransactionClient, perfil: Perfil, avisos: Notificacao[]): Promise<AvisoComContexto[]> {
   const ids = (tipo: AlvoAviso) => [...new Set(avisos.filter((a) => a.alvoTipo === tipo && a.alvoId).map((a) => a.alvoId as string))];
   const idsSubtarefa = ids("SUBTAREFA");
@@ -605,6 +675,8 @@ async function anexarContexto(tx: Prisma.TransactionClient, perfil: Perfil, avis
   const clientePorId = new Map(clientes.map((c) => [c.id, c.razaoSocial]));
   const textoDoComentario = new Map(comentarios.map((c) => [c.id, c.texto]));
   const pedidosComArquivos = new Set(pedidosPendentes.map((p) => p.id));
+  const avisosDaEquipe = new Map((await resolverAvisosDaEquipe(tx, avisos.filter((a) => a.evento === "ATRASO_NA_EQUIPE").map((a) => a.id)))
+    .map((aviso) => [aviso.aviso_id, aviso]));
 
   return avisos.map((aviso) => {
     const projetoId = aviso.alvoTipo === "PROJETO" ? aviso.alvoId
@@ -614,16 +686,26 @@ async function anexarContexto(tx: Prisma.TransactionClient, perfil: Perfil, avis
     const projeto = projetoId ? projetoPorId.get(projetoId) : undefined;
     const texto = aviso.evento === "NOVO_COMENTARIO" && aviso.entidadeId ? textoDoComentario.get(aviso.entidadeId) : undefined;
     const resultado = resultadoDaConclusao(aviso.evento, aviso.dedupeKey);
+    const daEquipe = aviso.evento === "ATRASO_NA_EQUIPE";
+    const alvoDaEquipe = avisosDaEquipe.get(aviso.id);
+    const cobrancaDaEquipe = alvoDaEquipe?.cobravel ? {
+      tarefaId: alvoDaEquipe.tarefa_id,
+      tipo: alvoDaEquipe.subtarefa_id ? "SUBTAREFA" as const : "TAREFA" as const,
+      itemId: alvoDaEquipe.subtarefa_id ?? alvoDaEquipe.tarefa_id,
+      avisoId: aviso.id,
+    } : null;
     return {
       ...aviso,
-      contexto: linhaDeContexto(projeto ? clientePorId.get(projeto.clienteId) : null, projeto?.nome),
+      titulo: alvoDaEquipe ? `Atraso na equipe · ${alvoDaEquipe.titulo}` : aviso.titulo,
+      url: daEquipe ? (alvoDaEquipe ? rotaDoAvisoDaEquipe(alvoDaEquipe) : null) : aviso.url,
+      contexto: daEquipe && !alvoDaEquipe ? null : linhaDeContexto(projeto ? clientePorId.get(projeto.clienteId) : null, projeto?.nome),
       trecho: texto ? cortarTrecho(texto) : null,
       rotuloAcao: rotuloDoBotaoDoAviso({
         evento: aviso.evento,
         perfil,
         pedidoPendenteComArquivos: Boolean(aviso.entidadeId && pedidosComArquivos.has(aviso.entidadeId)),
       }),
-      cobrar: cobrarDoAviso(aviso),
+      cobrar: daEquipe ? cobrancaDaEquipe : cobrarDoAviso(aviso),
       resultado,
       motivo: resultado === "rejeitada" && aviso.entidadeId ? motivoDoPedido.get(aviso.entidadeId)?.trim() || null : null,
     };
@@ -636,9 +718,13 @@ async function anexarContexto(tx: Prisma.TransactionClient, perfil: Perfil, avis
  */
 export async function abrirNotificacao(ctx: ContextoUsuario, id: string): Promise<string | null> {
   return comContextoDeUsuario(ctx, async (tx) => {
-    const aviso = await tx.notificacao.findFirst({ where: { id, usuarioId: ctx.usuarioId }, select: { url: true } });
+    const aviso = await tx.notificacao.findFirst({ where: { id, usuarioId: ctx.usuarioId }, select: { url: true, evento: true } });
     if (!aviso) return null;
     await tx.notificacao.updateMany({ where: { id, usuarioId: ctx.usuarioId }, data: { lida: true } });
+    if (aviso.evento === "ATRASO_NA_EQUIPE") {
+      const [alvo] = await resolverAvisosDaEquipe(tx, [id]);
+      return alvo ? rotaDoAvisoDaEquipe(alvo) : null;
+    }
     return aviso.url;
   });
 }

@@ -214,6 +214,7 @@ export default async function TarefaDetalhePage({ params, searchParams }: { para
             item: pendente.subtarefaId ? titulos.get(pendente.subtarefaId) ?? t.nome : t.nome,
             quando: dataHora(pendente.solicitadoEm),
             arquivos: pendente.arquivos.length,
+            anexosApoio: pendente.anexosApoio.length,
             ancora: pendente.subtarefaId ? `/tarefas/${id}?subtarefa=${pendente.subtarefaId}#subtarefa-${pendente.subtarefaId}` : "#comprovantes-da-tarefa",
           }}
           decidir={decidirSolicitacaoConclusaoFormAction.bind(null, pendente.id)}

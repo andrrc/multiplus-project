@@ -239,7 +239,8 @@ export default async function MinhasTarefasPage({ searchParams }: { searchParams
                 {/* Acima do link esticado do título, para o botão continuar clicável. */}
                 <div className="relative z-10 flex flex-wrap items-center justify-end gap-1.5 max-md:justify-start">
                   {l.acao === "concluir" && (
-                    <BotaoConcluir titulo={l.titulo} concluir={(l.tipo === "tarefa" ? concluirTarefaFormAction : concluirSubtarefaFormAction).bind(null, l.id)} />
+                    <BotaoConcluir titulo={l.titulo} concluir={(l.tipo === "tarefa" ? concluirTarefaFormAction : concluirSubtarefaFormAction).bind(null, l.id)}
+                      apoio={{ tipo: l.tipo === "tarefa" ? "TAREFA" : "SUBTAREFA", itemId: l.id }} />
                   )}
                   {l.acao === "comprovante" && (
                     <Link href={`/minhas-tarefas/${l.tarefaOrigem?.id ?? l.id}`} className={botaoSecundarioPequeno} title="Este item exige comprovante: envie os arquivos na página dele.">Enviar comprovante</Link>

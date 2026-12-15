@@ -12,9 +12,9 @@ vi.mock("@/lib/email", async (importOriginal) => {
 });
 
 import { enviarEmail } from "@/lib/email";
-import { cobrarResponsavel } from "@/lib/cobranca";
+import { avisarCobranca, cobrarResponsavel, cobrarResponsavelPorAviso } from "@/lib/cobranca";
 import {
-  atualizarConfiguracaoDaRegua, buscarConfiguracaoDaRegua, dispararEventoNotificacao, dispararReguaDePrazo, listarNotificacoes,
+  abrirNotificacao, atualizarConfiguracaoDaRegua, buscarConfiguracaoDaRegua, dispararEventoNotificacao, dispararReguaDePrazo, listarNotificacoes,
 } from "@/lib/notificacoes";
 import { comoUsuario, fecharConexoes, limparFixtures, ownerDb, type ContextoUsuario } from "./setup/helpers";
 
@@ -78,6 +78,95 @@ afterAll(async () => {
   await limparFixtures();
   await ownerDb.configuracaoNotificacao.update({ where: { id: 1 }, data: { diasAntecedenciaPadrao: 7, lembreteVespera: true, avisoAtrasoACadaDias: 3, escalarAdminAposDias: 3, horarioEnvio: 8 } });
   await fecharConexoes();
+});
+
+describe("atraso na equipe", () => {
+  const dataRelativa = (dias: number) => {
+    const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+    return new Date(data(hoje).getTime() + dias * 86_400_000);
+  };
+
+  it("avisa os internos elegíveis no marco, uma vez por prazo, e revalida o acesso e a cobrança", async () => {
+    const coordenador = await usuario("Segundo coordenador", "ADMIN_INTERNO");
+    const parcial = await usuario("Interno parcial", "ADMIN_INTERNO");
+    const deFora = await usuario("Interno de fora", "ADMIN_INTERNO");
+    const responsavel = await usuario("Interno responsável", "ADMIN_INTERNO");
+    const anterior = await ownerDb.configuracaoNotificacao.findUniqueOrThrow({ where: { id: 1 } });
+    await ownerDb.atribuicao.createMany({ data: [interno, coordenador, responsavel].map((conta) => ({
+      usuarioId: conta.usuarioId, entidadeTipo: "PROJETO", entidadeId: projetoId,
+    })) });
+    const prazo = dataRelativa(-4);
+    const venceAntes = await tarefa("Atraso de antes da ativação", { prazo: dataRelativa(-8) });
+    const semConta = await tarefa("Sem conta para receber cobrança", { prazo, responsavelId: null });
+    const emConferencia = await tarefa("Em conferência", { prazo });
+    const pedido = await ownerDb.solicitacaoConclusao.create({ data: {
+      tarefaId: emConferencia, solicitadoPorId: externo.usuarioId, solicitadoPorNome: "Externo",
+      statusAnterior: "EM_ANDAMENTO",
+    } });
+    await ownerDb.arquivoComprovante.create({ data: {
+      tarefaId: emConferencia, solicitacaoId: pedido.id, chave: `comprovantes/${pedido.id}/0.jpg`, nomeOriginal: "foto.jpg",
+      tipo: "image/jpeg", tamanhoBytes: 1000, enviadoPorId: externo.usuarioId, enviadoPorNome: "Externo",
+    } });
+    const tarefaId = await tarefa("Entrega em atraso", { prazo, responsavelUsuarioId: responsavel.usuarioId, responsavelId: null });
+    const subtarefaId = await subtarefa(tarefaId, "Etapa em atraso", { prazo });
+    const atribuicaoParcial = await subtarefa(tarefaId, "Etapa do interno parcial", {
+      atribuidoAId: null, atribuidoAUsuarioId: parcial.usuarioId,
+    });
+    expect(await comoUsuario(parcial, (tx) => tx.subtarefa.findUnique({ where: { id: atribuicaoParcial } }))).not.toBeNull();
+    const avisosEquipe = (ctx: ContextoUsuario) => ownerDb.notificacao.findMany({
+      where: { usuarioId: ctx.usuarioId, evento: "ATRASO_NA_EQUIPE" },
+    });
+    const hoje = dia(dataRelativa(0).toISOString().slice(0, 10));
+    const ontem = dia(dataRelativa(-1).toISOString().slice(0, 10));
+    await ownerDb.configuracaoNotificacao.update({ where: { id: 1 }, data: { avisosEquipeDisponiveisDesde: dataRelativa(-1) } });
+    try {
+      await dispararReguaDePrazo(ontem);
+      expect(await avisosEquipe(interno)).toHaveLength(0);
+      await dispararReguaDePrazo(hoje);
+      await dispararReguaDePrazo(hoje);
+      for (const ctx of [interno, coordenador]) {
+        expect((await avisosEquipe(ctx)).map((aviso) => aviso.alvoId).sort()).toEqual([tarefaId, subtarefaId].sort());
+      }
+      expect((await avisosEquipe(responsavel)).map((aviso) => aviso.alvoId)).toEqual([subtarefaId]);
+      for (const ctx of [admin, externo, cliente, parcial, deFora]) expect(await avisosEquipe(ctx)).toHaveLength(0);
+      expect((await avisosDe(admin.usuarioId, "PRAZO_VENCIDO")).map((aviso) => aviso.alvoId)).toEqual(
+        expect.arrayContaining([venceAntes, tarefaId, subtarefaId]),
+      );
+      expect(await ownerDb.notificacao.count({ where: { evento: "ATRASO_NA_EQUIPE", alvoId: { in: [venceAntes, semConta, emConferencia] } } })).toBe(0);
+
+      const [avisoTarefa] = (await avisosEquipe(interno)).filter((aviso) => aviso.alvoId === tarefaId);
+      const [avisoSubtarefa] = (await avisosEquipe(interno)).filter((aviso) => aviso.alvoId === subtarefaId);
+      expect(avisoTarefa).toMatchObject({ titulo: "Atraso na equipe", url: "/minhas-notificacoes", lida: false });
+      const urlSubtarefa = `/minhas-tarefas/${tarefaId}?subtarefa=${subtarefaId}#subtarefa-${subtarefaId}`;
+      expect((await listarNotificacoes(interno)).itens.find((aviso) => aviso.id === avisoSubtarefa.id)).toMatchObject({
+        titulo: "Atraso na equipe · Etapa em atraso", url: urlSubtarefa, cobrar: { avisoId: avisoSubtarefa.id, itemId: subtarefaId },
+      });
+      await expect(abrirNotificacao(coordenador, avisoSubtarefa.id)).resolves.toBeNull();
+      await expect(abrirNotificacao(interno, avisoSubtarefa.id)).resolves.toBe(urlSubtarefa);
+      await expect(cobrarResponsavelPorAviso(coordenador, avisoTarefa.id)).rejects.toThrow("Este aviso não permite cobrar o responsável.");
+
+      const cobrados = await cobrarResponsavelPorAviso(interno, avisoTarefa.id);
+      expect(cobrados).toMatchObject([{ destinatario_id: responsavel.usuarioId }]);
+      await avisarCobranca(cobrados, tarefaId);
+      expect(await ownerDb.notificacao.findUnique({ where: { id: avisoTarefa.id } })).toMatchObject({ lida: true });
+      expect(await avisosDe(responsavel.usuarioId, "COBRANCA")).toHaveLength(1);
+      const [avisoDoCoordenador] = (await avisosEquipe(coordenador)).filter((aviso) => aviso.alvoId === tarefaId);
+      await expect(cobrarResponsavelPorAviso(coordenador, avisoDoCoordenador.id)).rejects.toThrow(/24 horas/);
+      await expect(cobrarResponsavel(admin, "TAREFA", tarefaId)).rejects.toThrow(/24 horas/);
+      expect(await ownerDb.notificacao.findUnique({ where: { id: avisoDoCoordenador.id } })).toMatchObject({ lida: false });
+
+      await ownerDb.subtarefa.update({ where: { id: subtarefaId }, data: { prazo: ontem, atribuidoAUsuarioId: interno.usuarioId, atribuidoAId: null } });
+      expect((await listarNotificacoes(interno)).itens.find((aviso) => aviso.id === avisoSubtarefa.id)?.cobrar).toBeNull();
+      await expect(cobrarResponsavelPorAviso(interno, avisoSubtarefa.id)).rejects.toThrow("Este aviso não permite cobrar o responsável.");
+      await ownerDb.atribuicao.deleteMany({ where: { usuarioId: interno.usuarioId, entidadeTipo: "PROJETO", entidadeId: projetoId } });
+      expect((await listarNotificacoes(interno)).itens.find((aviso) => aviso.id === avisoTarefa.id)).toMatchObject({
+        titulo: "Atraso na equipe", url: null, contexto: null, cobrar: null,
+      });
+      await expect(abrirNotificacao(interno, avisoTarefa.id)).resolves.toBeNull();
+    } finally {
+      await ownerDb.configuracaoNotificacao.update({ where: { id: 1 }, data: { avisosEquipeDisponiveisDesde: anterior.avisosEquipeDisponiveisDesde } });
+    }
+  });
 });
 
 describe("prazo próximo: primeiro aviso e véspera", () => {

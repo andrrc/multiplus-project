@@ -1,6 +1,6 @@
 # Anexo opcional no pedido de conclusão do colaborador interno
 
-**15/12/2026 · Aguardando aprovação.**
+**15/12/2026 · Aprovada e implementada.**
 
 Os protótipos do Painel e de Minhas tarefas mostram um campo de arquivos em **Concluir**. Hoje esse diálogo envia apenas o comentário opcional. A tarefa ou subtarefa configurada para exigir comprovantes tem um formulário próprio de envio. O banco autoriza arquivos apenas nesse fluxo, e um pedido pendente com comprovantes pausa o prazo. [Painel 01](../../telas-novas/colaborador-interno/01-painel.html) · [Minhas tarefas 02](../../telas-novas/colaborador-interno/02-minhas-tarefas.html) · [Regra de conferência aprovada](comprovantes-etapa2-prazo.md)
 

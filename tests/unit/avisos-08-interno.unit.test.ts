@@ -64,7 +64,7 @@ describe("tipos do filtro por perfil", () => {
 
   it("o interno não vê tipos só da administração nem os que vão só por e-mail", () => {
     const interno = valores("ADMIN_INTERNO");
-    expect(interno).toEqual(["ATRIBUICAO_RECEBIDA", "PRAZO_PROXIMO", "PRAZO_VENCIDO", "COBRANCA", "CONCLUSAO_SOLICITADA",
+    expect(interno).toEqual(["ATRIBUICAO_RECEBIDA", "PRAZO_PROXIMO", "PRAZO_VENCIDO", "ATRASO_NA_EQUIPE", "COBRANCA", "CONCLUSAO_SOLICITADA",
       "PEDIDO_PRAZO_RECEBIDO", "MENSAGEM_ITEM", "NOVO_COMENTARIO", "TAREFA_CANCELADA"]);
     expect(valores("ADMIN")).toContain("TAREFA_CONCLUIDA");
     expect(valores("ADMIN")).not.toContain("RESUMO_MENSAL");

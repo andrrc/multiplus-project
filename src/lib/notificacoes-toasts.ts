@@ -60,6 +60,7 @@ export function tipoToastDoEvento(evento: EventoNotificacao): TipoToast {
     case "TAREFA_CANCELADA":
     case "COBRANCA":
     case "PRAZO_VENCIDO":
+    case "ATRASO_NA_EQUIPE":
       return "aviso";
     case "NOVO_COMENTARIO":
     case "ATRIBUICAO_RECEBIDA":

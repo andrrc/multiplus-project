@@ -11,6 +11,7 @@ export type PedidoPendente = {
   item: string;
   quando: string;
   arquivos: number;
+  anexosApoio?: number;
   /** Onde estão os comprovantes na página (a subtarefa aberta ou o bloco da tarefa). */
   ancora: string;
 };
@@ -24,7 +25,9 @@ export function FaixaPedidoConclusao({ pedido, decidir }: { pedido: PedidoPenden
   const janela = useRef<HTMLDialogElement>(null);
   const tituloId = useId();
   const motivoId = useId();
-  const arquivos = pedido.arquivos === 0 ? "sem arquivos" : `${pedido.arquivos} ${pedido.arquivos === 1 ? "arquivo enviado" : "arquivos enviados"}`;
+  const anexos = pedido.anexosApoio ?? 0;
+  const arquivos = anexos > 0 ? `${anexos} ${anexos === 1 ? "anexo de apoio" : "anexos de apoio"}`
+    : pedido.arquivos === 0 ? "sem arquivos" : `${pedido.arquivos} ${pedido.arquivos === 1 ? "arquivo enviado" : "arquivos enviados"}`;
 
   return (
     <div role="status" className="mb-6 flex flex-col gap-3 rounded-cartao border border-ambar/30 bg-ambar-cl px-5 py-3.5 md:flex-row md:items-center md:gap-4">

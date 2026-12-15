@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { obterContexto } from "@/server/auth/contexto";
-import { anexarComprovante, interpretarTipoItem } from "@/lib/comprovantes";
+import { anexarComprovante, interpretarTipoItem, listarRascunhosApoio } from "@/lib/comprovantes";
 import { mensagemDeErroComprovante, origemConfere } from "@/lib/comprovantes-arquivos";
 
 export const runtime = "nodejs";
@@ -26,9 +26,24 @@ export async function POST(request: Request) {
     const tipo = interpretarTipoItem(formulario.get("tipo"));
     const itemId = String(formulario.get("itemId") ?? "");
     if (!itemId) return NextResponse.json({ erro: "Item inválido." }, { status: 400 });
-    const anexado = await anexarComprovante(ctx, tipo, itemId, arquivo);
+    const anexado = formulario.get("finalidade") === "apoio"
+      ? await anexarComprovante(ctx, tipo, itemId, arquivo, true)
+      : await anexarComprovante(ctx, tipo, itemId, arquivo);
     return NextResponse.json({ arquivo: anexado }, { status: 201, headers: { "Cache-Control": "no-store" } });
   } catch (erro) {
     return NextResponse.json({ erro: mensagemDeErroComprovante(erro) }, { status: 400, headers: { "Cache-Control": "no-store" } });
+  }
+}
+
+export async function GET(request: Request) {
+  try {
+    const ctx = await obterContexto();
+    const { searchParams } = new URL(request.url);
+    const itemId = searchParams.get("itemId");
+    if (ctx.perfil !== "ADMIN_INTERNO" || !itemId) return new NextResponse(null, { status: 404 });
+    const arquivos = await listarRascunhosApoio(ctx, interpretarTipoItem(searchParams.get("tipo")), itemId);
+    return NextResponse.json({ arquivos }, { headers: { "Cache-Control": "private, no-store" } });
+  } catch {
+    return new NextResponse(null, { status: 404 });
   }
 }

@@ -250,6 +250,12 @@ A listagem administrativa de tarefas está em adaptação visual aos modelos da 
   operação que conclui a tarefa. Pedidos retirados ou rejeitados não criam ocorrências.
 - **Histórico:** pedidos, retiradas e decisões ficam registrados; existe no máximo um
   pedido pendente por tarefa. Conclusões existentes antes desta mudança continuam válidas.
+- **Anexos de apoio (15/12/2026):** ao pedir a conclusão de uma tarefa ou subtarefa própria
+  que dispense comprovante obrigatório, o interno pode anexar até cinco arquivos de 10 MB
+  no Painel, em Minhas tarefas ou no detalhe. O prazo continua contando. Os arquivos são
+  privados. Só o autor com acesso atual ao item e a administração podem abrir os anexos
+  enviados, que ficam disponíveis no pedido e após a decisão. Rascunhos ficam com o autor.
+  [Análise aprovada](../analises/interno-anexo-opcional-conclusao.md)
 
 **Detalhes técnicos.**
 - **Funções:** `solicitarConclusao`, `cancelarSolicitacaoConclusao` e

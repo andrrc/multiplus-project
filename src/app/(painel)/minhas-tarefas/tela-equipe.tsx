@@ -130,7 +130,8 @@ export function TelaEquipe({ todos, parametros, limites, esperas }: { todos: rea
                       <BotaoCobrar tarefaId={item.tarefaId} tipo={item.tipo === "tarefa" ? "TAREFA" : "SUBTAREFA"} itemId={item.id} rotulo="Cobrar" comoLink />
                     )}
                     {item.acao === "concluir" && (
-                      <BotaoConcluir titulo={item.titulo} concluir={(item.tipo === "tarefa" ? concluirTarefaFormAction : concluirSubtarefaFormAction).bind(null, item.id)} />
+                      <BotaoConcluir titulo={item.titulo} concluir={(item.tipo === "tarefa" ? concluirTarefaFormAction : concluirSubtarefaFormAction).bind(null, item.id)}
+                        apoio={item.permiteAnexoApoio ? { tipo: item.tipo === "tarefa" ? "TAREFA" : "SUBTAREFA", itemId: item.id } : undefined} />
                     )}
                     {item.acao === "comprovante" && (
                       <Link href={`/minhas-tarefas/${item.tarefaId}`} className={botaoSecundarioPequeno} title="Este item exige comprovante: envie os arquivos na página dele.">Enviar comprovante</Link>

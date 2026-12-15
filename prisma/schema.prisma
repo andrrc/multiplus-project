@@ -51,6 +51,7 @@ enum EventoNotificacao {
   COBRANCA
   /// Fase 6.1: aviso de atraso ao responsável e escalada à administração.
   PRAZO_VENCIDO
+  ATRASO_NA_EQUIPE
   RESUMO_MENSAL
 }
 
@@ -206,6 +207,7 @@ model Usuario {
   mensagensEscritas     MensagemItem[]         @relation("MensagemItemAutor")
   historicoEscrito      HistoricoItem[]        @relation("HistoricoItemAutor")
   arquivosComprovante   ArquivoComprovante[]   @relation("ArquivoComprovanteAutor")
+  anexosApoioConclusao  AnexoApoioConclusao[]
   notificacoes          Notificacao[]
   enviosResumosMensais   EnvioResumoMensal[]
   modelosInstrucao      ModeloInstrucao[]
@@ -606,6 +608,7 @@ model Tarefa {
   comentarios           Comentario[]
   solicitacoesConclusao SolicitacaoConclusao[]
   arquivosComprovante   ArquivoComprovante[]
+  anexosApoioConclusao  AnexoApoioConclusao[]
   pedidosPrazo          PedidoPrazo[]
   mensagensItem         MensagemItem[]
   historico             HistoricoItem[]
@@ -655,6 +658,7 @@ model Subtarefa {
   comentarios           Comentario[]
   solicitacoesConclusao SolicitacaoConclusao[]
   arquivosComprovante   ArquivoComprovante[]
+  anexosApoioConclusao  AnexoApoioConclusao[]
   pedidosPrazo          PedidoPrazo[]
   mensagensItem         MensagemItem[]
   historico             HistoricoItem[]
@@ -729,6 +733,7 @@ model SolicitacaoConclusao {
   /// Quantos arquivos o envio tem, mantida pelo banco (gatilho dos arquivos). Existe para a pausa do prazo valer para quem lê o pedido mas não lê os arquivos.
   quantidadeArquivos Int                       @default(0)
   arquivos          ArquivoComprovante[]
+  anexosApoio       AnexoApoioConclusao[]
 
   @@index([status, solicitadoEm])
   @@index([tarefaId, solicitadoEm])
@@ -842,6 +847,30 @@ model ArquivoComprovante {
   @@map("arquivos_comprovante")
 }
 
+/// Arquivo de apoio de um pedido do interno. Enquanto não há solicitação, é um rascunho.
+model AnexoApoioConclusao {
+  id            String               @id @default(cuid())
+  tarefaId      String?
+  tarefa        Tarefa?              @relation(fields: [tarefaId], references: [id], onDelete: Cascade)
+  subtarefaId   String?
+  subtarefa     Subtarefa?           @relation(fields: [subtarefaId], references: [id], onDelete: Cascade)
+  solicitacaoId String?
+  solicitacao   SolicitacaoConclusao? @relation(fields: [solicitacaoId], references: [id], onDelete: Cascade)
+  chave         String               @unique
+  nomeOriginal  String
+  tipo          String
+  tamanhoBytes  Int
+  enviadoPorId  String?
+  enviadoPor    Usuario?             @relation(fields: [enviadoPorId], references: [id], onDelete: SetNull)
+  enviadoEm     DateTime             @default(now())
+
+  @@index([tarefaId])
+  @@index([subtarefaId])
+  @@index([solicitacaoId])
+  @@index([enviadoPorId, enviadoEm])
+  @@map("anexos_apoio_conclusao")
+}
+
 /// RF-022 — cada perfil configura os eventos independentemente por e-mail e in-app.
 model PreferenciaNotificacao {
   id           String            @id @default(cuid())
@@ -867,6 +896,7 @@ model ConfiguracaoNotificacao {
   horarioEnvio                     Int      @default(8)
   /// Primeira execução da régua: nela, a escalada sai num aviso só, com a contagem.
   reguaIniciadaEm                  DateTime?
+  avisosEquipeDisponiveisDesde     DateTime @default(now())
   ultimaExecucaoPrazoEm            DateTime?
   ultimaExecucaoPrazoStatus        String?
   ultimoSucessoPrazoEm             DateTime?

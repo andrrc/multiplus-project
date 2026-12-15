@@ -28,8 +28,17 @@ avisado.
 | Mensagem no item | O externo escreve ou a equipe responde na conversa do item | Administração ativa, quando o externo escreve | Interno atribuído ao projeto, quando o externo escreve; o externo dono da conversa, quando a equipe responde | Não |
 
 | Cobrança | Alguém cobra o responsável por um item (Fase 4b-1) | O responsável com conta, quando é administração | O responsável com conta, quando é interno ou externo | Não |
+| Atraso na equipe | Um item aberto de outro responsável com conta atinge o marco de escalada da régua | Não | Interno ativo atribuído ao projeto inteiro | Não |
 
 O aviso de **cobrança** (`COBRANCA`) leva só o item, o prazo e quem cobrou, nunca texto livre, e vai apenas ao responsável cobrado (nunca ao cliente nem a quem cobrou). Sistema e e-mail ligados por padrão para todos os perfis, editáveis nas preferências. A administração abre em `/tarefas/<id>` e os demais em `/minhas-tarefas/<id>` (com `?subtarefa=` quando é uma subtarefa). Ver [Cobrar responsável](tarefas.md#cobrar-responsável-fase-4b-1).
+
+**Atraso na equipe (`ATRASO_NA_EQUIPE`, 15/12/2026).** A régua envia uma vez por item, prazo e
+destinatário, no marco de escalada configurado e a partir da ativação. A preferência do interno
+começa com Sistema ligado e E-mail desligado. A caixa consulta o título e o contexto com a
+atribuição atual ao projeto. Sem essa atribuição, resta o aviso genérico. **Cobrar responsável**
+usa a mesma regra de uma cobrança por item a cada 24 horas e marca o aviso como lido quando o
+banco registra a cobrança. Se o item é prorrogado, encerrado ou entra em conferência, a ação
+sai do aviso daquele prazo. [Análise aprovada](../analises/interno-cobranca-nos-avisos.md)
 
 O aviso de **mensagem no item** (`MENSAGEM_ITEM`) leva só o item e o link, **nunca o texto da mensagem**, e não vai ao autor. A chave de envio é por mensagem e destinatário, então reenviar não duplica, e o cliente nunca recebe. A administração abre em `/tarefas/<id>` e os demais em `/minhas-tarefas/<id>`, na âncora da conversa.
 

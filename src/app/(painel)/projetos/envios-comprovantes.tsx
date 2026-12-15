@@ -20,6 +20,7 @@ export type EnvioComprovante = {
   comentarioDecisao: string | null;
   podeDecidir: boolean;
   arquivos: Array<{ id: string; nomeOriginal: string; tipo: string; tamanhoBytes: number; enviadoEm: Date }>;
+  anexosApoio?: EnvioComprovante["arquivos"];
 };
 
 const ROTULO: Record<string, { texto: string; tom: "atencao" | "positivo" | "neutro" | "info" }> = {
@@ -34,10 +35,10 @@ export function formatarTamanho(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1).replace(".", ",")} MB`;
 }
 
-function ArquivosDoEnvio({ arquivos }: { arquivos: EnvioComprovante["arquivos"] }) {
+function ArquivosDoEnvio({ arquivos, rotulo = "Arquivos do envio" }: { arquivos: EnvioComprovante["arquivos"]; rotulo?: string }) {
   if (arquivos.length === 0) return null;
   return (
-    <ul className="mt-3 flex flex-wrap gap-3" aria-label="Arquivos do envio">
+    <ul className="mt-3 flex flex-wrap gap-3" aria-label={rotulo}>
       {arquivos.map((arquivo) => (
         <li key={arquivo.id} className="w-24">
           <a href={`/api/comprovantes/${arquivo.id}`} target="_blank" rel="noopener noreferrer" className="block" title={`${arquivo.nomeOriginal} · ${formatarTamanho(arquivo.tamanhoBytes)}`}>
@@ -71,23 +72,30 @@ function Decisao({ envio }: { envio: EnvioComprovante }) {
 
 export function EnviosComprovantes({ envios, titulo = "Envios de comprovante" }: { envios: EnvioComprovante[]; titulo?: string }) {
   // Só interessam os envios com arquivos, ou o pedido ainda pendente (que a pessoa precisa decidir).
-  const visiveis = envios.filter((envio) => envio.arquivos.length > 0 || envio.status === "PENDENTE");
+  const visiveis = envios.filter((envio) => envio.arquivos.length > 0 || (envio.anexosApoio?.length ?? 0) > 0 || envio.status === "PENDENTE");
   if (visiveis.length === 0) return null;
+  const tituloDaSecao = visiveis.some((envio) => envio.anexosApoio?.length) ? "Pedidos de conclusão" : titulo;
   return (
-    <section aria-label={titulo} className="mt-4 grid gap-3">
-      <h3 className="text-[13px] font-semibold uppercase tracking-[0.06em] text-cinza">{titulo}</h3>
+    <section aria-label={tituloDaSecao} className="mt-4 grid gap-3">
+      <h3 className="text-[13px] font-semibold uppercase tracking-[0.06em] text-cinza">{tituloDaSecao}</h3>
       {visiveis.map((envio) => {
         const rotulo = ROTULO[envio.status] ?? ROTULO.PENDENTE;
         return (
           <article key={envio.id} className="rounded-cartao border border-linha bg-branco p-4">
             <div className="flex flex-wrap items-center gap-2">
-              <Etiqueta tom={rotulo.tom}>{rotulo.texto}</Etiqueta>
+              <Etiqueta tom={rotulo.tom}>{envio.status === "PENDENTE" && envio.anexosApoio?.length ? "Aguardando confirmação" : rotulo.texto}</Etiqueta>
               <span className="text-[13px] text-cinza">
                 {envio.solicitadoPorNome} · <span className="tabular-nums">{formatarDataHoraBrasilia(envio.solicitadoEm)}</span>
               </span>
             </div>
             {envio.observacaoEnvio && <p className="mt-2 whitespace-pre-wrap break-words text-[13.5px] text-ink">{envio.observacaoEnvio}</p>}
             <ArquivosDoEnvio arquivos={envio.arquivos} />
+            {Boolean(envio.anexosApoio?.length) && (
+              <div className="mt-3">
+                <p className="text-sm font-medium">Anexos de apoio</p>
+                <ArquivosDoEnvio arquivos={envio.anexosApoio ?? []} rotulo="Anexos de apoio" />
+              </div>
+            )}
             {envio.status === "REJEITADA" && (
               <p role="status" className="mt-3 rounded-controle bg-azul-cl px-3 py-2 text-[13.5px] text-azul-esc">
                 <strong className="font-semibold">Motivo da devolução{envio.decididoPorNome ? ` (${envio.decididoPorNome})` : ""}:</strong>{" "}

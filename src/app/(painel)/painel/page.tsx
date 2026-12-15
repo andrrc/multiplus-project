@@ -155,7 +155,10 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
                       </div>
                       {pedido._count.arquivos > 0
                         ? <Link href={href} className={botaoPrimarioPequeno}>Conferir {pedido._count.arquivos} {pedido._count.arquivos === 1 ? "comprovante" : "comprovantes"}</Link>
-                        : <DecisaoConclusaoPainel titulo={titulo} decidir={decidirSolicitacaoConclusaoFormAction.bind(null, pedido.id)} />}
+                        : <div className="flex flex-wrap items-center gap-2">
+                            {pedido._count.anexosApoio > 0 && <Link href={href} className={botaoPrimarioPequeno}>Ver anexos de apoio</Link>}
+                            <DecisaoConclusaoPainel titulo={titulo} decidir={decidirSolicitacaoConclusaoFormAction.bind(null, pedido.id)} />
+                          </div>}
                     </li>
                   );
                 })}

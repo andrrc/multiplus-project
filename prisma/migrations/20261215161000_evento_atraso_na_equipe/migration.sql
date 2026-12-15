@@ -1,0 +1,1 @@
+ALTER TYPE "EventoNotificacao" ADD VALUE 'ATRASO_NA_EQUIPE';

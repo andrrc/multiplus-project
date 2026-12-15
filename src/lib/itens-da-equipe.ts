@@ -94,6 +94,8 @@ export async function listarItensDaEquipe(ctx: ContextoUsuario, opcoes: { projet
         status: true,
         periodicidade: true,
         comprovanteExigido: true,
+        responsavelUsuarioId: true,
+        responsavelId: true,
         responsavel: { select: { id: true, nome: true } },
         projeto: projetoDoItem,
         solicitacoesConclusao: pedidoDaEquipe,
@@ -116,6 +118,7 @@ export async function listarItensDaEquipe(ctx: ContextoUsuario, opcoes: { projet
     const contas = tarefas.length
       ? await tx.$queryRaw<LinhaResponsavel[]>`SELECT tipo, item_id, usuario_id, nome, externo, pessoa_envolvida_id FROM responsaveis_da_equipe(${tarefas.map((t) => t.id)}::text[])`
       : [];
+    const usuario = await tx.usuario.findUnique({ where: { id: ctx.usuarioId }, select: { pessoaEnvolvidaId: true } });
     const contasPorItem = agruparContasPorItem(contas);
     const contasDoItem = (tipo: LinhaResponsavel["tipo"], id: string) => contasPorItem.get(`${tipo}:${id}`) ?? [];
 
@@ -140,6 +143,8 @@ export async function listarItensDaEquipe(ctx: ContextoUsuario, opcoes: { projet
         progresso: tarefa.subtarefas.length > 0 ? { concluidas: tarefa.subtarefas.filter((s) => s.status === "CONCLUIDO").length, total: tarefa.subtarefas.length } : null,
         pedidoId: tarefa.solicitacoesConclusao[0]?.id,
         tarefaMaeAberta: true,
+        permiteAnexoApoio: tarefa.responsavelUsuarioId === ctx.usuarioId
+          || (tarefa.responsavelId !== null && tarefa.responsavelId === usuario?.pessoaEnvolvidaId),
         // Concluir só no item em que quem olha é o responsável, como na aba "Minhas"; o banco confere de novo ao pedir.
         acao: acaoDaLinha({ tipo: "tarefa", meu: daTarefa.some((r) => r.voce), status: tarefa.status, ativo: true, comprovanteExigido: tarefa.comprovanteExigido, pedidoPendente: tarefa.solicitacoesConclusao.length > 0 }),
       };
@@ -164,6 +169,7 @@ export async function listarItensDaEquipe(ctx: ContextoUsuario, opcoes: { projet
         progresso: null as { concluidas: number; total: number } | null,
         pedidoId: sub.solicitacoesConclusao[0]?.id,
         tarefaMaeAberta: tarefaEmAberto({ ativo: true, status: tarefa.status }),
+        permiteAnexoApoio: responsaveis.some((r) => r.voce),
         acao: acaoDaLinha({ tipo: "subtarefa", meu: responsaveis.some((r) => r.voce), status: sub.status, ativo: true, comprovanteExigido: sub.comprovanteExigido, pedidoPendente: sub.solicitacoesConclusao.length > 0 }),
         };
       });

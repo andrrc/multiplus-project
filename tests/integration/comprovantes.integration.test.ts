@@ -17,8 +17,9 @@ vi.mock("@/lib/storage", () => ({
   lerObjeto: vi.fn(async () => Buffer.from("conteudo")),
 }));
 
-import { anexarComprovante, abrirArquivoComprovante, listarRascunhosDoItem, removerRascunho } from "@/lib/comprovantes";
-import { decidirSolicitacaoConclusao, listarEnviosDaTarefa, solicitarConclusao } from "@/lib/projetos-tarefas";
+import { anexarComprovante, abrirArquivoComprovante, listarRascunhosApoio, listarRascunhosDoItem, removerRascunho } from "@/lib/comprovantes";
+import { cancelarSolicitacaoConclusao, decidirSolicitacaoConclusao, listarEnviosDaTarefa, solicitarConclusao } from "@/lib/projetos-tarefas";
+import { emConferenciaDesde } from "@/lib/prazo-em-conferencia";
 import { comoUsuario, ownerDb, limparFixtures, fecharConexoes } from "./setup/helpers";
 
 let admin: { id: string };
@@ -75,12 +76,62 @@ afterAll(async () => {
 });
 
 afterEach(async () => {
+  await ownerDb.anexoApoioConclusao.deleteMany();
   await ownerDb.arquivoComprovante.deleteMany();
   await ownerDb.solicitacaoConclusao.deleteMany();
   await ownerDb.tarefa.updateMany({ data: { status: StatusTarefa.A_INICIAR } });
   await ownerDb.subtarefa.updateMany({ data: { status: StatusSubtarefa.EM_ANDAMENTO } });
   armazenados.length = 0;
   removidos.length = 0;
+});
+
+describe("anexo de apoio à conclusão do interno", () => {
+  const arquivo = () => new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1])], "apoio.jpg");
+
+  it("vincula somente a seleção, preserva o prazo e restringe a leitura ao autor e à administração", async () => {
+    const tarefa = await ownerDb.tarefa.create({ data: {
+      nome: "Tarefa própria com anexo de apoio", projetoId: projeto.id, responsavelUsuarioId: interno.id, prazo: new Date("2026-01-01"),
+    } });
+    const subtarefa = await ownerDb.subtarefa.create({ data: { titulo: "Subtarefa própria", tarefaId: tarefa.id, atribuidoAUsuarioId: interno.id } });
+    const apoio = await anexarComprovante(ctxInterno(), "TAREFA", tarefa.id, arquivo(), true);
+    const sobra = await anexarComprovante(ctxInterno(), "TAREFA", tarefa.id, arquivo(), true);
+    expect(await abrirArquivoComprovante(ctxAdmin(), apoio.id)).toBeNull();
+    expect(await abrirArquivoComprovante(ctxInterno(), apoio.id)).toMatchObject({ nomeOriginal: "apoio.jpg" });
+    await expect(solicitarConclusao(ctxInterno(), "SUBTAREFA", subtarefa.id, null, [apoio.id])).rejects.toThrow("não está disponível");
+    expect(await ownerDb.solicitacaoConclusao.count({ where: { subtarefaId: subtarefa.id } })).toBe(0);
+    const [pedido] = (await Promise.allSettled([
+      solicitarConclusao(ctxInterno(), "TAREFA", tarefa.id, "Material de apoio", [apoio.id]),
+      solicitarConclusao(ctxInterno(), "TAREFA", tarefa.id, null, [apoio.id]),
+    ])).filter((resultado) => resultado.status === "fulfilled");
+    expect(await ownerDb.solicitacaoConclusao.count({ where: { tarefaId: tarefa.id, status: "PENDENTE" } })).toBe(1);
+    expect(pedido.value.totalComprovantes).toBe(0);
+    expect(emConferenciaDesde([pedido.value.solicitacao])).toBeNull();
+    expect(await listarRascunhosApoio(ctxInterno(), "TAREFA", tarefa.id)).toEqual([sobra]);
+    expect(await abrirArquivoComprovante(ctxAdmin(), apoio.id)).toMatchObject({ nomeOriginal: "apoio.jpg" });
+    expect(await abrirArquivoComprovante(ctxOutroInterno(), apoio.id)).toBeNull();
+    expect(await abrirArquivoComprovante(ctxExterno(), apoio.id)).toBeNull();
+    await cancelarSolicitacaoConclusao(ctxInterno(), pedido.value.solicitacao.id);
+    await removerRascunho(ctxInterno(), sobra.id);
+    const apoioDaSubtarefa = await anexarComprovante(ctxInterno(), "SUBTAREFA", subtarefa.id, arquivo(), true);
+    expect((await solicitarConclusao(ctxInterno(), "SUBTAREFA", subtarefa.id, null, [apoioDaSubtarefa.id])).totalComprovantes).toBe(0);
+    await ownerDb.atribuicao.deleteMany({ where: { usuarioId: interno.id, entidadeTipo: "PROJETO", entidadeId: projeto.id } });
+    await ownerDb.subtarefa.update({ where: { id: subtarefa.id }, data: { atribuidoAUsuarioId: outroInterno.id } });
+    await ownerDb.tarefa.update({ where: { id: tarefa.id }, data: { responsavelUsuarioId: outroInterno.id } });
+    try {
+      expect(await abrirArquivoComprovante(ctxInterno(), apoio.id)).toBeNull();
+    } finally {
+      await ownerDb.atribuicao.create({ data: { usuarioId: interno.id, entidadeTipo: "PROJETO", entidadeId: projeto.id } });
+    }
+  });
+
+  it("recusa upload para terceiros e aplica o limite de cinco arquivos mesmo com envios simultâneos", async () => {
+    await expect(anexarComprovante(ctxInterno(), "TAREFA", tarefaSemComprovante.id, arquivo(), true)).rejects.toThrow("Sem permissão");
+    await expect(anexarComprovante(ctxExterno(), "TAREFA", tarefaSemComprovante.id, arquivo(), true)).rejects.toThrow("exclusiva");
+    const tarefa = await ownerDb.tarefa.create({ data: { nome: "Limite dos anexos", projetoId: projeto.id, responsavelUsuarioId: interno.id } });
+    const resultados = await Promise.allSettled(Array.from({ length: 6 }, () => anexarComprovante(ctxInterno(), "TAREFA", tarefa.id, arquivo(), true)));
+    expect(resultados.filter((resultado) => resultado.status === "fulfilled")).toHaveLength(5);
+    expect(resultados.find((resultado) => resultado.status === "rejected")?.reason).toEqual(expect.objectContaining({ message: expect.stringContaining("cinco anexos") }));
+  });
 });
 
 describe("anexar comprovante", () => {

@@ -1,6 +1,6 @@
 # Cobrança na caixa de Avisos do colaborador interno
 
-**15/12/2026 · Aguardando aprovação.**
+**15/12/2026 · Aprovada e implementada.**
 
 O protótipo de Avisos do interno mostra **Cobrar responsável** em um aviso de atraso. Hoje o responsável já recebe os avisos regulares de seus próprios itens. A régua envia a escalada à administração e oferece a cobrança nesse aviso. O interno atribuído ao projeto inteiro já pode cobrar pelo detalhe do item e pelos demais atalhos autorizados. Só mostrar um botão nos avisos atuais do interno deixaria de fora os atrasos de outras pessoas, que são o motivo da cobrança proposta. [Protótipo 08](../../telas-novas/colaborador-interno/08-avisos.html) · [Régua aprovada](fase6-avisos-e-preferencias.md) · [Regra de cobrança](fase4-cobrar-responsavel.md)
 

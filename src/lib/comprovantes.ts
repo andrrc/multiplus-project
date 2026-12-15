@@ -28,20 +28,26 @@ export function interpretarTipoItem(valor: unknown): TipoItemComprovante {
  * Guarda o arquivo no bucket privado e o registra como rascunho do colaborador. O registro vem depois do storage e,
  * se o banco recusar (sem permissão, item fechado, limite), o objeto é removido: nada fica órfão.
  */
-export async function anexarComprovante(ctx: ContextoUsuario, tipo: TipoItemComprovante, itemId: string, arquivo: File): Promise<ArquivoAnexado> {
+export async function anexarComprovante(ctx: ContextoUsuario, tipo: TipoItemComprovante, itemId: string, arquivo: File, apoio = false): Promise<ArquivoAnexado> {
+  if (apoio && ctx.perfil !== "ADMIN_INTERNO") throw new Error("ANEXO: Ação exclusiva do colaborador interno.");
   validarTamanhoComprovante(arquivo.size);
   const dados = Buffer.from(await arquivo.arrayBuffer());
   const nomeOriginal = nomeSeguroDoArquivo(arquivo.name);
   const mime = detectarTipoComprovante(dados, nomeOriginal);
   if (!mime) throw new Error("Formato não aceito. Envie foto, PDF, planilha ou documento.");
 
-  await limparRascunhosAntigos(ctx);
+  if (apoio) {
+    const antigos = await comContextoDeUsuario(ctx, (tx) => tx.$queryRaw<{ chave: string }[]>`SELECT chave FROM limpar_rascunhos_anexo_apoio()`);
+    await Promise.all(antigos.map(({ chave }) => removerObjeto(chave).catch(() => undefined)));
+  } else {
+    await limparRascunhosAntigos(ctx);
+  }
   const chave = await armazenarComprovante(dados, mime, EXTENSAO_POR_TIPO[mime]);
   try {
     const id = await comContextoDeUsuario(ctx, async (tx) => {
-      const linhas = await tx.$queryRaw<{ id: string }[]>`
-        SELECT registrar_arquivo_comprovante(${tipo}, ${itemId}, ${chave}, ${nomeOriginal}, ${mime}, CAST(${dados.length} AS INTEGER)) AS id
-      `;
+      const linhas = apoio
+        ? await tx.$queryRaw<{ id: string }[]>`SELECT registrar_anexo_apoio(${tipo}, ${itemId}, ${chave}, ${nomeOriginal}, ${mime}, ${dados.length}::integer) AS id`
+        : await tx.$queryRaw<{ id: string }[]>`SELECT registrar_arquivo_comprovante(${tipo}, ${itemId}, ${chave}, ${nomeOriginal}, ${mime}, ${dados.length}::integer) AS id`;
       return linhas[0].id;
     });
     return { id, nomeOriginal, tipo: mime, tamanhoBytes: dados.length };
@@ -49,6 +55,14 @@ export async function anexarComprovante(ctx: ContextoUsuario, tipo: TipoItemComp
     await removerObjeto(chave).catch(() => undefined);
     throw erro;
   }
+}
+
+export async function listarRascunhosApoio(ctx: ContextoUsuario, tipo: TipoItemComprovante, itemId: string): Promise<ArquivoAnexado[]> {
+  return comContextoDeUsuario(ctx, (tx) => tx.anexoApoioConclusao.findMany({
+    where: { solicitacaoId: null, enviadoPorId: ctx.usuarioId, ...(tipo === "TAREFA" ? { tarefaId: itemId } : { subtarefaId: itemId }) },
+    select: { id: true, nomeOriginal: true, tipo: true, tamanhoBytes: true },
+    orderBy: { enviadoEm: "asc" },
+  }));
 }
 
 /** Rascunhos (anexados e ainda não enviados) do próprio colaborador neste item, do mais antigo para o mais novo. */
@@ -62,6 +76,14 @@ export async function listarRascunhosDoItem(ctx: ContextoUsuario, tipo: TipoItem
 
 /** Remove um rascunho do próprio colaborador. Arquivo já enviado nunca é removido (a política de RLS também impede). */
 export async function removerRascunho(ctx: ContextoUsuario, arquivoId: string): Promise<void> {
+  if (arquivoId.startsWith("apoio-")) {
+    const [removido] = await comContextoDeUsuario(ctx, (tx) => tx.$queryRaw<{ chave: string }[]>`
+      DELETE FROM "anexos_apoio_conclusao" WHERE "id" = ${arquivoId} AND "solicitacaoId" IS NULL
+        AND "enviadoPorId" = ${ctx.usuarioId} RETURNING "chave"
+    `);
+    if (removido) await removerObjeto(removido.chave).catch(() => undefined);
+    return;
+  }
   const removido = await comContextoDeUsuario(ctx, async (tx) => {
     const atual = await tx.arquivoComprovante.findFirst({ where: { id: arquivoId, solicitacaoId: null, enviadoPorId: ctx.usuarioId }, select: { chave: true } });
     if (!atual) return null;
@@ -88,7 +110,10 @@ async function limparRascunhosAntigos(ctx: ContextoUsuario): Promise<void> {
  * um arquivo que não existe (a rota responde 404 nos dois casos).
  */
 export async function abrirArquivoComprovante(ctx: ContextoUsuario, arquivoId: string): Promise<{ dados: Buffer; tipo: string; nomeOriginal: string } | null> {
-  const arquivo = await comContextoDeUsuario(ctx, (tx) => tx.arquivoComprovante.findUnique({ where: { id: arquivoId }, select: { chave: true, tipo: true, nomeOriginal: true } }));
+  const consulta = { where: { id: arquivoId }, select: { chave: true, tipo: true, nomeOriginal: true } };
+  const arquivo = await comContextoDeUsuario(ctx, (tx) => arquivoId.startsWith("apoio-")
+    ? tx.anexoApoioConclusao.findUnique(consulta)
+    : tx.arquivoComprovante.findUnique(consulta));
   if (!arquivo) return null;
   return { dados: await lerObjeto(arquivo.chave), tipo: arquivo.tipo, nomeOriginal: arquivo.nomeOriginal };
 }
