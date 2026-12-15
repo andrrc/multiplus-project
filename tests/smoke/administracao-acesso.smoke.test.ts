@@ -38,6 +38,8 @@ import { prisma } from "@/lib/prisma";
 import { campoDaPreferencia } from "@/lib/avisos-por-perfil";
 import { atualizarPreferenciasNotificacao, listarAvisosQueVoceRecebe } from "@/lib/notificacoes";
 import { listarAcessosDaTarefaParaInterno } from "@/lib/acessos-tarefa-interno";
+import { buscarContatosDoClienteParaInterno } from "@/lib/contatos-cliente-interno";
+import { buscarResumoClienteDoInterno } from "@/lib/pendencias-clientes-interno";
 
 const emailMock = vi.mocked(enviarEmail);
 
@@ -105,7 +107,7 @@ describe("criar usuário interno → convite → definir senha → login → tel
       segmento: "Indústria",
       origemContato: "Indicação",
       responsavelLegal: { ...PESSOA_VAZIA, nome: "Ana", telefone: "11999990000" },
-      pontoContato: { ...PESSOA_VAZIA, nome: "Bruno", telefone: "11988880000" },
+      pontoContato: { ...PESSOA_VAZIA, nome: "Bruno", telefone: "11988880000", email: "bruno@teste.local" },
       pessoasEnvolvidas: [],
     });
     const projeto = await ownerDb.projeto.create({
@@ -164,10 +166,16 @@ describe("criar usuário interno → convite → definir senha → login → tel
     expect(await buscarUsuario(ctxJoana, ctxJoana.usuarioId)).toMatchObject({ telefone: "(11) 98765-4321" });
     const clientesQueEnxerga = await listarClientesContextuais(ctxJoana);
     expect(clientesQueEnxerga.map((c) => c.id)).toEqual([cliente.id]);
+    expect(await buscarContatosDoClienteParaInterno(ctxJoana, cliente.id)).toEqual({
+      pessoas: [], pontoContato: { nome: "Bruno", cargo: null, email: "bruno@teste.local" },
+    });
 
     const tarefa = await ownerDb.tarefa.create({ data: { projetoId: projeto.id, nome: "Verificar documentos" } });
     expect(await listarAcessosDaTarefaParaInterno(ctxJoana, tarefa.id)).toContainEqual({
       nome: "Joana Colaboradora", perfil: "ADMIN_INTERNO", voce: true, alcance: "PROJETO", subtarefas: 0,
+    });
+    expect(await buscarResumoClienteDoInterno(ctxJoana, cliente.id)).toMatchObject({
+      projetosAtivos: 1, proximo: { tarefa: null, descricao: "Há tarefas abertas sem prazo" },
     });
 
     // 6. E a listagem de usuários agora a mostra como ativa.

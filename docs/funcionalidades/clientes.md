@@ -178,15 +178,14 @@ A ficha administrativa lista os CNPJs, nomes, situação e quantidade de projeto
 
 **Como funciona.**
 - **Onde:** o colaborador vê em "Clientes" apenas os clientes ligados ao trabalho dele. A lista usa cartões até 900 px e tabela em telas maiores. O documento tem o prefixo **CNPJ** ou **CPF** e a cidade inclui a UF quando informada.
-- **Busca e filtros:** busca por ID, nome, CNPJ, CPF ou cidade, filtros de segmento e Cidade/UF e abas **Todos** e **Com atraso**. Links antigos com apenas o município continuam incluindo todas as UFs desse município. **Com atraso** considera itens visíveis vencidos, inclusive de colegas. **Projetos comigo** conta os projetos acessíveis que estão ativos no cadastro.
-- **Na ficha:** documento (CNPJ/CPF), segmento, atividade, porte, município, origem do contato, links do Drive e os projetos a que tem
-  acesso. A lateral fica abaixo dos projetos até 1100 px. A trilha **Clientes** preserva a busca e os filtros usados para abrir a ficha. **RG, endereço e CEP não são entregues** ao colaborador (13/11/2026). A rota é só do colaborador interno.
-- **Em análise:** [Pendências](../analises/clientes-interno-pendencias.md), [Pessoas da empresa](../analises/clientes-interno-pessoas-da-empresa.md) e [Ponto de contato](../analises/clientes-interno-ponto-de-contato.md).
+- **Busca e filtros.** Busca por ID, nome, CNPJ, CPF ou cidade, filtros de segmento e Cidade/UF e abas **Todos**, **Com pendências minhas** e **Com atraso**. As duas últimas usam os itens abertos e vencidos do próprio interno, respectivamente. A coluna **Pendências** mostra quantas estão atrasadas quando houver atraso e quantas estão abertas nos demais casos. Links com apenas o município incluem todas as UFs. **Projetos comigo** inclui os projetos acessíveis ativos no cadastro.
+- **Resumo da ficha.** Mostra os projetos visíveis a iniciar ou em andamento, os atrasos visíveis divididos entre os do interno, os de colaborador externo e os demais, a próxima tarefa a vencer a partir de hoje e as mesmas pendências pessoais da lista. O quadro de projetos acessíveis inclui o histórico. [Análise de pendências](../analises/clientes-interno-pendencias.md).
+- **Cartões com acesso integral.** Basta atribuição explícita a um projeto inteiro ativo no cadastro do cliente, com conta e cliente ativos. **Pessoas da empresa** mostra nomes, cargos, situação da conta externa e contagens de itens acessíveis, com uma linha da empresa para o portal. **Ponto de contato** exibe os campos preenchidos entre nome, cargo e e-mail cadastrado. O telefone do contato segue reservado à administração. [Análise de pessoas](../analises/clientes-interno-pessoas-da-empresa.md) · [Análise de contato](../analises/clientes-interno-ponto-de-contato.md).
+- **Dados da ficha.** Documento (CNPJ/CPF), segmento, atividade, porte, município, origem do contato e links do Drive. RG, endereço e CEP ficam reservados à administração. A lateral fica abaixo dos projetos até 1100 px e a trilha **Clientes** preserva a busca e os filtros.
 
 **Detalhes técnicos.**
 - **Rotas:** `/meus-clientes` e `/meus-clientes/[id]` (só `ADMIN_INTERNO`).
-- **Funções:** `listarClientesContextuais` e `buscarClienteContextual`. O RLS limita os
-  clientes visíveis.
+- **Funções.** `listarClientesContextuais` e `buscarResumoClienteDoInterno` compartilham a contagem pessoal sob RLS. `buscarClienteContextual` limita os dados da ficha e `pessoas_e_contato_do_cliente_para_interno` verifica a atribuição e os cadastros ativos a cada leitura, retornando somente os campos dos dois cartões.
 
 ### C7. Acesso do cliente ao portal (RF-029, RF-031)
 

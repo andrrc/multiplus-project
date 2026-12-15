@@ -13,11 +13,12 @@ import { cidadeComUf, documentoComTipo } from "./apresentacao";
 import { caminhoMeusClientes, lerFiltrosClientes, type ParametrosClientes } from "./filtros-url";
 
 const COLUNAS = [
-  { titulo: "ID", largura: "8%" },
-  { titulo: "Cliente", largura: "36%" },
-  { titulo: "Segmento", largura: "21%" },
-  { titulo: "Cidade", largura: "21%" },
+  { titulo: "ID", largura: "7%" },
+  { titulo: "Cliente", largura: "33%" },
+  { titulo: "Segmento", largura: "16%" },
+  { titulo: "Cidade", largura: "16%" },
   { titulo: "Projetos comigo", largura: "14%" },
+  { titulo: "Pendências", largura: "14%" },
 ];
 
 const unicosOrdenados = (valores: Array<string | null>) =>
@@ -33,7 +34,7 @@ export default async function MeusClientesPage({ searchParams }: { searchParams:
     documento: documentoComTipo(cliente),
   }));
   const filtros = lerFiltrosClientes(parametros);
-  const { busca, segmento, cidade, atraso } = filtros;
+  const { busca, segmento, cidade, situacao } = filtros;
   const cidadesPorValor = new Map<string, string>();
   for (const cliente of todos) {
     if (cliente.valorCidade && cliente.cidadeUf) cidadesPorValor.set(cliente.valorCidade, cliente.cidadeUf);
@@ -49,8 +50,10 @@ export default async function MeusClientesPage({ searchParams }: { searchParams:
     (!segmento || cliente.segmento === segmento) &&
     (!cidade || cliente.valorCidade === cidade || cliente.municipio === cidade) &&
     correspondeABusca(busca, [cliente.razaoSocial, numeroCliente(cliente.numeroIdentificacao), cliente.numeroIdentificacao, cliente.cnpj, cliente.cpf, cliente.documento, cliente.cidadeUf]));
-  const contagens = { todos: daSelecao.length, atraso: daSelecao.filter((cliente) => cliente.emAtraso).length };
-  const clientes = atraso ? daSelecao.filter((cliente) => cliente.emAtraso) : daSelecao;
+  const comPendencias = daSelecao.filter((cliente) => cliente.minhas.pendencias > 0);
+  const comAtraso = daSelecao.filter((cliente) => cliente.emAtraso);
+  const contagens = { todos: daSelecao.length, pendencias: comPendencias.length, atraso: comAtraso.length };
+  const clientes = { todos: daSelecao, pendencias: comPendencias, atraso: comAtraso }[situacao];
 
   return (
     <div className="w-full max-w-[1280px]">
@@ -58,11 +61,11 @@ export default async function MeusClientesPage({ searchParams }: { searchParams:
       <p className="mt-1 text-sm text-cinza">Clientes dos projetos e tarefas em que você atua.</p>
 
       <FiltrosMeusClientes
-        key={`${segmento}|${cidade}|${atraso}`}
+        key={`${segmento}|${cidade}|${situacao}`}
         buscaInicial={busca}
         segmentoInicial={segmento}
         cidadeInicial={cidade}
-        atrasoInicial={atraso}
+        situacaoInicial={situacao}
         contagens={contagens}
         segmentos={unicosOrdenados(todos.map((cliente) => cliente.segmento))}
         cidades={cidades}
@@ -90,6 +93,13 @@ export default async function MeusClientesPage({ searchParams }: { searchParams:
               <CelulaLista rotulo="Segmento">{cliente.segmento ? <TextoPrincipal>{cliente.segmento}</TextoPrincipal> : <NaoInformado />}</CelulaLista>
               <CelulaLista rotulo="Cidade">{cliente.cidadeUf ? <TextoPrincipal>{cliente.cidadeUf}</TextoPrincipal> : <NaoInformado>Não informada</NaoInformado>}</CelulaLista>
               <CelulaLista rotulo="Projetos comigo"><span className={`tabular-nums ${cliente.projetos.length === 0 ? "text-faint" : "text-ink"}`}>{cliente.projetos.length}</span></CelulaLista>
+              <CelulaLista rotulo="Pendências">
+                {cliente.minhas.atrasadas > 0
+                  ? <span className="inline-block rounded-selo bg-critico-cl px-2 py-0.5 font-semibold text-critico tabular-nums">{cliente.minhas.atrasadas} {cliente.minhas.atrasadas === 1 ? "atrasada" : "atrasadas"}</span>
+                  : cliente.minhas.pendencias > 0
+                    ? <span className="tabular-nums">{cliente.minhas.pendencias} {cliente.minhas.pendencias === 1 ? "aberta" : "abertas"}</span>
+                    : <span className="text-faint">Nenhuma</span>}
+              </CelulaLista>
             </LinhaLista>
           ))}
         </TabelaLista>

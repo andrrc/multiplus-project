@@ -1,8 +1,8 @@
 # Pessoas da empresa na ficha do cliente do interno
 
-**Aguardando aprovação.**
+**Aprovada e implementada em 15/12/2026.**
 
-O [protótipo 06-clientes](../../telas-novas/colaborador-interno/06-clientes.html) traz nome, função e situação de acesso das pessoas da empresa. A ficha atual do interno entrega dados cadastrais mínimos, projetos e documentos. **Quem acessa este projeto** e **Quem acessa esta tarefa** já têm listas nominais reduzidas para o interno com atribuição ao projeto inteiro. O cartão da ficha abrange o cadastro da empresa e exige uma decisão própria.
+O [protótipo 06-clientes](../../telas-novas/colaborador-interno/06-clientes.html) traz nome, função e situação de acesso das pessoas da empresa. Antes da mudança, a ficha do interno entregava dados cadastrais mínimos, projetos e documentos. **Quem acessa este projeto** e **Quem acessa esta tarefa** já tinham listas nominais reduzidas para o interno com atribuição ao projeto inteiro. O cartão da ficha abrange o cadastro da empresa.
 
 ## Recomendação
 

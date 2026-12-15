@@ -153,7 +153,10 @@ describe("cliente com atraso", () => {
     const cliente = await novoCliente("Só Conferência Ltda", "20000000000104");
     const projeto = await ownerDb.projeto.create({ data: { clienteId: cliente.id, nome: "P só conferência" } });
     await ownerDb.atribuicao.create({ data: { usuarioId: interno.id, entidadeTipo: "PROJETO", entidadeId: projeto.id } });
-    const tarefa = await ownerDb.tarefa.create({ data: { projetoId: projeto.id, nome: "Única vencida", prazo: VENCIDO, status: "EM_ANDAMENTO", comprovanteExigido: true, comprovanteQuantidade: 1 } });
+    const tarefa = await ownerDb.tarefa.create({ data: {
+      projetoId: projeto.id, nome: "Única vencida", prazo: VENCIDO, status: "EM_ANDAMENTO",
+      responsavelUsuarioId: interno.id, comprovanteExigido: true, comprovanteQuantidade: 1,
+    } });
     try {
       const envio = await enviarPedido({ tarefaId: tarefa.id }, 1);
       const emAtraso = async () => ({

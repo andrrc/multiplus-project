@@ -1,8 +1,8 @@
 # Ponto de contato na ficha do cliente do interno
 
-**Aguardando aprovação.**
+**Aprovada e implementada em 15/12/2026.**
 
-O [protótipo 06-clientes](../../telas-novas/colaborador-interno/06-clientes.html) mostra nome, cargo, e-mail e telefone do ponto de contato. A ficha contextual atual omite o bloco. O RF-020 reserva à administração o telefone do responsável legal e do ponto de contato.
+O [protótipo 06-clientes](../../telas-novas/colaborador-interno/06-clientes.html) mostra nome, cargo, e-mail e telefone do ponto de contato. A ficha contextual omitia o bloco. O RF-020 reserva à administração o telefone do responsável legal e do ponto de contato.
 
 ## Recomendação
 

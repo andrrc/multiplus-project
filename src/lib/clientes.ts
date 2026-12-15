@@ -16,6 +16,7 @@ import { criarAcessoPessoaEnvolvida } from "@/lib/pessoas-envolvidas";
 import { exigirClienteAtivo } from "@/lib/desativacao";
 import { validarClassificacao } from "@/lib/classificacao-documento";
 import { validarUrlHttp } from "@/lib/validacao-url";
+import { pendenciasPessoaisPorCliente, SEM_PENDENCIAS_PESSOAIS } from "@/lib/pendencias-clientes-interno";
 
 export type { DadosPessoa } from "@/lib/heranca-pessoa";
 export { heredarDadosPontoContato } from "@/lib/heranca-pessoa";
@@ -378,8 +379,8 @@ export async function listarClientesContextuais(ctx: ContextoUsuario) {
     throw new Error("Visão exclusiva de colaboradores.");
   }
 
-  const [clientes, atrasos] = await comContextoDeUsuario(ctx, (tx) => Promise.all([
-    tx.cliente.findMany({
+  return comContextoDeUsuario(ctx, async (tx) => {
+    const clientes = await tx.cliente.findMany({
       where: { ativo: true },
       select: {
         id: true,
@@ -398,10 +399,17 @@ export async function listarClientesContextuais(ctx: ContextoUsuario) {
         },
       },
       orderBy: { razaoSocial: "asc" },
-    }),
-    atrasosPorCliente(tx),
-  ]));
-  return clientes.map((cliente) => ({ ...cliente, emAtraso: atrasos.has(cliente.id) }));
+    });
+    if (ctx.perfil === "ADMIN_EXTERNO") {
+      const atrasos = await atrasosPorCliente(tx);
+      return clientes.map((cliente) => ({ ...cliente, minhas: SEM_PENDENCIAS_PESSOAIS, emAtraso: atrasos.has(cliente.id) }));
+    }
+    const pessoais = await pendenciasPessoaisPorCliente(tx, ctx.usuarioId, clientes.map((cliente) => cliente.id));
+    return clientes.map((cliente) => {
+      const minhas = pessoais.get(cliente.id) ?? SEM_PENDENCIAS_PESSOAIS;
+      return { ...cliente, minhas, emAtraso: minhas.atrasadas > 0 };
+    });
+  });
 }
 
 /** Dados cadastrais mínimos (sem RG, endereço e CEP) e documentos para o detalhe contextual do colaborador. */

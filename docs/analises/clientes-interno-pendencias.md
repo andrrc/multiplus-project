@@ -1,8 +1,8 @@
 # Pendências na lista e na ficha de clientes do interno
 
-**Aguardando aprovação.**
+**Aprovada e implementada em 15/12/2026.**
 
-No [protótipo 06-clientes](../../telas-novas/colaborador-interno/06-clientes.html), a lista mostra as pendências pessoais e a ficha mostra também os atrasos da equipe. O exemplo usa sete pendências próprias, duas delas atrasadas. O quadro geral da ficha inclui um terceiro atraso, de um colaborador externo. Hoje a lista tem **Com atraso**, que inclui cliente com tarefa ou subtarefa vencida visível de qualquer responsável. A ficha lista os projetos acessíveis e suas previsões.
+No [protótipo 06-clientes](../../telas-novas/colaborador-interno/06-clientes.html), a lista mostra as pendências pessoais e a ficha mostra também os atrasos da equipe. O exemplo usa sete pendências próprias, duas delas atrasadas. O quadro geral da ficha inclui um terceiro atraso, de um colaborador externo. Antes da mudança, **Com atraso** incluía cliente com tarefa ou subtarefa vencida visível de qualquer responsável. A ficha listava os projetos acessíveis e suas previsões.
 
 ## Lista
 
