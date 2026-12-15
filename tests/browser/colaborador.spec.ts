@@ -85,10 +85,11 @@ test("colaborador interno abre as telas e elas cabem no celular", async ({ page 
     [`/meus-clientes/${clienteId}`, nomeCliente],
     ["/meu-perfil", "Meu perfil"],
   ];
-  for (const largura of [1024, 375]) {
-    await page.setViewportSize({ width: largura, height: 800 });
-    for (const [rota, titulo] of telas) {
-      await page.goto(rota);
+  for (const [rota, titulo] of telas) {
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await page.goto(rota);
+    for (const largura of [1024, 375]) {
+      await page.setViewportSize({ width: largura, height: 800 });
       await expect(page.getByRole("heading", { name: titulo, level: 1 })).toBeVisible();
       expect(await semRolagemLateral(page), `${rota} a ${largura} px`).toBe(true);
     }
@@ -141,9 +142,12 @@ test("colaborador interno abre as telas e elas cabem no celular", async ({ page 
   // Tarefas e subtarefas juntas, com o filtro de tipo (lista de seleção) na URL; as abas trazem a contagem.
   await expect(page.getByRole("navigation", { name: "Visão das tarefas" }).getByRole("link", { name: /^Minhas\s*\d+$/ })).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Ação" })).toHaveCount(0);
-  await page.getByRole("combobox", { name: /^Tipo/ }).selectOption("subtarefas");
+  const tipoDeTarefa = page.getByRole("combobox", { name: /^Tipo/ });
+  await aguardarHidratacao(tipoDeTarefa);
+  await tipoDeTarefa.selectOption("subtarefas");
   await expect(page).toHaveURL(/tipo=subtarefas/);
-  await page.getByRole("combobox", { name: /^Tipo/ }).selectOption("tarefas");
+  await aguardarHidratacao(tipoDeTarefa);
+  await tipoDeTarefa.selectOption("tarefas");
   await expect(page).toHaveURL(/tipo=tarefas/);
   await page.goto("/minhas-tarefas");
   await page.getByRole("link", { name: `Tarefa colaborador ${sufixo}` }).click();
