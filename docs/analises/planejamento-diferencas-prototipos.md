@@ -84,6 +84,7 @@ Regras que valem para todas as fases (AGENTS.md): trabalhar na `staging`, um com
 | Item | Classe | Observação |
 |---|---|---|
 | Clientes do interno (`06-clientes`) | **Feito em 15/12/2026** | Prefixo do documento, Cidade/UF, retorno à lista com os filtros e quebras da lista e da ficha. [Pendências](clientes-interno-pendencias.md) pessoais na lista e resumo na ficha. [Pessoas da empresa](clientes-interno-pessoas-da-empresa.md) e [Ponto de contato](clientes-interno-ponto-de-contato.md) para quem tem atribuição ao projeto inteiro. |
+| Aguardando outras pessoas (`01-painel`, `02-minhas-tarefas` e `03-meus-projetos`) | **Análise preparada em 15/12/2026, aguardando aprovação** | A [proposta](interno-aguardando-outras-pessoas.md) cobre esperas por cliente e órgão, filtro nas duas abas, selo por projeto e a contagem de itens próprios abertos no Painel. |
 | Subtarefas dentro da lista de tarefas | **Feito em 23/11/2026** | Consulta; RLS já limita ao escopo. |
 | Filtro "Só subtarefas" | **Feito em 23/11/2026** | Depende do item anterior. |
 | Contagem de "minhas pendências" por pessoa em Meus projetos | **Feito em 23/11/2026** | Conferir que não expõe dado de quem o interno não vê. |

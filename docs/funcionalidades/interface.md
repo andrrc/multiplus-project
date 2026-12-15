@@ -287,7 +287,7 @@ pessoa) e mostra cada item com quem está: o nome e o papel do responsável, pel
 "Cobrar" quando ele tem conta, ou "Administração · Confirmação da conclusão" com "Aguardando" e a hora do envio. O pedido que ele
 mesmo confere não se repete ali. O cartão leva ao bloco. **Menções e comentários** mostra até 3 avisos de comentário ainda não lidos
 (sem a confirmação que o autor recebe ao mencionar), com o trecho e o contexto, o total e o link "Avisos". Item que espera documento
-do cliente ou o órgão ambiental continua fora de "Aguardando outras pessoas": ampliar a regra pede análise própria.
+do cliente ou o órgão ambiental continua fora de "Aguardando outras pessoas". A proposta de ampliação também cobre Minhas tarefas, o selo de Meus projetos e a contagem de itens próprios abertos no Painel. [Análise aguardando aprovação](../analises/interno-aguardando-outras-pessoas.md).
 
 **Detalhes técnicos.** `painel/page.tsx` (administradora), `painel/painel-interno.tsx`, `portal/page.tsx` e `configuracoes/page.tsx`, com
 `src/lib/painel.ts` (separação de atrasados e vencimentos, com teste), `src/lib/painel-interno.ts` (lista "Fazer agora", filtros,
