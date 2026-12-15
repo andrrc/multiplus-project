@@ -10,6 +10,8 @@ import { listarResponsaveisDoProjeto } from "@/lib/escrita-do-interno";
 import { botaoPrimario, botaoSecundario } from "@/ui/botoes";
 import { Campo, inputClass } from "@/ui/campo";
 import { Trilha } from "@/ui/cartao";
+import { CampoHoraVisita } from "@/app/(painel)/projetos/campos-status-tarefa";
+import { STATUS_VISITA } from "@/lib/horario-visita";
 import { editarTarefaDoInternoAction } from "../../escrita-actions";
 import { SelectResponsavel } from "../../select-responsavel";
 
@@ -20,7 +22,7 @@ export default async function EditarTarefaDoInternoPage({ params }: { params: Pr
   if (!tarefa || !tarefa.internoDoProjeto || tarefa.status === "CONCLUIDO" || tarefa.status === "CANCELADO") notFound();
   const opcoes = await listarResponsaveisDoProjeto(ctx, tarefa.projetoId);
   const responsavelAtual = tarefa.responsavelUsuarioId ? `usuario:${tarefa.responsavelUsuarioId}` : tarefa.responsavelId ?? "";
-  const recorrente = tarefa.periodicidade !== null;
+  const recorrente = tarefa.periodicidade !== null || tarefa.serieId !== null;
 
   return (
     <div className="w-full max-w-[760px]">
@@ -34,6 +36,7 @@ export default async function EditarTarefaDoInternoPage({ params }: { params: Pr
           <input type="date" name="prazo" required readOnly={recorrente} defaultValue={tarefa.prazo ? tarefa.prazo.toISOString().slice(0, 10) : ""} className={inputClass} />
         </Campo>
         {recorrente && <p className="-mt-2 text-[13px] text-cinza">Esta tarefa se repete: o prazo só a administração altera. Para pedir mais prazo, use o pedido de prazo da tarefa.</p>}
+        {tarefa.status === STATUS_VISITA && !recorrente && !tarefa.solicitacaoConclusao && <CampoHoraVisita horaMinutos={tarefa.horaVisitaMinutos} />}
         <Campo label="Responsável"><SelectResponsavel opcoes={opcoes} padrao={responsavelAtual} /></Campo>
         <div className="flex flex-wrap justify-end gap-2">
           <Link href={`/minhas-tarefas/${tarefa.id}`} className={botaoSecundario}>Cancelar</Link>

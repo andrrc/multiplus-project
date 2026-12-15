@@ -188,6 +188,34 @@ describe("PDF do colaborador interno: o que a tela mostra, e nada além", () => 
     expect(ultimoPdf().resumo).toContain("Tipo: Só os meus");
   });
 
+  it("exporta as visitas encerradas com suas horas, os prazos por tipo e os códigos dos homônimos", async () => {
+    const prazo = new Date("2030-06-04T00:00:00Z");
+    const base = { projetoId: projetoA, prazo, responsavelUsuarioId: interno.usuarioId };
+    const visita = await ownerDb.tarefa.create({ data: { ...base, nome: "Z visita do PDF", status: "VISITA_REUNIAO_AGENDADA", horaVisitaMinutos: 0 } });
+    await ownerDb.tarefa.update({ where: { id: visita.id }, data: { status: "CONCLUIDO" } });
+    await ownerDb.tarefa.create({ data: { ...base, nome: "A reunião do PDF", status: "VISITA_REUNIAO_AGENDADA", horaVisitaMinutos: 840 } });
+    const homonima = await ownerDb.tarefa.create({ data: { ...base, nome: "Tarefas gêmeas do PDF" } });
+    await ownerDb.tarefa.create({ data: { ...base, nome: homonima.nome } });
+    await ownerDb.subtarefa.create({ data: { tarefaId: homonima.id, titulo: "Subtarefa datada do PDF", prazo, atribuidoAUsuarioId: interno.usuarioId } });
+    await ownerDb.projeto.update({ where: { id: projetoA }, data: { dataPrevistaConclusao: prazo } });
+
+    await gerar(interno, "minha-agenda", "mes=2030-06");
+    const { linhas } = ultimoPdf();
+    expect(linhas.slice(0, 2).map((linha) => linha[1].detalhe)).toEqual(["00:00 · Visita ou reunião", "14:00 · Visita ou reunião"]);
+    expect(linhas[0][5].texto).toBe("Concluído");
+    expect(linhas.find((linha) => linha[1].texto === "Projeto A do PDF")?.[1].detalhe).toBe("Prazo do projeto");
+    expect(linhas.find((linha) => linha[1].texto === "Subtarefa datada do PDF")?.[1].detalhe).toBe(`Subtarefa · em ${homonima.nome}`);
+    const codigos = linhas.filter((linha) => linha[1].texto === homonima.nome).map((linha) => linha[1].detalhe);
+    expect(codigos).toHaveLength(2);
+    expect(codigos.every((detalhe) => detalhe?.startsWith("Tarefa · "))).toBe(true);
+    expect(new Set(codigos).size).toBe(2);
+
+    await gerar(interno, "minha-agenda", "mes=2030-06&tipo=meus");
+    expect(ultimoPdf().textos.map((linha) => linha[1])).not.toContain("Projeto A do PDF");
+    await gerar(internoAlheio, "minha-agenda", "mes=2030-06");
+    expect(ultimoPdf().linhas).toEqual([]);
+  });
+
   it("recusa quem não é colaborador interno", async () => {
     for (const ctx of [admin, externo, cliente]) {
       await expect(gerar(ctx, "minhas-tarefas"), ctx.perfil).rejects.toThrow("Exportação disponível somente para o colaborador interno.");

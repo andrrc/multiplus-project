@@ -13,7 +13,9 @@ import {
 } from "@prisma/client";
 import { comContextoDeUsuario, type ContextoUsuario } from "@/lib/prisma-app";
 import { salvarEtiquetasSubtarefa, type EtiquetaSelecionada } from "@/lib/etiquetas";
-import { contarAtrasadosAnteriores } from "@/lib/agenda-itens";
+import { contarAtrasadosAnteriores, ordenarEventosDaAgenda, type TipoEventoAgenda } from "@/lib/agenda-itens";
+import { codigoProjeto, codigoSubtarefa, codigoTarefa } from "@/lib/identificadores-hierarquicos";
+import { validarHoraParaStatusDaVisita } from "@/lib/horario-visita";
 import { dataDeHojeEmSaoPaulo } from "@/lib/datas";
 import { contarMinhasPendencias } from "@/lib/lista-meus-projetos";
 import { calcularProximaOcorrencia, calcularPercentualConclusaoPorContagem, calcularPercentualEmDia, dataDaSerieDaOcorrencia, indexarMaterializadas, projetarOcorrenciasFuturas, type ContagemParaConclusao, type IndicadorConclusao, type TarefaParaProjecao } from "@/lib/regras-projetos-tarefas";
@@ -57,6 +59,7 @@ export type DadosTarefa = {
   diaSemana?: number | null;
   diasAntecedencia?: number | null;
   status?: StatusTarefa;
+  horaVisitaMinutos?: number | null;
   colaboradorPodeCriarSubtarefas?: boolean;
   /** Comprovante exigido (só a administração define): quantidade e lista "o que enviar". `undefined` preserva o valor. */
   comprovanteExigido?: boolean;
@@ -490,9 +493,16 @@ export async function listarResponsaveisParaFiltro(ctx: ContextoUsuario, entidad
 
 export type ItemAgenda = {
   id: string;
+  tipo?: TipoEventoAgenda;
+  tarefaId?: string;
+  tarefaNome?: string;
+  codigo?: string;
+  codigoVisivel?: string;
+  visita?: boolean;
+  horaVisitaMinutos?: number | null;
   nome: string;
   prazo: Date;
-  status: StatusTarefa;
+  status: StatusTarefa | StatusSubtarefa | StatusProjeto;
   projeto: { id: string; nome: string; cliente: { id: string; razaoSocial: string } };
   responsavel: { nome: string } | null;
   /**
@@ -500,6 +510,7 @@ export type ItemAgenda = {
    * `responsaveis_da_equipe` (ele não lê `usuarios` dos colegas) e marca o próprio como "Você"; na da administração, é o `responsavel`.
    */
   responsaveis: Array<{ valor: string; nome: string; voce: boolean }>;
+  temResponsavel?: boolean;
   /** Periodicidade da série, para o selo "Recorrente: mensal", o ícone do calendário e o filtro "Recorrentes". */
   periodicidade: Periodicidade | null;
   projetada: boolean;
@@ -524,9 +535,7 @@ export async function listarItensAgenda(ctx: ContextoUsuario, inicio: Date, fim:
 }
 
 /**
- * Agenda do colaborador interno: prazos das tarefas que ele alcança. A consulta roda com o contexto do usuário,
- * então a RLS entrega só as tarefas dos projetos atribuídos a ele; não há dado financeiro nem cadastral aqui.
- * O externo não tem agenda (decisão de permissão de 13/11/2026), então a função recusa qualquer outro perfil.
+ * Agenda exclusiva do colaborador interno, com os prazos que ele já pode consultar pela RLS.
  */
 export async function listarItensAgendaColaborador(ctx: ContextoUsuario, inicio: Date, fim: Date): Promise<ItemAgenda[]> {
   return (await carregarAgendaColaborador(ctx, inicio, fim)).itens;
@@ -535,67 +544,110 @@ export async function listarItensAgendaColaborador(ctx: ContextoUsuario, inicio:
 /**
  * Tudo o que a agenda do colaborador interno usa, sob a RLS dele: os itens do mês, os itens abertos e vencidos antes do mês
  * (para a faixa de atrasados com os mesmos filtros) e as opções dos filtros de cliente e responsável, tiradas de todas as
- * tarefas do escopo, para o filtro não depender do mês exibido. Os nomes dos colegas vêm de `responsaveis_da_equipe`.
+ * tarefas, subtarefas e projetos do escopo, para o filtro não depender do mês exibido.
  */
 export async function carregarAgendaColaborador(ctx: ContextoUsuario, inicio: Date, fim: Date) {
   if (ctx.perfil !== "ADMIN_INTERNO") throw new Error("Agenda disponível somente para o colaborador interno.");
-  // Como em `listarItensAgenda`: prazos nos dias UTC do período, sem prazo e as tarefas de série bastam a `montarItensAgenda`;
-  // as abertas com prazo antes do início alimentam `anteriores`.
   const diaSeguinteAoFim = new Date(Date.UTC(fim.getUTCFullYear(), fim.getUTCMonth(), fim.getUTCDate() + 1));
   const inicioDoDia = new Date(Date.UTC(inicio.getUTCFullYear(), inicio.getUTCMonth(), inicio.getUTCDate()));
-  const { tarefas, contas, clientes, responsaveis } = await comContextoDeUsuario(ctx, async (tx) => {
-    const [tarefas, clientesDoEscopo, responsaveis] = await Promise.all([
+  const janela = { gte: inicioDoDia, lt: diaSeguinteAoFim };
+  const antesDoMes = { lt: inicioDoDia };
+  const projetoAtivo = { ativo: true, cliente: { ativo: true } };
+  const projetoNaAgenda = { id: true, nome: true, numeroLocal: true, cliente: { select: { id: true, razaoSocial: true, numeroIdentificacao: true } } } as const;
+  const statusAbertos = { notIn: ["CONCLUIDO", "CANCELADO"] } as const;
+  const statusSubtarefaAberta = { in: [StatusSubtarefa.A_INICIAR, StatusSubtarefa.EM_ANDAMENTO] };
+  const { tarefas, subtarefas, marcos, contas, clientes, responsaveis, eu } = await comContextoDeUsuario(ctx, async (tx) => {
+    const [tarefas, subtarefas, marcos, clientesDoEscopo, responsaveis, eu] = await Promise.all([
       tx.tarefa.findMany({
         where: {
           ativo: true,
-          projeto: { ativo: true },
+          projeto: projetoAtivo,
           OR: [
-            { prazo: { gte: inicioDoDia, lt: diaSeguinteAoFim } },
-            { prazo: null },
+            { prazo: janela },
             { periodicidade: { not: null } },
             { serieId: { not: null } },
-            { status: { notIn: [StatusTarefa.CONCLUIDO, StatusTarefa.CANCELADO] }, prazo: { lt: inicio } },
+            { status: { notIn: [...statusAbertos.notIn] }, prazo: antesDoMes },
           ],
         },
-        include: {
-          projeto: { select: { id: true, nome: true, cliente: { select: { id: true, razaoSocial: true } } } },
+        select: {
+          id: true, nome: true, numeroLocal: true, prazo: true, status: true, ativo: true, periodicidade: true,
+          visitaAgendada: true, horaVisitaMinutos: true,
+          serieId: true, prazoOriginal: true, diaSemana: true, serieEncerradaEm: true, responsavelId: true, responsavelUsuarioId: true,
+          projeto: { select: projetoNaAgenda },
           responsavel: { select: { id: true, nome: true } },
           responsavelUsuario: { select: { nome: true } },
           solicitacoesConclusao: PEDIDO_PENDENTE_PARA_PRAZO,
         },
         orderBy: [{ prazo: "asc" }, { nome: "asc" }],
       }),
+      tx.subtarefa.findMany({
+        where: {
+          ativo: true, tarefa: { ativo: true, projeto: projetoAtivo },
+          OR: [{ prazo: janela }, { prazo: antesDoMes, status: statusSubtarefaAberta }],
+        },
+        select: {
+          id: true, titulo: true, numeroLocal: true, prazo: true, status: true, atribuidoAId: true, atribuidoAUsuarioId: true,
+          atribuidoA: { select: { id: true, nome: true } }, solicitacoesConclusao: PEDIDO_PENDENTE_PARA_PRAZO,
+          tarefa: { select: { id: true, nome: true, numeroLocal: true, projeto: { select: projetoNaAgenda } } },
+        },
+      }),
       tx.projeto.findMany({
-        where: { ativo: true, tarefas: { some: { ativo: true } } },
+        where: { ...projetoAtivo, OR: [{ dataPrevistaConclusao: janela }, { dataPrevistaConclusao: antesDoMes, status: { notIn: [...statusAbertos.notIn] } }] },
+        select: { ...projetoNaAgenda, dataPrevistaConclusao: true, status: true },
+      }),
+      tx.projeto.findMany({
+        where: { ...projetoAtivo, OR: [{ tarefas: { some: { ativo: true } } }, { dataPrevistaConclusao: { not: null } }] },
         select: { cliente: { select: { id: true, razaoSocial: true } } },
       }),
       opcoesDeResponsavelDaAgendaColaborador(tx, ctx.usuarioId),
+      tx.usuario.findUnique({ where: { id: ctx.usuarioId }, select: { nome: true, pessoaEnvolvidaId: true } }),
     ]);
-    const contas = tarefas.length
-      ? await tx.$queryRaw<LinhaResponsavel[]>`SELECT tipo, item_id, usuario_id, nome, externo, pessoa_envolvida_id FROM responsaveis_da_equipe(${tarefas.map((t) => t.id)}::text[]) WHERE tipo = 'TAREFA'`
+    const tarefasDosEventos = [...new Set([...tarefas.map((t) => t.id), ...subtarefas.map((s) => s.tarefa.id)])];
+    const contas = tarefasDosEventos.length
+      ? await tx.$queryRaw<LinhaResponsavel[]>`SELECT tipo, item_id, usuario_id, nome, externo, pessoa_envolvida_id FROM responsaveis_da_equipe(${tarefasDosEventos}::text[])`
       : [];
     const clientes = [...new Map(clientesDoEscopo.map(({ cliente }) => [cliente.id, cliente.razaoSocial])).entries()]
       .map(([id, razaoSocial]) => ({ id, razaoSocial }))
       .sort((a, b) => a.razaoSocial.localeCompare(b.razaoSocial, "pt-BR"));
-    return { tarefas, contas, clientes, responsaveis };
+    return { tarefas, subtarefas, marcos, contas, clientes, responsaveis, eu };
   });
-  const contasPorTarefa = agruparContasPorItem(contas);
-  const responsaveisPorTarefa = new Map(tarefas.map((tarefa) => [
-    tarefa.id,
-    montarResponsaveis(ctx.usuarioId, contasPorTarefa.get(`TAREFA:${tarefa.id}`) ?? [], tarefa.responsavel)
-      .map(({ valor, nome, voce }) => ({ valor, nome, voce })),
-  ]));
-  const comConferencia = tarefas.map((tarefa) => ({ ...tarefa, emConferenciaDesde: emConferenciaDesde(tarefa.solicitacoesConclusao) }));
-  const responsaveisDe = (tarefa: { id: string }) => responsaveisPorTarefa.get(tarefa.id) ?? [];
-
-  const itens = montarItensAgenda(comConferencia, inicio, fim, false, responsaveisDe);
-  const anteriores = comConferencia
-    .filter((tarefa) => tarefa.prazo && tarefa.prazo < inicio && tarefa.status !== StatusTarefa.CONCLUIDO && tarefa.status !== StatusTarefa.CANCELADO && !tarefa.emConferenciaDesde)
-    .map((tarefa): ItemAgenda => ({
-      id: tarefa.id, nome: tarefa.nome, prazo: tarefa.prazo as Date, status: tarefa.status, projeto: tarefa.projeto, responsavel: null,
-      responsaveis: responsaveisDe(tarefa), periodicidade: tarefa.periodicidade, projetada: false, emConferenciaDesde: null,
-    }));
-  return { itens, anteriores, clientes, responsaveis };
+  const contasPorItem = agruparContasPorItem(contas);
+  const pessoasDoEvento = (tipo: LinhaResponsavel["tipo"], id: string, pessoa: { id: string; nome: string } | null, usuarioId: string | null, pessoaId: string | null) => {
+    const vinculadas = (contasPorItem.get(`${tipo}:${id}`) ?? []).filter((conta) =>
+      conta.usuario_id === usuarioId || (pessoaId !== null && conta.pessoa_envolvida_id === pessoaId),
+    );
+    const souResponsavel = usuarioId === ctx.usuarioId || (pessoaId !== null && pessoaId === eu?.pessoaEnvolvidaId);
+    const contasVisiveis = eu && souResponsavel && !vinculadas.some((conta) => conta.usuario_id === ctx.usuarioId)
+      ? [...vinculadas, { tipo, item_id: id, usuario_id: ctx.usuarioId, nome: eu.nome, externo: false, pessoa_envolvida_id: eu.pessoaEnvolvidaId }]
+      : vinculadas;
+    return montarResponsaveis(ctx.usuarioId, contasVisiveis, pessoa).map(({ valor, nome, voce }) => ({ valor, nome, voce }));
+  };
+  const tarefasDaAgenda = tarefas.map((t) => ({
+    ...t, emConferenciaDesde: emConferenciaDesde(t.solicitacoesConclusao),
+    visita: t.visitaAgendada,
+    temResponsavel: t.responsavelUsuarioId !== null || t.responsavelId !== null,
+    codigo: codigoTarefa(t.projeto.cliente.numeroIdentificacao, t.projeto.numeroLocal, t.numeroLocal),
+    responsaveis: pessoasDoEvento("TAREFA", t.id, t.responsavel, t.responsavelUsuarioId, t.responsavelId),
+  }));
+  const eventos: ItemAgenda[] = [
+    ...montarItensAgenda(tarefasDaAgenda, inicio, fim, false, (t) => t.responsaveis, true),
+    ...tarefasDaAgenda.flatMap((t): ItemAgenda[] => t.prazo && t.prazo < inicioDoDia ? [eventoRealDoInterno(t, t.prazo, t.responsaveis)] : []),
+    ...subtarefas.flatMap((s): ItemAgenda[] => s.prazo ? [{
+      id: s.id, tipo: "subtarefa", tarefaId: s.tarefa.id, tarefaNome: s.tarefa.nome, nome: s.titulo, prazo: s.prazo, status: s.status,
+      projeto: s.tarefa.projeto, codigo: codigoSubtarefa(s.tarefa.projeto.cliente.numeroIdentificacao, s.tarefa.projeto.numeroLocal, s.tarefa.numeroLocal, s.numeroLocal),
+      responsavel: null, responsaveis: pessoasDoEvento("SUBTAREFA", s.id, s.atribuidoA, s.atribuidoAUsuarioId, s.atribuidoAId),
+      temResponsavel: s.atribuidoAUsuarioId !== null || s.atribuidoAId !== null,
+      periodicidade: null, projetada: false, emConferenciaDesde: emConferenciaDesde(s.solicitacoesConclusao),
+    }] : []),
+    ...marcos.flatMap((p): ItemAgenda[] => p.dataPrevistaConclusao ? [{
+      id: p.id, tipo: "projeto", nome: p.nome, prazo: p.dataPrevistaConclusao, status: p.status,
+      projeto: { id: p.id, nome: p.nome, cliente: p.cliente }, codigo: codigoProjeto(p.cliente.numeroIdentificacao, p.numeroLocal),
+      responsavel: null, responsaveis: [], periodicidade: null, projetada: false,
+    }] : []),
+  ];
+  const ordenados = ordenarEventosDaAgenda(eventos);
+  const anteriores = ordenados.filter((item) => item.prazo < inicioDoDia && item.status !== "CONCLUIDO" && item.status !== "CANCELADO" && !item.emConferenciaDesde);
+  return { itens: ordenados.filter((item) => item.prazo >= inicioDoDia && item.prazo < diaSeguinteAoFim), anteriores, clientes, responsaveis };
 }
 
 /**
@@ -605,23 +657,35 @@ export async function carregarAgendaColaborador(ctx: ContextoUsuario, inicio: Da
  */
 async function opcoesDeResponsavelDaAgendaColaborador(tx: Prisma.TransactionClient, eu: string) {
   const linhas = await tx.$queryRaw<Array<{ valor: string; nome: string; voce: boolean }>>`
-    WITH escopo AS (
-      SELECT t."id", t."responsavelId"
+    WITH tarefas_do_escopo AS (
+      SELECT t."id", t."responsavelId", t."responsavelUsuarioId"
       FROM "tarefas" t
       JOIN "projetos" p ON p."id" = t."projetoId"
-      WHERE t."ativo" AND p."ativo"
+      JOIN "clientes" c ON c."id" = p."clienteId"
+      WHERE t."ativo" AND p."ativo" AND c."ativo"
+    ),
+    escopo AS (
+      SELECT 'TAREFA' AS tipo, t.id, t."responsavelId" AS pessoa_id, t."responsavelUsuarioId" AS usuario_id FROM tarefas_do_escopo t
+      UNION ALL
+      SELECT 'SUBTAREFA', s.id, s."atribuidoAId", s."atribuidoAUsuarioId"
+      FROM "subtarefas" s JOIN tarefas_do_escopo t ON t.id = s."tarefaId" WHERE s.ativo
     ),
     contas AS (
-      SELECT r.item_id, r.usuario_id, r.nome, r.pessoa_envolvida_id
-      FROM responsaveis_da_equipe(ARRAY(SELECT "id" FROM escopo)) r
-      WHERE r.tipo = 'TAREFA'
+      SELECT r.tipo, r.item_id, r.usuario_id, r.nome, r.pessoa_envolvida_id
+      FROM responsaveis_da_equipe(ARRAY(SELECT id FROM tarefas_do_escopo)) r
+      JOIN escopo e ON e.tipo = r.tipo AND e.id = r.item_id
+        AND (e.usuario_id = r.usuario_id OR e.pessoa_id = r.pessoa_envolvida_id)
+      UNION
+      SELECT e.tipo, e.id, u.id, u.nome, u."pessoaEnvolvidaId"
+      FROM escopo e JOIN "usuarios" u ON u.id = ${eu} AND u.ativo
+        AND (e.usuario_id = u.id OR e.pessoa_id = u."pessoaEnvolvidaId")
     )
     SELECT DISTINCT 'usuario:' || c.usuario_id AS valor, c.nome, c.usuario_id = ${eu} AS voce FROM contas c
     UNION
     SELECT DISTINCT 'pessoa:' || pe."id", pe."nome", false
     FROM escopo e
-    JOIN "pessoas_envolvidas" pe ON pe."id" = e."responsavelId"
-    WHERE NOT EXISTS (SELECT 1 FROM contas c WHERE c.item_id = e."id" AND c.pessoa_envolvida_id = pe."id")`;
+    JOIN "pessoas_envolvidas" pe ON pe."id" = e.pessoa_id
+    WHERE NOT EXISTS (SELECT 1 FROM contas c WHERE c.tipo = e.tipo AND c.item_id = e.id AND c.pessoa_envolvida_id = pe."id")`;
   return [...new Map(linhas.map((r) => [r.valor, { valor: r.valor, nome: r.voce ? `${r.nome} (você)` : r.nome }])).values()]
     .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 }
@@ -645,18 +709,37 @@ export async function contarAtrasadosAnterioresAgenda(ctx: ContextoUsuario, inic
   }));
 }
 
-/** O mesmo para a agenda do colaborador interno: só o que a RLS já entrega a ele. */
+/** Total sem filtros da mesma faixa exibida na Agenda interna. */
 export async function contarAtrasadosAnterioresColaborador(ctx: ContextoUsuario, inicioDoMes: Date): Promise<number> {
-  if (ctx.perfil !== "ADMIN_INTERNO") throw new Error("Agenda disponível somente para o colaborador interno.");
-  const tarefas = await comContextoDeUsuario(ctx, (tx) => tx.tarefa.findMany({
-    where: { ativo: true, projeto: { ativo: true }, status: { notIn: [StatusTarefa.CONCLUIDO, StatusTarefa.CANCELADO] }, prazo: { lt: inicioDoMes }, ...SEM_CONFERENCIA_EM_ANDAMENTO },
-    select: { prazo: true, status: true, ativo: true },
-  }));
-  return contarAtrasadosAnteriores(tarefas, inicioDoMes);
+  const fimDoMes = new Date(Date.UTC(inicioDoMes.getUTCFullYear(), inicioDoMes.getUTCMonth() + 1, 1) - 1);
+  const { anteriores } = await carregarAgendaColaborador(ctx, inicioDoMes, fimDoMes);
+  return contarAtrasadosAnteriores(anteriores, inicioDoMes);
+}
+
+type TarefaDaAgenda = TarefaParaProjecao & {
+  id: string; nome: string; prazo: Date | null; status: StatusTarefa; periodicidade: Periodicidade | null; projeto: ItemAgenda["projeto"];
+  responsavel: { nome: string } | null; responsavelUsuario: { nome: string } | null; emConferenciaDesde?: Date | null; codigo?: string;
+  visita?: boolean; horaVisitaMinutos?: number | null;
+  temResponsavel?: boolean;
+};
+
+function eventoRealDaTarefa(tarefa: TarefaDaAgenda, prazo: Date, responsaveis: ItemAgenda["responsaveis"]): ItemAgenda {
+  return {
+    id: tarefa.id, nome: tarefa.nome, prazo, status: tarefa.status, projeto: tarefa.projeto, responsaveis,
+    responsavel: tarefa.responsavel ?? tarefa.responsavelUsuario, periodicidade: tarefa.periodicidade, projetada: false,
+    emConferenciaDesde: tarefa.emConferenciaDesde ?? null,
+  };
+}
+
+function eventoRealDoInterno(tarefa: TarefaDaAgenda, prazo: Date, responsaveis: ItemAgenda["responsaveis"]): ItemAgenda {
+  return {
+    ...eventoRealDaTarefa(tarefa, prazo, responsaveis),
+    tipo: "tarefa", codigo: tarefa.codigo, visita: tarefa.visita, horaVisitaMinutos: tarefa.horaVisitaMinutos, temResponsavel: tarefa.temResponsavel,
+  };
 }
 
 /** Transforma tarefas em itens da agenda: ocorrências gravadas no período mais as futuras projetadas. */
-function montarItensAgenda<T extends TarefaParaProjecao & { id: string; nome: string; prazo: Date | null; status: StatusTarefa; periodicidade: Periodicidade | null; projeto: ItemAgenda["projeto"]; responsavel: { nome: string } | null; responsavelUsuario: { nome: string } | null; emConferenciaDesde?: Date | null }>(
+function montarItensAgenda<T extends TarefaDaAgenda>(
   tarefas: T[],
   inicio: Date,
   fim: Date,
@@ -666,27 +749,36 @@ function montarItensAgenda<T extends TarefaParaProjecao & { id: string; nome: st
     const quem = tarefa.responsavel ?? tarefa.responsavelUsuario;
     return quem ? [{ valor: "", nome: quem.nome, voce: false }] : [];
   },
+  porRegistroESerie = false,
 ): ItemAgenda[] {
   // O predicado também atua como proteção de tipo para prazos nulos.
   const noPeriodo = (prazo: Date | null): prazo is Date => Boolean(prazo && prazo >= inicio && prazo <= fim);
   const itens: ItemAgenda[] = [];
-  const materializadas = indexarMaterializadas(tarefas.map((t) => ({ serieId: t.serieId, prazo: t.prazo ?? inicio })));
+  const serieDe = (tarefa: T) => tarefa.serieId ?? tarefa.id;
+  const materializadas = indexarMaterializadas(tarefas.flatMap((t) => {
+    if (!t.prazo && porRegistroESerie) return [];
+    return [{ serieId: porRegistroESerie ? serieDe(t) : t.serieId, prazo: t.prazo ?? inicio }];
+  }));
   for (const tarefa of tarefas) {
     // Inclui a ocorrência gravada quando está no período e corresponde ao filtro de visita.
     if (noPeriodo(tarefa.prazo) && (!apenasVisitas || tarefa.status === StatusTarefa.VISITA_REUNIAO_AGENDADA)) {
-      itens.push({ id: tarefa.id, nome: tarefa.nome, prazo: tarefa.prazo, status: tarefa.status, projeto: tarefa.projeto, responsavel: tarefa.responsavel ?? tarefa.responsavelUsuario, responsaveis: responsaveisDe(tarefa), periodicidade: tarefa.periodicidade, projetada: false, emConferenciaDesde: tarefa.emConferenciaDesde ?? null });
+      const eventoReal = porRegistroESerie ? eventoRealDoInterno : eventoRealDaTarefa;
+      itens.push(eventoReal(tarefa, tarefa.prazo, responsaveisDe(tarefa)));
     }
     // Tarefas sem recorrência ou prazo não geram ocorrências futuras.
     if (!tarefa.periodicidade || !tarefa.prazo) continue;
     // Projeta recorrências somente para a janela solicitada e marca-as como virtuais.
-    for (const prazo of projetarOcorrenciasFuturas(tarefa, inicio, fim, materializadas)) {
+    const baseDaSerie = porRegistroESerie ? { ...tarefa, serieId: serieDe(tarefa) } : tarefa;
+    for (const prazo of projetarOcorrenciasFuturas(baseDaSerie, inicio, fim, materializadas)) {
       if (apenasVisitas && tarefa.status !== StatusTarefa.VISITA_REUNIAO_AGENDADA) continue;
-      itens.push({ id: `projetada-${tarefa.id}-${prazo.toISOString()}`, nome: tarefa.nome, prazo, status: tarefa.status, projeto: tarefa.projeto, responsavel: tarefa.responsavel ?? tarefa.responsavelUsuario, responsaveis: responsaveisDe(tarefa), periodicidade: tarefa.periodicidade, projetada: true, emConferenciaDesde: null });
+      const id = `projetada-${porRegistroESerie ? serieDe(tarefa) : tarefa.id}-${prazo.toISOString()}`;
+      const projecao = { ...eventoRealDaTarefa(tarefa, prazo, responsaveisDe(tarefa)), id, projetada: true, emConferenciaDesde: null };
+      itens.push(porRegistroESerie ? { ...projecao, tipo: "tarefa", codigo: tarefa.codigo, temResponsavel: tarefa.temResponsavel } : projecao);
     }
   }
   // A chave composta evita duplicar a mesma atividade quando séries recorrentes coincidem.
   const unicos = new Map<string, ItemAgenda>();
-  for (const item of itens) unicos.set(`${item.projeto.id}:${item.nome}:${item.prazo.toISOString()}`, item);
+  for (const item of itens) unicos.set(porRegistroESerie ? item.id : `${item.projeto.id}:${item.nome}:${item.prazo.toISOString()}`, item);
   return [...unicos.values()].sort((a, b) => a.prazo.getTime() - b.prazo.getTime());
 }
 
@@ -1089,6 +1181,7 @@ export async function buscarTarefaParaColaborador(ctx: ContextoUsuario, tarefaId
       where: { id: tarefaId, ativo: true },
       select: {
         id: true, numeroLocal: true, projetoId: true, nome: true, descricao: true, prazo: true, status: true, periodicidade: true, responsavelId: true, responsavelUsuarioId: true, colaboradorPodeCriarSubtarefas: true, criadoEm: true, criadoPorNome: true,
+        horaVisitaMinutos: ctx.perfil === "ADMIN_INTERNO",
         comprovanteExigido: true, comprovanteQuantidade: true, comprovanteInstrucoes: true, comprovanteExemploChave: true,
         ativo: true, prazoOriginal: true, diaSemana: true, serieId: true, serieEncerradaEm: true, diasAntecedencia: true,
         responsavel: { select: { id: true, nome: true } },
@@ -1497,6 +1590,7 @@ function campoDaFotoDeExemplo(dados: { comprovanteExigido?: boolean; comprovante
 /** Cria tarefa, série recorrente, vínculos de responsável e notificações de atribuição. */
 export async function criarTarefa(ctx: ContextoUsuario, dados: DadosTarefa) {
   exigirAdministrador(ctx);
+  validarHoraParaStatusDaVisita(dados.horaVisitaMinutos, dados.status ?? StatusTarefa.A_INICIAR);
   if (!dados.prazo || Number.isNaN(dados.prazo.getTime())) throw new Error("Informe um prazo válido.");
   if (dados.periodicidade && !dados.prazo) throw new Error("Tarefa recorrente precisa de prazo.");
   if (dados.periodicidade === "SEMANAL" && dados.diaSemana != null && (!Number.isInteger(dados.diaSemana) || dados.diaSemana < 0 || dados.diaSemana > 6)) throw new Error("Escolha um dia da semana válido.");
@@ -1522,6 +1616,7 @@ export async function criarTarefa(ctx: ContextoUsuario, dados: DadosTarefa) {
         serieId,
         diasAntecedencia: dados.diasAntecedencia ?? null,
         status: dados.status ?? StatusTarefa.A_INICIAR,
+        horaVisitaMinutos: dados.horaVisitaMinutos,
         responsavelId: dados.responsavelId ?? null,
         responsavelUsuarioId: dados.responsavelUsuarioId ?? null,
         colaboradorPodeCriarSubtarefas: dados.colaboradorPodeCriarSubtarefas ?? false,
@@ -1566,7 +1661,8 @@ export async function atualizarTarefa(
 
   const resultado = await comContextoDeUsuario(ctx, async (tx) => {
     // Guarda vínculos anteriores para remover acessos obsoletos e notificar novos responsáveis.
-    const anterior = await tx.tarefa.findUniqueOrThrow({ where: { id: tarefaId }, select: { responsavelId: true, responsavelUsuarioId: true, projetoId: true } });
+    const anterior = await tx.tarefa.findUniqueOrThrow({ where: { id: tarefaId }, select: { responsavelId: true, responsavelUsuarioId: true, projetoId: true, status: true } });
+    validarHoraParaStatusDaVisita(dados.horaVisitaMinutos, dados.status ?? anterior.status);
     await validarResponsavel(tx, anterior.projetoId, dados.responsavelId, dados.responsavelUsuarioId, anterior.responsavelUsuarioId);
     const tarefa = await tx.tarefa.update({
       where: { id: tarefaId },
@@ -1578,6 +1674,7 @@ export async function atualizarTarefa(
           diaSemana: dados.periodicidade === "SEMANAL" ? (dados.diaSemana ?? dados.prazo.getUTCDay()) : null,
         diasAntecedencia: dados.diasAntecedencia ?? null,
         status: dados.status ?? undefined,
+        horaVisitaMinutos: dados.horaVisitaMinutos,
         responsavelId: dados.responsavelId ?? null,
         responsavelUsuarioId: dados.responsavelUsuarioId ?? null,
         ...camposDoComprovante(dados),

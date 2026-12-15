@@ -76,43 +76,56 @@ A apresentação do calendário está em adaptação visual aos modelos da Múlt
 
 ### G4. Agenda do colaborador interno (13/11/2026)
 
-**Como funciona.** O colaborador interno tem a própria agenda (`/minha-agenda`, protótipo interno/07) com os prazos das tarefas dos projetos
-a que tem acesso, e cada prazo abre a tarefa em `/minhas-tarefas`. O colaborador externo não tem agenda.
+**Como funciona.** A Agenda do interno (`/minha-agenda`, protótipo `colaborador-interno/07-agenda`) mostra tarefas, visitas, subtarefas e
+previsões de conclusão de projetos segundo o acesso do perfil. O prazo da subtarefa abre sua linha expandida na tarefa. A previsão abre
+o projeto. Cada registro aparece uma vez. Eventos com o mesmo nome, dia e projeto exibem o código para distinguir as ocorrências. O
+colaborador externo não tem agenda.
 
-Desde 12/12/2026 (protótipo `colaborador-interno/07-agenda`) ela tem os filtros **Cliente**, **Responsável** e **Tipo** (Todos, **Só os meus**,
-Prazos, Visitas e reuniões, Recorrentes), que só escolhem dentro do que ele já vê e ficam na URL (`cliente`, `responsavel`, `tipo`); a faixa de
-atrasados de meses anteriores segue os mesmos filtros, e "Ver atrasados" abre "Minhas" (com "Só os meus") ou a aba "Da equipe". O painel do dia
-e a lista mostram "Responsável: **Você**" ou o nome do colega, que antes saía vazio porque o interno não lê a tabela `usuarios`. O **Exportar PDF**
-leva o mês e os filtros, com o nome real de cada responsável (o documento circula).
+**Cliente**, **Responsável** e **Tipo** combinam entre si, ficam na URL e se aplicam à Agenda, ao PDF mensal e à faixa de atrasados.
+**Prazos** inclui os marcos e exclui visitas. **Só os meus** inclui itens de responsabilidade do interno. Para ver os marcos de projeto,
+use **Todos os responsáveis**, pois o projeto carece de responsável individual. A lista e o painel do dia identificam o responsável da
+tarefa ou subtarefa, com **Você** para o interno. O PDF traz o nome de cada pessoa.
+
+**Ver atrasados** abre na própria Agenda a lista que a faixa conta. Inclui os itens reais e abertos do escopo, anteriores ao início
+do mês exibido e a hoje em Brasília. O pedido de conclusão pendente com comprovante pausa somente o prazo do próprio item.
+A espera por cliente ou órgão e o pedido sem comprovante mantêm o prazo em contagem.
+
+As visitas e reuniões podem ter **horário opcional em Brasília** no formulário da tarefa. A administração pode informar o horário,
+inclusive em séries. O interno atribuído ao projeto inteiro pode editá-lo na visita avulsa sem pedido de conclusão pendente.
+A hora pertence à ocorrência e aparece no calendário, na lista, no painel do dia e no PDF. No mesmo dia, as visitas com horário
+vêm primeiro, da mais cedo à mais tarde, seguidas pelos demais itens em ordem de nome. Ao concluir ou cancelar, a tarefa mantém a
+categoria de visita e seu horário. Ao voltar a outro status aberto, limpa o agendamento e registra a mudança no histórico.
+As próximas ocorrências da série começam sem horário.
 
 Nas duas agendas, a linha do item ficou como nos protótipos: tipo (Tarefa ou Visita ou reunião) · cliente · projeto, a linha "Responsável", o selo
 do prazo das listas ("Atrasado N dias", "Hoje", "Em N dias", "Enviado em dd/mm", "Próxima ocorrência") e "Recorrente: mensal". O calendário mostra
 o número dos dias do mês anterior e do seguinte, esmaecido, e um ícone nos itens de visita ou reunião e de tarefa recorrente.
 
 **Detalhes técnicos.**
-- **Função:** `carregarAgendaColaborador` (`src/lib/projetos-tarefas.ts`, usada também por `listarItensAgendaColaborador`) roda com o contexto do
-  usuário, então a RLS entrega só as tarefas do escopo dele, e recusa qualquer perfil que não seja `ADMIN_INTERNO`. Ela devolve os itens do mês, os
-  abertos e vencidos antes do mês e as opções dos filtros; os nomes vêm da função `responsaveis_da_equipe`, a mesma da aba "Da equipe". Os filtros
-  são `filtrarAgendaColaborador` (`src/lib/agenda-itens.ts`), usados pela tela e pelo PDF (`minha-agenda` em `/api/exportacao-pdf/[listagem]`, só
-  para `ADMIN_INTERNO`). A montagem dos itens e a projeção de recorrências são as mesmas da administração
-  (`montarItensAgenda`).
-- **Tela:** `agenda/visao-agenda.tsx` é a apresentação compartilhada; `/agenda` e `/minha-agenda` informam a rota base e o destino do link da tarefa.
-- **Teste:** `agenda-colaborador.integration.test.ts` (isolamento por projeto e recusa dos demais perfis) e a jornada de `colaborador.spec.ts`.
+- `carregarAgendaColaborador` consulta tarefas, subtarefas e marcos sob a RLS do interno. A leitura de responsáveis usa
+  `responsaveis_da_equipe` e o vínculo da própria sessão, inclusive quando a atribuição é só por item. A seleção do mês usa
+  `filtrarAgendaColaborador` na tela e no PDF. A projeção usa a identidade da série e a data civil, com precedência do registro gravado.
+- A migration `20261215140000_horario_de_visita` inicializa a categoria nas tarefas em **Visita/reunião agendada** e valida a hora
+  entre 0 e 1439 minutos desde meia-noite. `definir_hora_visita_pelo_interno` verifica no banco a atribuição e a situação da visita.
+- `agenda/visao-agenda.tsx` é compartilhada entre as duas agendas e recebe o destino de cada evento. A nova seleção se aplica
+  à Agenda do interno e ao PDF em `/api/exportacao-pdf/minha-agenda`.
+- Cobertura em `agenda-colaborador.integration.test.ts`, `exportacao-pdf-colaborador.integration.test.ts` e `minha-agenda.spec.ts`.
 
 ## Limitações e pendências conhecidas
 
 | # | Situação | Efeito |
 |---|---|---|
-| L1 | Itens com o mesmo projeto, nome e data são unificados na tela. | Duas tarefas distintas com o mesmo nome e prazo no mesmo projeto aparecem como uma só. |
-| L2 | A agenda mostra só tarefas. | Prazos de subtarefas não aparecem. |
-| L3 | A Agenda mostra a data de visita ou reunião. | A hora da visita do protótipo exige um campo no cadastro da tarefa. O prazo de projeto já está cadastrado e ainda precisa ser incluído como evento na Agenda. |
+| L1 | A Agenda administrativa agrupa tarefas com mesmo projeto, nome e data. | Duas tarefas coincidentes podem aparecer como uma só. |
+| L2 | A Agenda administrativa mostra prazos de tarefas e a data das visitas. | Subtarefas, marcos de projeto e hora da visita são exibidos na Agenda do interno. |
+| L3 | A categoria inicial usa o status no momento da migration. | Visitas já encerradas antes da mudança só aparecem com a categoria de prazo da tarefa. |
 
-A [análise de 15/12/2026 para a Agenda do colaborador interno](../analises/agenda-interno-prazos-e-visitas.md) reúne os ajustes de prazos, identidade das ocorrências, faixa de atrasados e hora de visita ou reunião. Aguarda aprovação.
+A [análise de 15/12/2026](../analises/agenda-interno-prazos-e-visitas.md) registra as duas propostas aprovadas para a Agenda do interno.
 
 ## Histórico de alterações
 
 | Data | Commit | Alteração |
 |---|---|---|
+| 2026-12-15 | este commit | Prazos de subtarefas e de projetos, identidade por registro e série, faixa com os itens contados e hora opcional de visita com histórico na Agenda do interno |
 | 2026-12-12 | este commit | Agenda do interno alinhada ao protótipo `colaborador-interno/07-agenda`: filtros Cliente, Responsável e Tipo ("Só os meus"), nome do responsável dos colegas, Exportar PDF; nas duas agendas, linha do item com tipo, responsável, selo do prazo e recorrência, dias de fora do mês e ícones no calendário |
 | 2026-11-23 | este commit | Classe "Em conferência" para a tarefa com envio de comprovante aguardando conferência (etapa 2) |
 | 2026-11-23 | este commit | Faixa de atrasados de meses anteriores na agenda da administração e do colaborador interno |

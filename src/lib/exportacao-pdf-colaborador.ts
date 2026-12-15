@@ -10,7 +10,7 @@ import {
   COLUNAS_AGENDA, gerarBufferPdf, indicadorPrazo, LARGURAS_AGENDA, linhasDaAgenda, linhasDoProjeto, NOMES_MESES, STATUS_PROJETO, STATUS_SUBTAREFA, STATUS_TAREFA,
   validarIdParametro, valorUnico, type Linha,
 } from "@/lib/exportacao-pdf-tarefas";
-import { filtrarAgendaColaborador, interpretarTipoAgenda, OPCOES_TIPO_AGENDA_COLABORADOR } from "@/lib/agenda-itens";
+import { distinguirEventosHomonimos, filtrarAgendaColaborador, interpretarTipoAgenda, OPCOES_TIPO_AGENDA_COLABORADOR } from "@/lib/agenda-itens";
 import { intervaloDoMes } from "@/lib/agenda-periodo";
 import { codigoProjeto, codigoSubtarefa, codigoTarefa } from "@/lib/identificadores-hierarquicos";
 import { codigoDoItem, listarItensDaEquipe, selecionarItensDaEquipe, type ItemDaEquipe } from "@/lib/itens-da-equipe";
@@ -193,7 +193,7 @@ async function exportarMinhaAgenda(ctx: ContextoUsuario, params: URLSearchParams
   const tipo = interpretarTipoAgenda(valorUnico(params, "tipo"));
   const periodo = intervaloDoMes(mes);
   const [agenda, limites] = await Promise.all([carregarAgendaColaborador(ctx, periodo.inicio, periodo.fim), buscarLimitesSemaforo(ctx)]);
-  const itens = filtrarAgendaColaborador(agenda.itens, { clienteId, responsavel, tipo });
+  const itens = distinguirEventosHomonimos(filtrarAgendaColaborador(agenda.itens, { clienteId, responsavel, tipo }));
   const resumo = [
     `Mês: ${NOMES_MESES[periodo.atual.mes]} de ${periodo.atual.ano}`,
     `Cliente: ${rotuloDe(clienteId, agenda.clientes.map((c) => ({ id: c.id, nome: c.razaoSocial })), "Todos")}`,

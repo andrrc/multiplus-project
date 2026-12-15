@@ -8,8 +8,9 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { calcularDiasRestantes } from "@/lib/datas";
 import { intervaloDoMes } from "@/lib/agenda-periodo";
+import { formatarHoraVisita } from "@/lib/horario-visita";
 import type { ItemAgenda } from "@/lib/projetos-tarefas";
-import { classeDoItemAgenda, COR_BARRA_AGENDA, COR_ITEM_AGENDA } from "@/lib/agenda-itens";
+import { classeDoItemAgenda, COR_BARRA_AGENDA, COR_ITEM_AGENDA, ehVisitaDaAgenda, rotuloDoEvento } from "@/lib/agenda-itens";
 import { ROTULO_PERIODICIDADE } from "@/lib/projeto-detalhe-regras";
 import { botaoSecundario } from "@/ui/botoes";
 import { Cartao } from "@/ui/cartao";
@@ -27,7 +28,7 @@ const classeNavegacao = "flex size-11 items-center justify-center rounded-contro
 // Ícones dos itens do calendário, como no protótipo: visita ou reunião (local) e tarefa recorrente (setas).
 const ICONE_VISITA = <svg aria-hidden="true" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="mr-1 inline-block shrink-0 align-[-1px]"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z" /><circle cx="12" cy="9.5" r="2.5" /></svg>;
 const ICONE_RECORRENTE = <svg aria-hidden="true" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="mr-1 inline-block shrink-0 align-[-1px]"><path d="M17 2l4 4-4 4" /><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4" /><path d="M21 13v2a3 3 0 0 1-3 3H3" /></svg>;
-const iconeDoItem = (item: ItemAgenda) => item.status === "VISITA_REUNIAO_AGENDADA" ? ICONE_VISITA : item.periodicidade ? ICONE_RECORRENTE : null;
+const iconeDoItem = (item: ItemAgenda) => ehVisitaDaAgenda(item) ? ICONE_VISITA : item.periodicidade ? ICONE_RECORRENTE : null;
 const seloNeutro = "inline-block whitespace-nowrap rounded-selo bg-papel px-2 py-0.5 text-xs font-semibold text-cinza";
 
 export type ParametrosAgenda = { mes?: string; projeto?: string; cliente?: string; responsavel?: string; visitas?: string; tipo?: string; visao?: string; dia?: string };
@@ -37,6 +38,7 @@ export { intervaloDoMes };
 export function VisaoAgenda({
   rotaBase,
   hrefTarefa,
+  hrefEvento,
   itens,
   diasAmareloAte,
   parametros: filtros,
@@ -46,14 +48,15 @@ export function VisaoAgenda({
 }: {
   rotaBase: string;
   hrefTarefa: (tarefaId: string) => string;
+  hrefEvento?: (item: ItemAgenda) => string;
   itens: ItemAgenda[];
   diasAmareloAte: number;
   parametros: ParametrosAgenda;
   periodo: ReturnType<typeof intervaloDoMes>;
   /** Filtros da página (cliente, projeto, responsável, visitas), quando o perfil os tem. */
   filtrosUi?: ReactNode;
-  /** Itens abertos e vencidos de meses anteriores ao exibido; `href` leva à lista com o filtro de atrasados. */
-  atrasadosAnteriores?: { total: number; href: string };
+  /** Lista exata de atrasados ou o atalho da Agenda administrativa. */
+  atrasadosAnteriores?: { total: number; href: string } | { itens: ItemAgenda[] };
 }) {
   const { hoje, hojeCivil, atual, inicio, fim } = periodo;
   // Gera células suficientes para semanas completas e agrupa compromissos pelo dia do mês.
@@ -63,7 +66,9 @@ export function VisaoAgenda({
   const porDia = new Map<number, ItemAgenda[]>();
   for (const item of itens) {
     const dia = item.prazo.getUTCDate();
-    porDia.set(dia, [...(porDia.get(dia) ?? []), item]);
+    const doDia = porDia.get(dia);
+    if (doDia) doDia.push(item);
+    else porDia.set(dia, [item]);
   }
 
   const visao = filtros.visao === "lista" ? "lista" : "mes";
@@ -91,17 +96,29 @@ export function VisaoAgenda({
 
   // Linha do painel do dia e da lista, como nos protótipos: tipo · cliente · projeto, o responsável ("Você" para quem olha),
   // o selo do prazo (o mesmo das listas) e a recorrência.
-  const itemDaLista = (item: ItemAgenda) => {
+  const enderecoDoEvento = (item: ItemAgenda) => hrefEvento?.(item) ?? hrefTarefa(item.id);
+  const tituloDoEvento = (item: ItemAgenda) => item.codigoVisivel ? `${item.nome} · ${item.codigoVisivel}` : item.nome;
+  const itemDaLista = (item: ItemAgenda, mostrarData = false) => {
     const classe = classeDe(item);
+    const titulo = tituloDoEvento(item);
+    const tomDoTitulo = item.tipo && classe === "concluida" ? "text-cinza" : "text-ink";
+    const contexto = [
+      mostrarData && dataLonga(item.prazo),
+      formatarHoraVisita(item.horaVisitaMinutos),
+      rotuloDoEvento(item),
+      item.projeto.cliente.razaoSocial,
+      item.tipo !== "projeto" && item.projeto.nome,
+      item.tarefaNome && `em ${item.tarefaNome}`,
+    ].filter(Boolean).join(" · ");
     return (
-      <li key={item.id} className="grid grid-cols-[4px_minmax(0,1fr)] gap-3 border-t border-linha px-5 py-3 first:border-t-0">
+      <li key={`${item.tipo}:${item.id}`} className="grid grid-cols-[4px_minmax(0,1fr)] gap-3 border-t border-linha px-5 py-3 first:border-t-0">
         <span aria-hidden="true" className={`rounded-sm ${COR_BARRA_AGENDA[classe]}`} />
         <div className="min-w-0">
-          {item.projetada ? <p className="break-words font-medium text-ink">{item.nome}</p> : <Link href={hrefTarefa(item.id)} className="block break-words font-medium text-ink hover:text-azul-esc">{item.nome}</Link>}
-          <p className="mt-0.5 break-words text-[12.5px] text-cinza">{item.status === "VISITA_REUNIAO_AGENDADA" ? "Visita ou reunião" : "Tarefa"} · {item.projeto.cliente.razaoSocial} · {item.projeto.nome}</p>
-          <p className="mt-0.5 break-words text-[12.5px] text-cinza">
+          {item.projetada ? <p className={`break-words font-medium ${tomDoTitulo}`}>{titulo}</p> : <Link href={enderecoDoEvento(item)} className={`block break-words font-medium hover:text-azul-esc ${tomDoTitulo}`}>{titulo}</Link>}
+          <p className="mt-0.5 break-words text-[12.5px] text-cinza">{contexto}</p>
+          {item.tipo !== "projeto" && <p className="mt-0.5 break-words text-[12.5px] text-cinza">
             Responsável: {item.responsaveis.length === 0 ? "—" : item.responsaveis.map((r, i) => <span key={`${r.valor}-${i}`}>{i > 0 && ", "}{r.voce ? <b className="font-semibold text-ink">Você</b> : r.nome}</span>)}
-          </p>
+          </p>}
           <div className="mt-1.5 flex flex-wrap gap-1.5">
             {item.projetada
               ? <span className={seloNeutro}>Próxima ocorrência</span>
@@ -118,27 +135,39 @@ export function VisaoAgenda({
       {Array.from(porDia.entries()).sort(([a], [b]) => a - b).map(([dia, doDia]) => (
         <section key={dia} aria-label={`Prazos em ${dataCurta(doDia[0].prazo)}`}>
           <h3 className="border-t border-linha bg-cabecalho px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.04em] text-faint first:border-t-0">{dataLonga(doDia[0].prazo)}</h3>
-          <ul>{doDia.map(itemDaLista)}</ul>
+          <ul>{doDia.map((item) => itemDaLista(item))}</ul>
         </section>
       ))}
     </div>
   );
 
   const doDiaSelecionado = diaSelecionado ? porDia.get(diaSelecionado) ?? [] : [];
+  const totalAtrasados = atrasadosAnteriores ? ("itens" in atrasadosAnteriores ? atrasadosAnteriores.itens.length : atrasadosAnteriores.total) : 0;
+  const resumoAtrasados = <span>
+    <strong className="font-semibold">{totalAtrasados} {totalAtrasados === 1 ? "item atrasado" : "itens atrasados"}</strong>
+    {totalAtrasados === 1 ? " de meses anteriores continua aberto." : " de meses anteriores continuam abertos."}
+  </span>;
 
   return <div className="w-full max-w-[1240px]">
     <div className="mb-6 flex min-h-10 flex-wrap items-end justify-between gap-4"><h1 className="text-2xl">Agenda</h1></div>
 
     {filtrosUi}
-    {atrasadosAnteriores && atrasadosAnteriores.total > 0 && (
+    {atrasadosAnteriores && totalAtrasados > 0 && ("itens" in atrasadosAnteriores ? (
+      <details className="mb-4 overflow-hidden rounded-controle border border-critico/25 bg-critico-cl">
+        <summary className="flex min-h-11 cursor-pointer flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2.5 text-[13.5px] text-critico">
+          {resumoAtrasados}
+          <span className="font-semibold underline underline-offset-2">Ver atrasados</span>
+        </summary>
+        <ul aria-label="Atrasados de meses anteriores" className="border-t border-critico/25 bg-branco">
+          {atrasadosAnteriores.itens.map((item) => itemDaLista(item, true))}
+        </ul>
+      </details>
+    ) : (
       <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-controle border border-critico/25 bg-critico-cl px-4 py-2.5 text-[13.5px] text-critico">
-        <span>
-          <strong className="font-semibold">{atrasadosAnteriores.total} {atrasadosAnteriores.total === 1 ? "item atrasado" : "itens atrasados"}</strong>
-          {atrasadosAnteriores.total === 1 ? " de meses anteriores continua aberto." : " de meses anteriores continuam abertos."}
-        </span>
+        {resumoAtrasados}
         <Link href={atrasadosAnteriores.href} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-2 md:min-h-8">Ver atrasados</Link>
       </div>
-    )}
+    ))}
 
     <div className="mb-3.5 flex flex-wrap items-center gap-2.5">
       <Link href={href({ data: anterior })} aria-label="Mês anterior" className={classeNavegacao}>{SETA_ESQUERDA}</Link>
@@ -166,9 +195,12 @@ export function VisaoAgenda({
               {doDia.slice(0, 3).map(item => {
                 const classe = classeDe(item);
                 const estilo = `block truncate rounded-selo px-1.5 py-[3px] text-xs leading-tight ${COR_ITEM_AGENDA[classe]}`;
+                const hora = formatarHoraVisita(item.horaVisitaMinutos);
+                const titulo = hora ? `${hora} ${tituloDoEvento(item)}` : tituloDoEvento(item);
+                const contexto = item.tipo ? `${rotuloDoEvento(item)} · ${item.projeto.cliente.razaoSocial}` : item.projeto.cliente.razaoSocial;
                 return item.projetada
-                  ? <div key={item.id} className={estilo} title={`${item.nome} — Tarefa recorrente`}>{iconeDoItem(item)}{item.nome}</div>
-                  : <Link key={item.id} href={hrefTarefa(item.id)} title={`${item.nome} — ${item.projeto.cliente.razaoSocial}`} className={`${estilo} hover:brightness-95`}>{iconeDoItem(item)}{item.nome}</Link>;
+                  ? <div key={`${item.tipo}:${item.id}`} className={estilo} title={`${titulo} — Tarefa recorrente`}>{iconeDoItem(item)}{titulo}</div>
+                  : <Link key={`${item.tipo}:${item.id}`} href={enderecoDoEvento(item)} title={`${titulo} — ${contexto}`} className={`${estilo} hover:brightness-95`}>{iconeDoItem(item)}{titulo}</Link>;
               })}
               {doDia.length > 3 && <Link href={href({ dia })} className="px-1.5 text-xs font-medium text-azul-esc hover:underline">+{doDia.length - 3} mais</Link>}
             </div>;
@@ -190,7 +222,7 @@ export function VisaoAgenda({
         <Cartao titulo={diaSelecionado ? dataLonga(new Date(Date.UTC(atual.ano, atual.mes, diaSelecionado))) : "Dia"} semMargem>
           {!diaSelecionado ? <p className="px-5 py-7 text-center text-[13.5px] text-cinza">Selecione um dia no calendário para ver os prazos.</p>
             : doDiaSelecionado.length === 0 ? <p className="px-5 py-7 text-center text-[13.5px] text-cinza">Nenhum prazo neste dia.</p>
-            : <ul>{doDiaSelecionado.map(itemDaLista)}</ul>}
+            : <ul>{doDiaSelecionado.map((item) => itemDaLista(item))}</ul>}
         </Cartao>
       </div>}
     </div>

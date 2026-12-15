@@ -8,6 +8,7 @@ import { redirect } from "next/navigation";
 import { obterContexto } from "@/server/auth/contexto";
 import { alterarStatusDoInterno, cancelarItemDoInterno, criarTarefaDoInterno, duplicarTarefaDoInterno, editarSubtarefaDoInterno, editarTarefaDoInterno } from "@/lib/escrita-do-interno";
 import { comecarSubtarefa } from "@/lib/comecar-subtarefa";
+import { horaVisitaDoFormulario } from "@/lib/horario-visita";
 import { revalidarTrabalhoDoInterno } from "./revalidar-trabalho";
 
 const texto = (formData: FormData, campo: string) => String(formData.get(campo) ?? "").trim();
@@ -34,6 +35,7 @@ export async function criarTarefaDoInternoAction(formData: FormData): Promise<vo
     descricao: texto(formData, "descricao") || null,
     prazo: prazoObrigatorio(formData),
     status: texto(formData, "status") || null,
+    horaVisitaMinutos: horaVisitaDoFormulario(formData.get("horaVisita")),
     ...responsavelDoFormulario(formData),
   });
   revalidarTrabalhoDoInterno();
@@ -59,6 +61,7 @@ export async function editarTarefaDoInternoAction(tarefaId: string, formData: Fo
     nome: texto(formData, "nome"),
     descricao: texto(formData, "descricao") || null,
     prazo: prazoObrigatorio(formData),
+    horaVisitaMinutos: horaVisitaDoFormulario(formData.get("horaVisita")),
     ...responsavelDoFormulario(formData),
   });
   revalidarTrabalhoDoInterno();

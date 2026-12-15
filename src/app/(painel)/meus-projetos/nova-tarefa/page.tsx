@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import { exigirAcessoARota } from "@/server/auth/contexto";
 import { listarProjetosParaCriar, listarResponsaveisDoProjeto, STATUS_INTERMEDIARIOS_DO_INTERNO } from "@/lib/escrita-do-interno";
 import { ROTULOS_STATUS_LISTA } from "@/lib/minhas-tarefas-lista";
+import { CamposStatusTarefa } from "@/app/(painel)/projetos/campos-status-tarefa";
 import { botaoPrimario, botaoSecundario } from "@/ui/botoes";
 import { Campo, inputClass } from "@/ui/campo";
 import { Trilha } from "@/ui/cartao";
@@ -57,11 +58,7 @@ export default async function NovaTarefaDoInternoPage({ searchParams }: { search
         <Campo label="Descrição"><textarea name="descricao" rows={4} className={inputClass} /></Campo>
         <div className="grid gap-4 sm:grid-cols-2">
           <Campo label="Prazo" obrigatorio><input type="date" name="prazo" required className={inputClass} /></Campo>
-          <Campo label="Status">
-            <select name="status" defaultValue="A_INICIAR" className={inputClass}>
-              {STATUS_INTERMEDIARIOS_DO_INTERNO.map((status) => <option key={status} value={status}>{ROTULOS_STATUS_LISTA[status] ?? status}</option>)}
-            </select>
-          </Campo>
+          <CamposStatusTarefa opcoes={STATUS_INTERMEDIARIOS_DO_INTERNO.map((status) => [status, ROTULOS_STATUS_LISTA[status] ?? status])} />
         </div>
         <Campo label="Responsável"><SelectResponsavel opcoes={opcoes} /></Campo>
         <p className="text-[13px] text-cinza">A tarefa criada aqui é simples. Recorrência e comprovante exigido são definidos pela administração.</p>

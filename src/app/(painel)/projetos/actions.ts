@@ -4,6 +4,7 @@
  */
 
 import { revalidatePath } from "next/cache";
+import { horaVisitaDoFormulario } from "@/lib/horario-visita";
 import { revalidarTrabalhoDoInterno } from "../minhas-tarefas/revalidar-trabalho";
 import { EventoNotificacao, Periodicidade, Prisma, StatusProjeto, StatusSubtarefa, StatusTarefa } from "@prisma/client";
 import { redirect } from "next/navigation";
@@ -209,12 +210,14 @@ export async function criarTarefaAction(formData: FormData) {
       diaSemana: texto(formData, "diaSemana") ? Number(texto(formData, "diaSemana")) : null,
     diasAntecedencia: texto(formData, "diasAntecedencia") ? Number(texto(formData, "diasAntecedencia")) : null,
     status: statusTarefa(texto(formData, "status")),
+    horaVisitaMinutos: horaVisitaDoFormulario(formData.get("horaVisita")),
     colaboradorPodeCriarSubtarefas: formData.get("colaboradorPodeCriarSubtarefas") === "on",
     ...camposComprovante,
     ...fotoDeExemplo,
   });
   revalidatePath(`/projetos/${tarefa.projetoId}`);
   revalidatePath("/subtarefas");
+  revalidatePath("/minha-agenda");
   return tarefa;
 }
 
@@ -241,6 +244,7 @@ export async function atualizarTarefaAction(tarefaId: string, formData: FormData
       diaSemana: texto(formData, "diaSemana") ? Number(texto(formData, "diaSemana")) : null,
     diasAntecedencia: texto(formData, "diasAntecedencia") ? Number(texto(formData, "diasAntecedencia")) : null,
     status: pedidoPendente ? undefined : statusSolicitado,
+    horaVisitaMinutos: horaVisitaDoFormulario(formData.get("horaVisita")),
     ...camposComprovante,
     ...fotoDeExemplo,
   });
@@ -252,6 +256,7 @@ export async function atualizarTarefaAction(tarefaId: string, formData: FormData
   }
   revalidatePath(`/tarefas/${tarefaId}`);
   revalidatePath(`/projetos/${tarefa.projetoId}`);
+  revalidatePath("/minha-agenda");
   return tarefa;
 }
 

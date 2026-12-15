@@ -8,6 +8,7 @@ import { criarTarefaERedirecionarAction } from "../../../actions";
 import { Campo, SecaoNumerada, inputClass } from "@/ui/campo";
 import { CamposComprovante } from "@/ui/campos-comprovante";
 import { CamposRecorrencia } from "@/app/(painel)/projetos/campos-recorrencia";
+import { CamposStatusTarefa } from "@/app/(painel)/projetos/campos-status-tarefa";
 
 export default async function NovaTarefaPage({ params }: { params: Promise<{ id: string }> }) {
   const ctx = await exigirAcessoARota("/projetos");
@@ -33,7 +34,7 @@ export default async function NovaTarefaPage({ params }: { params: Promise<{ id:
       </SecaoNumerada>
       <SecaoNumerada numero="02" titulo="Acompanhamento">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Campo label="Status"><select name="status" defaultValue="A_INICIAR" className={inputClass}><option value="A_INICIAR">A iniciar</option><option value="EM_ANDAMENTO">Em andamento</option><option value="AGUARDANDO_DOCUMENTO_CLIENTE">Aguardando documento do cliente</option><option value="VISITA_REUNIAO_AGENDADA">Visita/reunião agendada</option><option value="PROTOCOLADO">Protocolado</option><option value="SOB_ANALISE_ORGAO_AMBIENTAL">Sob análise do órgão</option><option value="COM_EXIGENCIA_A_CUMPRIR">Com exigência a cumprir</option><option value="CONCLUIDO">Concluído</option><option value="CANCELADO">Cancelado</option></select></Campo>
+          <CamposStatusTarefa />
           <Campo label="Antecedência (dias)"><input type="number" min="1" name="diasAntecedencia" className={inputClass} placeholder="Padrão: 7" /></Campo>
         </div>
         <div className="grid gap-4 sm:grid-cols-2"><CamposRecorrencia /></div>

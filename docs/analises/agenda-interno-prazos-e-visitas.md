@@ -1,6 +1,6 @@
 # Agenda do colaborador interno — prazos, visitas e ocorrências
 
-**15/12/2026 · Aguardando aprovação.** Referência de produto: RF-036, ADR-009 e protótipo `colaborador-interno/07-agenda`.
+**15/12/2026 · Duas propostas aprovadas e implementadas.** Referências de produto são o RF-036, o ADR-009 e o protótipo `colaborador-interno/07-agenda`.
 
 O protótipo mostra tarefas, subtarefas, previsões de conclusão de projeto e visitas com hora. A Agenda atual monta os eventos a partir de tarefas, inclusive as ocorrências projetadas e as visitas identificadas pelo status **Visita/reunião agendada**. O calendário, a lista, o painel do dia e o PDF já compartilham a seleção do mês. Hoje, duas tarefas diferentes com o mesmo nome, projeto e data podem aparecer como uma só. [Protótipo](../../telas-novas/colaborador-interno/07-agenda.html) · [Consulta e montagem](../../src/lib/projetos-tarefas.ts) · [Agenda atual](../funcionalidades/agenda.md)
 
@@ -46,10 +46,10 @@ Permitir que a administração informe a hora pelo formulário da tarefa. Permit
 
 O protótipo identifica também visitas concluídas. Hoje a categoria depende do status em vigor. Para conservar esse tipo no calendário e no PDF, recomendo registrar que a ocorrência foi agendada como visita, inclusive quando só tem data. Conservar esse vínculo ao concluir ou cancelar a visita. Se a tarefa voltar para outro status aberto, limpar o agendamento vigente e registrar a mudança no histórico. Preencher o vínculo inicial nas tarefas com status **Visita/reunião agendada**. [Visita concluída no protótipo](../../telas-novas/colaborador-interno/07-agenda.html#calWrap)
 
-### Decisões para aprovação
+### Decisões aprovadas
 
-1. **Prazos, identidade e navegação.** Aprovar subtarefas e marcos de projeto no calendário, na lista e no PDF do interno, com os filtros acima. Corrigir a identificação por registro ou série e levar **Ver atrasados** ao conjunto exato contado pela faixa. Esta entrega reaproveita os dados cadastrados.
-2. **Hora e histórico de visita ou reunião.** Aprovar a hora opcional por ocorrência em Brasília, a conservação do tipo ao encerrar a visita e a edição conforme a regra acima. Esta entrega exige migration e revisão das funções de escrita e do histórico.
+1. **Prazos, identidade e navegação.** Exibir subtarefas e marcos de projeto no calendário, na lista e no PDF do interno. Identificar ocorrências por registro ou série e abrir em **Ver atrasados** o conjunto exato contado pela faixa.
+2. **Hora e histórico de visita ou reunião.** Guardar a hora opcional por ocorrência em Brasília, conservar a categoria ao encerrar a visita e registrar no histórico as mudanças de agendamento.
 
 ## Critérios de aceite
 

@@ -568,6 +568,9 @@ model Tarefa {
   /// Data desta ocorrência; pode ser nula apenas nos fluxos que não exigem prazo.
   prazo                          DateTime?
   status                         StatusTarefa   @default(A_INICIAR)
+  /// Conserva a categoria da visita ao encerrar a ocorrência. A hora é civil, em Brasília.
+  visitaAgendada                 Boolean        @default(false)
+  horaVisitaMinutos               Int?
   /// Campos de série: periodicidade define o passo e prazoOriginal conserva o dia-base.
   periodicidade                  Periodicidade?
   diaSemana                      Int?

@@ -19,6 +19,8 @@ import {
 } from "@/lib/projetos-tarefas";
 import { buscarLimitesSemaforo } from "@/lib/semaforo";
 import { codigoProjeto, codigoTarefa } from "@/lib/identificadores-hierarquicos";
+import { ehVisitaDaAgenda, rotuloDoEvento, type TipoEventoAgenda } from "@/lib/agenda-itens";
+import { formatarHoraVisita } from "@/lib/horario-visita";
 import { CHAVES_ORDEM_PROJETOS, ORDEM_PADRAO_PROJETOS, prepararListaProjetos } from "@/lib/lista-projetos";
 import { calcularPercentualConclusao } from "@/lib/regras-projetos-tarefas";
 import { intervaloDoMes } from "@/lib/agenda-periodo";
@@ -558,6 +560,11 @@ export function linhasDaAgenda(
     prazo: Date;
     nome: string;
     status: string;
+    tipo?: TipoEventoAgenda;
+    visita?: boolean;
+    horaVisitaMinutos?: number | null;
+    tarefaNome?: string;
+    codigoVisivel?: string;
     projetada: boolean;
     emConferenciaDesde?: Date | null;
     projeto: { nome: string; cliente: { razaoSocial: string } };
@@ -570,7 +577,9 @@ export function linhasDaAgenda(
     {
       texto: item.nome,
       negrito: true,
-      ...(item.status === "VISITA_REUNIAO_AGENDADA" ? { detalhe: "Visita ou reunião" } : {}),
+      ...(item.tipo || ehVisitaDaAgenda(item) ? {
+        detalhe: [formatarHoraVisita(item.horaVisitaMinutos), rotuloDoEvento(item), item.codigoVisivel, item.tarefaNome && `em ${item.tarefaNome}`].filter(Boolean).join(" · "),
+      } : {}),
     },
     { texto: item.projeto.nome },
     { texto: item.projeto.cliente.razaoSocial },

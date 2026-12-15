@@ -7,6 +7,7 @@
 import { StatusTarefa, type Prisma } from "@prisma/client";
 import { comContextoDeUsuario, type ContextoUsuario } from "@/lib/prisma-app";
 import { prisma } from "@/lib/prisma";
+import { validarHoraParaStatusDaVisita, validarHoraVisita } from "@/lib/horario-visita";
 import { dispararEventoNotificacao, dispararNotificacaoAtribuicaoRecebida, listarAdministradoresAtivos } from "@/lib/notificacoes";
 
 /** Os sete status que o interno pode escolher; Concluído e Cancelado têm fluxo próprio. */
@@ -106,6 +107,7 @@ export type DadosTarefaDoInterno = {
   descricao?: string | null;
   prazo: Date;
   status?: string | null;
+  horaVisitaMinutos?: number | null;
   responsavelId?: string | null;
   responsavelUsuarioId?: string | null;
 };
@@ -116,6 +118,8 @@ export async function criarTarefaDoInterno(ctx: ContextoUsuario, dados: DadosTar
   if (!dados.prazo || Number.isNaN(dados.prazo.getTime())) throw new Error("Informe um prazo válido.");
   const nome = validarNomeDaTarefa(dados.nome);
   const status = statusIntermediario(dados.status);
+  const horaVisitaMinutos = dados.horaVisitaMinutos;
+  validarHoraParaStatusDaVisita(horaVisitaMinutos, status);
   const responsavelUsuarioId = dados.responsavelUsuarioId || null;
   const responsavelId = dados.responsavelId || null;
 
@@ -139,10 +143,13 @@ export async function criarTarefaDoInterno(ctx: ContextoUsuario, dados: DadosTar
     });
     const contas = await tx.$queryRaw<{ usuario_id: string }[]>`SELECT usuario_id FROM sincronizar_atribuicoes_da_tarefa(${tarefa.id})`;
     await tx.$executeRaw`SELECT registrar_historico_item('TAREFA', ${tarefa.id}, 'CRIADO', NULL, ${nome}, NULL)`;
-    return { tarefa, contas: contas.map((conta) => conta.usuario_id) };
-  });
+    if (horaVisitaMinutos == null) return { tarefa, contas };
+    await tx.$executeRaw`SELECT definir_hora_visita_pelo_interno(${tarefa.id}, ${horaVisitaMinutos}::integer)`;
+    const atualizada = await tx.tarefa.findUniqueOrThrow({ where: { id: tarefa.id } });
+    return { tarefa: atualizada, contas };
+  }).catch((erro) => { throw mensagemDaRegra(erro); });
   // O aviso sai depois da transação, para não atrasar nem desfazer a gravação.
-  for (const usuarioId of new Set(resultado.contas)) {
+  for (const usuarioId of new Set(resultado.contas.map((conta) => conta.usuario_id))) {
     if (usuarioId !== ctx.usuarioId) void dispararNotificacaoAtribuicaoRecebida(usuarioId, "TAREFA", resultado.tarefa.id);
   }
   return resultado.tarefa;
@@ -198,6 +205,7 @@ export type DadosEdicaoDaTarefa = {
   nome: string;
   descricao?: string | null;
   prazo: Date;
+  horaVisitaMinutos?: number | null;
   responsavelId?: string | null;
   responsavelUsuarioId?: string | null;
 };
@@ -218,14 +226,21 @@ async function avisarNovosResponsaveis(ctx: ContextoUsuario, tipo: "TAREFA" | "S
   }
 }
 
-/** Edita nome, descrição, prazo e responsável de uma tarefa aberta (função do banco: regras, acesso do responsável e histórico). */
+/** Edita nome, descrição, prazo, responsável e, em visita avulsa, horário. As regras e o histórico estão no banco. */
 export async function editarTarefaDoInterno(ctx: ContextoUsuario, tarefaId: string, dados: DadosEdicaoDaTarefa) {
   exigirInterno(ctx);
   if (!dados.prazo || Number.isNaN(dados.prazo.getTime())) throw new Error("Informe um prazo válido.");
+  const horaVisitaMinutos = dados.horaVisitaMinutos;
+  validarHoraVisita(horaVisitaMinutos);
   const nome = validarNomeDaTarefa(dados.nome);
-  const contas = await comContextoDeUsuario(ctx, (tx) => tx.$queryRaw<{ usuario_id: string }[]>`
-    SELECT usuario_id FROM editar_tarefa_pelo_interno(${tarefaId}, ${nome}, ${dados.descricao?.trim() || null}, ${dados.prazo}::timestamp, ${dados.responsavelUsuarioId || null}, ${dados.responsavelId || null})`,
-  ).catch((erro) => { throw mensagemDaRegra(erro); });
+  const contas = await comContextoDeUsuario(ctx, async (tx) => {
+    const responsaveis = await tx.$queryRaw<{ usuario_id: string }[]>`
+      SELECT usuario_id FROM editar_tarefa_pelo_interno(${tarefaId}, ${nome}, ${dados.descricao?.trim() || null}, ${dados.prazo}::timestamp, ${dados.responsavelUsuarioId || null}, ${dados.responsavelId || null})`;
+    if (horaVisitaMinutos !== undefined) {
+      await tx.$executeRaw`SELECT definir_hora_visita_pelo_interno(${tarefaId}, ${horaVisitaMinutos}::integer)`;
+    }
+    return responsaveis;
+  }).catch((erro) => { throw mensagemDaRegra(erro); });
   await avisarNovosResponsaveis(ctx, "TAREFA", tarefaId, contas);
 }
 
