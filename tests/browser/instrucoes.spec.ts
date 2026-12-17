@@ -118,7 +118,9 @@ test("a administração cadastra as instruções e o externo vê o vídeo, baixa
       await paginaExterna.setViewportSize({ width: 1280, height: 800 });
       await paginaExterna.getByRole("link", { name: "Instruções", exact: true }).click();
       await expect(paginaExterna.getByRole("heading", { name: "Instruções de uso" })).toBeVisible();
+      const prazos = paginaExterna.getByRole("region", { name: "Prazos e avisos" });
       await conferirLargura(paginaExterna);
+      expect((await prazos.boundingBox())?.width).toBe(760);
       await paginaExterna.setViewportSize({ width: 375, height: 812 });
       await conferirLargura(paginaExterna);
       const iframe = paginaExterna.locator('iframe[title="Como enviar um comprovante pelo celular"]');
@@ -135,6 +137,19 @@ test("a administração cadastra as instruções e o externo vê o vídeo, baixa
       ]);
       expect(download.suggestedFilename()).toBe("modelo-residuos.csv");
       expect(await readFile(await download.path(), "utf8")).toBe(conteudoModelo);
+
+      const pergunta = paginaExterna.locator("summary").filter({ hasText: "Enviei a foto errada" });
+      const resposta = paginaExterna.getByText(/A Múltiplus devolve o item para correção/);
+      await expect(resposta).toBeHidden();
+      await pergunta.press("Enter");
+      await expect(resposta).toBeVisible();
+      await pergunta.press("Enter");
+      await expect(resposta).toBeHidden();
+
+      await expect(prazos).toContainText("O prazo do item fica pausado enquanto o comprovante aguarda conferência.");
+      await prazos.getByRole("link", { name: "Avisos que você recebe" }).click();
+      await expect(paginaExterna).toHaveURL(/\/meu-perfil#avisos$/);
+      await expect(paginaExterna.getByRole("table", { name: "Avisos que você recebe" })).toBeVisible();
     });
   } finally {
     await externo.close();

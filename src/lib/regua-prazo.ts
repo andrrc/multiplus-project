@@ -107,13 +107,10 @@ export function textoDoAviso(dados: { tipo: "TAREFA" | "SUBTAREFA"; nome: string
 
 /** Frase das Instruções do externo ("Prazos e avisos"), com os valores que a administração configurou. */
 export function fraseDosAvisosDePrazo(config: ConfiguracaoDaRegua): string {
-  const marcos = [
-    "quando uma tarefa é atribuída a você",
-    `${dias(config.antecedenciaPadrao)} antes do prazo (ou o que a tarefa definir)`,
-    ...(config.lembreteVespera ? ["na véspera"] : []),
-  ];
+  const antecedencia = dias(config.antecedenciaPadrao);
+  const vespera = config.lembreteVespera ? " e na véspera" : "";
   const atraso = config.avisoAtrasoACadaDias === 1 ? "todo dia" : `a cada ${dias(config.avisoAtrasoACadaDias)}`;
-  return `Você recebe avisos por e-mail e no sistema: ${marcos.join(", ")} e, se atrasar, ${atraso} até a entrega.`;
+  return `Os avisos podem chegar quando uma tarefa ou subtarefa é atribuída a você, ${antecedencia} antes do prazo (ou com a antecedência definida na tarefa)${vespera}. Em caso de atraso, o aviso é enviado no primeiro dia e se repete ${atraso}.`;
 }
 
 /** Valida a configuração vinda do formulário; devolve a mensagem do primeiro problema, ou null. */

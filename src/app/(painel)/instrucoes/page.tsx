@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import Link from "next/link";
+import { IconFileDescription, IconMinus, IconPlus } from "@tabler/icons-react";
 import { EXTENSAO_POR_TIPO, type TipoComprovante } from "@/lib/comprovantes-arquivos";
 import { buscarInstrucoesDoExterno } from "@/lib/instrucoes";
 import { linkWhatsApp, urlDeIncorporacao, urlHttps } from "@/lib/instrucoes-regras";
@@ -20,7 +22,7 @@ const SECOES = [
 ];
 
 const PASSOS = [
-  ["Você recebe um aviso", "Por e-mail e aqui no sistema, quando uma tarefa nova é atribuída a você ou quando um prazo se aproxima."],
+  ["Confira seus avisos", "Uma nova atribuição ou um prazo próximo pode gerar um aviso nos canais habilitados para o seu perfil."],
   ["Abra a tarefa", "Pelo botão do e-mail ou em Minhas tarefas."],
   ["Veja o que enviar", "Confira a lista do que precisa aparecer e consulte a foto de exemplo quando ela estiver disponível."],
   ["Tire as fotos ou anexe os arquivos", 'Use "Tirar foto" ou "Galeria ou arquivo" e toque em "Enviar comprovante". A data e a hora do envio ficam registradas.'],
@@ -78,7 +80,7 @@ export default async function InstrucoesPage() {
   const nomeGeral = contatoGeralNome ?? "Múltiplus Ambiental";
 
   return (
-    <div className="w-full min-w-0 max-w-[900px] text-sm">
+    <div className="w-full min-w-0 max-w-[760px] text-sm">
       <h1 className="text-2xl">Instruções de uso</h1>
       <p className="mt-1 text-cinza">Tudo o que você precisa para enviar seus comprovantes.</p>
 
@@ -128,7 +130,8 @@ export default async function InstrucoesPage() {
         <Secao id="prazos" titulo="Prazos e avisos">
           <ul className={LISTA}>
             <li>{fraseDosAvisosDePrazo(regua)}</li>
-            <li>O prazo para de contar no momento em que você envia o comprovante.</li>
+            <li>Consulte os canais habilitados para o seu perfil em <Link href="/meu-perfil#avisos" className="text-azul-esc underline">Avisos que você recebe</Link>.</li>
+            <li>O prazo do item fica pausado enquanto o comprovante aguarda conferência. Se o item voltar para correção, o prazo volta a contar.</li>
             <li>Se não puder cumprir, use &ldquo;Não consigo cumprir este prazo&rdquo; na tarefa, de preferência antes do vencimento. Você pode pedir mais prazo ou informar um impedimento.</li>
           </ul>
         </Secao>
@@ -137,8 +140,9 @@ export default async function InstrucoesPage() {
           <Secao id="modelos" titulo="Modelos para baixar">
             <ul>
               {modelos.map((modelo) => (
-                <li key={modelo.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-linha py-3 first:border-t-0 first:pt-0 last:pb-0">
-                  <div className="min-w-0 flex-1 basis-40 wrap-anywhere">
+                <li key={modelo.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 border-t border-linha py-3 first:border-t-0 first:pt-0 last:pb-0">
+                  <IconFileDescription aria-hidden="true" size={20} className="text-cinza" />
+                  <div className="min-w-0 wrap-anywhere">
                     <p className="font-medium">{modelo.titulo}</p>
                     <p className="text-xs text-cinza">{EXTENSAO_POR_TIPO[modelo.tipo as TipoComprovante]?.toUpperCase()}</p>
                   </div>
@@ -163,9 +167,13 @@ export default async function InstrucoesPage() {
 
         <Secao id="faq" titulo="Perguntas frequentes">
           {PERGUNTAS.map(([pergunta, resposta]) => (
-            <details key={pergunta} className="border-t border-linha first-of-type:border-t-0">
-              <summary className="min-h-11 cursor-pointer py-3 font-medium hover:text-azul-esc">{pergunta}</summary>
-              <p className="pb-3 pl-4 text-cinza">{resposta}</p>
+            <details key={pergunta} className="group border-t border-linha first-of-type:border-t-0">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 py-3 font-medium hover:text-azul-esc [&::-webkit-details-marker]:hidden">
+                {pergunta}
+                <IconPlus aria-hidden="true" size={16} className="shrink-0 text-cinza group-open:hidden" />
+                <IconMinus aria-hidden="true" size={16} className="hidden shrink-0 text-cinza group-open:block" />
+              </summary>
+              <p className="pb-3 text-cinza">{resposta}</p>
             </details>
           ))}
         </Secao>

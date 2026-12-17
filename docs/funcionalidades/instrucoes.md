@@ -22,6 +22,10 @@ e os contatos. O sumário acompanha as seções disponíveis. Sem vídeo ou mode
 Sem URL da política, a seção de privacidade apresenta só o texto de orientação. O nome do contato geral aceita até 120
 caracteres. Se preenchido, o telefone precisa estar no padrão brasileiro com DDD para gerar o link de WhatsApp.
 
+**Prazos e avisos.** O texto usa a antecedência padrão, a configuração da véspera e a frequência de avisos de atraso. Os canais
+habilitados para o colaborador estão no quadro **Avisos que você recebe**, em Meu perfil. O prazo do item fica
+pausado enquanto há comprovante aguardando conferência. Se o item voltar para correção, o prazo volta a contar.
+
 **Detalhes técnicos.** A configuração usa a linha `id = 1` de `configuracoes_instrucoes`. A página e as Server Actions verificam o
 perfil no servidor, e o banco limita a gravação à administração. O servidor constrói o endereço do iframe a partir do identificador
 do vídeo. O CSP permite frames de `www.youtube-nocookie.com` e `drive.google.com`. O vídeo no serviço de origem precisa permitir
@@ -61,5 +65,6 @@ Outros perfis recebem uma lista vazia. O botão abre um link `wa.me`.
 
 ## Histórico
 
+- 17/12/2026 — Alinhamento ao `03-instrucoes`. Seção **Prazos e avisos** revisada, largura de até 760 px, ícones nos modelos e sinais de abrir e fechar no FAQ.
 - 30/11/2026 — Etapa 4b dos comprovantes. Página de Instruções, aba de administração, RLS, modelos, vídeo incorporado e contatos.
   [Análise aprovada](../analises/comprovantes-etapa4-instrucoes-foto-mensagens.md) e [tarefa](../tarefas/etapa4b-instrucoes.md).

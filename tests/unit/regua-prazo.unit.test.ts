@@ -93,9 +93,9 @@ describe("textoDoAviso", () => {
 
 describe("fraseDosAvisosDePrazo", () => {
   it("usa os valores configurados nas Instruções do externo", () => {
-    expect(fraseDosAvisosDePrazo(REGUA_PADRAO)).toBe("Você recebe avisos por e-mail e no sistema: quando uma tarefa é atribuída a você, 7 dias antes do prazo (ou o que a tarefa definir), na véspera e, se atrasar, a cada 3 dias até a entrega.");
+    expect(fraseDosAvisosDePrazo(REGUA_PADRAO)).toBe("Os avisos podem chegar quando uma tarefa ou subtarefa é atribuída a você, 7 dias antes do prazo (ou com a antecedência definida na tarefa) e na véspera. Em caso de atraso, o aviso é enviado no primeiro dia e se repete a cada 3 dias.");
     expect(fraseDosAvisosDePrazo({ antecedenciaPadrao: 1, lembreteVespera: false, avisoAtrasoACadaDias: 1, escalarAdminAposDias: 3 }))
-      .toBe("Você recebe avisos por e-mail e no sistema: quando uma tarefa é atribuída a você, 1 dia antes do prazo (ou o que a tarefa definir) e, se atrasar, todo dia até a entrega.");
+      .toBe("Os avisos podem chegar quando uma tarefa ou subtarefa é atribuída a você, 1 dia antes do prazo (ou com a antecedência definida na tarefa). Em caso de atraso, o aviso é enviado no primeiro dia e se repete todo dia.");
   });
 });
 
