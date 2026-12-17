@@ -126,6 +126,14 @@ export default async function MinhaTarefaDetalhePage({ params, searchParams }: {
           {interno ? recorrencia && <span>Recorrente: {recorrencia}</span> : <span>{t.projeto.cliente.razaoSocial}</span>}
           <span>Criada por {t.criadoPorNome ?? "registro anterior"} em <span className="tabular-nums">{dataHora(t.criadoEm)}</span></span>
         </div>
+        {!interno && (
+          <div role="group" aria-label="Prazo e envio" className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13.5px] text-cinza">
+            {t.prazo && <span className="tabular-nums">Prazo <time dateTime={t.prazo.toISOString().slice(0, 10)}>{data(t.prazo)}</time></span>}
+            <IndicadorSemaforoProjeto prazo={t.prazo} status={t.status} limites={limites} emConferenciaDesde={t.emConferenciaDesde} />
+            {tarefaAberta && t.comprovanteExigido && <span>{descricaoDaExigencia(t.comprovanteQuantidade ?? 1)}</span>}
+            {recorrencia && <span>{recorrencia}</span>}
+          </div>
+        )}
       </div>
       <div className="flex min-w-0 flex-wrap items-center gap-2 lg:max-w-[60%] lg:justify-end">
         {editarStatus ? (
@@ -179,13 +187,12 @@ export default async function MinhaTarefaDetalhePage({ params, searchParams }: {
 
     {subtarefasSemResponsavel.length > 0 && <div role="status" className="mb-6 rounded-cartao border border-ambar/25 bg-ambar-cl px-5 py-3.5 text-sm text-ambar"><strong className="font-semibold">Atribuição pendente:</strong> {subtarefasSemResponsavel.length} {subtarefasSemResponsavel.length === 1 ? "subtarefa está" : "subtarefas estão"} sem responsável. A administração precisa definir quem ficará responsável.</div>}
 
-    <FaixaResumo rotulo="Resumo da tarefa" colunas={interno ? 4 : 3} proporcoes={interno ? "1.1fr 1.2fr 1fr 1fr" : undefined}>
-      <CelulaResumo rotulo="Prazo" detalhe={interno && avisoAntecipado ? `Aviso ao responsável ${avisoAntecipado}` : undefined}>
+    {interno && <FaixaResumo rotulo="Resumo da tarefa" colunas={4} proporcoes="1.1fr 1.2fr 1fr 1fr">
+      <CelulaResumo rotulo="Prazo" detalhe={avisoAntecipado ? `Aviso ao responsável ${avisoAntecipado}` : undefined}>
         {t.prazo ? <span>{data(t.prazo)}</span> : <span className="text-faint">Sem prazo</span>}
         <IndicadorSemaforoProjeto prazo={t.prazo} status={t.status} limites={limites} emConferenciaDesde={t.emConferenciaDesde} />
       </CelulaResumo>
-      {interno && (
-        <CelulaResumo rotulo="Responsável"
+      <CelulaResumo rotulo="Responsável"
           acao={t.internoDoProjeto && tarefaAberta && !solicitacao && temResponsavelCobravel(responsaveis)
             ? <BotaoCobrar tarefaId={id} tipo="TAREFA" itemId={id} comoLink /> : undefined}>
           {responsaveis.length ? (
@@ -201,18 +208,15 @@ export default async function MinhaTarefaDetalhePage({ params, searchParams }: {
               ))}
             </ul>
           ) : <span className="text-base font-normal text-cinza">{t.responsavelId || t.responsavelUsuarioId ? "Responsável indisponível" : "Sem responsável"}</span>}
-        </CelulaResumo>
-      )}
-      <CelulaResumo rotulo="Subtarefas" detalhe={interno && subtarefasAtrasadas > 0 ? <span className="text-critico">{plural(subtarefasAtrasadas, "atrasada", "atrasadas")}</span> : undefined}>
+      </CelulaResumo>
+      <CelulaResumo rotulo="Subtarefas" detalhe={subtarefasAtrasadas > 0 ? <span className="text-critico">{plural(subtarefasAtrasadas, "atrasada", "atrasadas")}</span> : undefined}>
         <span>{subtarefasConcluidas} de {t.subtarefas.length}</span>
         <span className="text-[13px] font-normal text-cinza">concluídas</span>
       </CelulaResumo>
-      {interno ? (
-        proximaOcorrencia
-          ? <CelulaResumo rotulo="Próxima ocorrência" detalhe="Criada automaticamente ao concluir esta"><span>{data(proximaOcorrencia)}</span></CelulaResumo>
-          : <CelulaResumo rotulo="Recorrência"><span className="text-base font-normal text-cinza">{recorrencia ?? "Não recorrente"}</span></CelulaResumo>
-      ) : <CelulaResumo rotulo="Projeto"><span className="truncate text-base">{t.projeto.nome}</span></CelulaResumo>}
-    </FaixaResumo>
+      {proximaOcorrencia
+        ? <CelulaResumo rotulo="Próxima ocorrência" detalhe="Criada automaticamente ao concluir esta"><span>{data(proximaOcorrencia)}</span></CelulaResumo>
+        : <CelulaResumo rotulo="Recorrência"><span className="text-base font-normal text-cinza">{recorrencia ?? "Não recorrente"}</span></CelulaResumo>}
+    </FaixaResumo>}
 
     {interno && pedidosParaConferir.map((pedido) => (
       <FaixaPedidoConclusao key={pedido.id}

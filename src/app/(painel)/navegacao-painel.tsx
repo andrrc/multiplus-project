@@ -4,7 +4,7 @@ import type { Perfil } from "@prisma/client";
 import Link from "next/link";
 import { menuDoPerfil, type ItemMenu } from "@/lib/navegacao";
 import type { LinkDocumentos } from "@/lib/pasta-drive-regras";
-import { IconePasta, IconeRota } from "./icones-shell";
+import { IconePasta, IconePerfil, IconeRota } from "./icones-shell";
 import { NavLink } from "./nav-link";
 
 // A organização é visual: a lista de rotas e permissões continua em menuDoPerfil.
@@ -26,6 +26,36 @@ const gruposInterno = [
 
 /** "Meu perfil" fica no rodapé do menu (ícone ao lado do nome), não na lista de itens. */
 const ROTAS_FORA_DA_LISTA = new Set(["/meu-perfil", "/busca"]);
+
+const ATALHOS_EXTERNOS = [
+  { href: "/minhas-tarefas", rotulo: "Tarefas" },
+  { href: "/minhas-notificacoes", rotulo: "Avisos" },
+  { href: "/instrucoes", rotulo: "Instruções" },
+  { href: "/meu-perfil", rotulo: "Perfil" },
+];
+
+export function NavegacaoCelularExterno({ naoLidas }: { naoLidas: number }) {
+  const rotas = new Set(menuDoPerfil("ADMIN_EXTERNO").map((item) => item.href));
+  return (
+    <nav aria-label="Menu do colaborador externo"
+      className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-linha bg-branco pb-[env(safe-area-inset-bottom)] lg:hidden">
+      {ATALHOS_EXTERNOS.filter(({ href }) => rotas.has(href)).map(({ href, rotulo }) => (
+        <NavLink key={href} href={href} naBarraInferior>
+          <span className="relative">
+            {href === "/meu-perfil" ? <IconePerfil /> : <IconeRota href={href} />}
+            {href === "/minhas-notificacoes" && naoLidas > 0 && (
+              <span aria-label={`${naoLidas} ${naoLidas === 1 ? "aviso não lido" : "avisos não lidos"}`}
+                className="absolute -top-1.5 left-full -ml-1 rounded-full bg-critico px-1 text-[10px] font-semibold tabular-nums text-branco">
+                {naoLidas > 99 ? "99+" : naoLidas}
+              </span>
+            )}
+          </span>
+          {rotulo}
+        </NavLink>
+      ))}
+    </nav>
+  );
+}
 
 function Item({ item, naoLidas, excluir }: { item: ItemMenu; naoLidas: number; excluir?: string[] }) {
   const avisos = item.href === "/notificacoes" || item.href === "/minhas-notificacoes";

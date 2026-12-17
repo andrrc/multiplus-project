@@ -90,7 +90,13 @@ test("o externo envia o comprovante, o interno devolve com motivo e o externo v�
   await expect(cartao).toContainText("2 fotos ou arquivos");
   await cartao.click();
 
-  await expect(page.getByRole("heading", { name: "Enviar comprovante", level: 2 })).toBeVisible();
+  const formulario = page.getByRole("heading", { name: "Enviar comprovante", level: 2 });
+  const prazoNoTopo = page.getByRole("group", { name: "Prazo e envio" });
+  await expect(formulario).toBeVisible();
+  await expect(prazoNoTopo).toContainText("Prazo 10/05/2031");
+  await expect(prazoNoTopo).toContainText("2 fotos ou arquivos");
+  await expect(prazoNoTopo).toContainText(/mensal|todo mês/i);
+  expect((await prazoNoTopo.boundingBox())!.y).toBeLessThan((await formulario.boundingBox())!.y);
   await expect(page.getByText("Plaqueta do equipamento visível")).toBeVisible();
   await expect(page.getByText(/Evite fotografar pessoas, placas de veículos/)).toBeVisible();
   await expect(page.getByText("3 de 2 arquivos exigidos")).toBeVisible();
@@ -118,6 +124,7 @@ test("o externo envia o comprovante, o interno devolve com motivo e o externo v�
   await page.getByRole("button", { name: "Enviar comprovante" }).click();
   await expect(page.getByRole("heading", { name: "Comprovantes da tarefa", level: 3 })).toBeVisible();
   await expect(page.getByText("Aguardando conferência").first()).toBeVisible();
+  await expect(prazoNoTopo).toContainText("Enviado em");
   await expect(page.getByRole("heading", { name: "Enviar comprovante", level: 2 })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /caldeira-1\.pdf/ })).toBeVisible();
   expect(await db.arquivoComprovante.count({ where: { tarefaId, solicitacaoId: { not: null } } })).toBe(2);

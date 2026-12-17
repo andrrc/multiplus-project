@@ -11,7 +11,7 @@ import { BotaoNovo } from "./botao-novo";
 import { CampoBusca } from "./busca/campo-busca";
 import { CascaPainel } from "./casca-painel";
 import { IconePerfil, IconeSair } from "./icones-shell";
-import { NavegacaoPainel } from "./navegacao-painel";
+import { NavegacaoCelularExterno, NavegacaoPainel } from "./navegacao-painel";
 import { BarraDoCliente } from "./portal/barra-do-cliente";
 import { ToastNotifications } from "./toast-notifications";
 
@@ -30,6 +30,17 @@ const NOME_PERFIL: Record<string, string> = {
 /** RF-043 — o menu mostra só o que o perfil acessa; item inacessível não aparece. */
 function Navegacao({ perfil, naoLidas, linkDocumentos, empresa }: { perfil: Perfil; naoLidas: number; linkDocumentos: LinkDocumentos; empresa?: string | null }) {
   return <NavegacaoPainel perfil={perfil} naoLidas={naoLidas} linkDocumentos={linkDocumentos} tituloDoCliente={empresa} />;
+}
+
+function BotaoSair({ classe }: { classe: string }) {
+  return (
+    <form action={async () => {
+      "use server";
+      await signOut({ redirectTo: "/login" });
+    }}>
+      <button type="submit" title="Sair" aria-label="Sair" className={classe}><IconeSair /></button>
+    </form>
+  );
 }
 
 /** O cliente vê o cargo ao lado do perfil e o nome do interno pode quebrar linha. */
@@ -54,16 +65,7 @@ function BlocoUsuario({ nome, perfil, cargo }: { nome?: string | null; perfil: s
         <Link href="/meu-perfil" title="Meu perfil" aria-label="Meu perfil" className={classeIcone}>
           <IconePerfil />
         </Link>
-        <form
-          action={async () => {
-            "use server";
-            await signOut({ redirectTo: "/login" });
-          }}
-        >
-          <button type="submit" title="Sair" aria-label="Sair" className={classeIcone}>
-            <IconeSair />
-          </button>
-        </form>
+        <BotaoSair classe={classeIcone} />
       </div>
     </div>
   );
@@ -94,6 +96,8 @@ export default async function PainelLayout({ children }: { children: React.React
         acoes={ctx.perfil === "ADMIN" ? <BotaoNovo /> : ctx.perfil === "ADMIN_INTERNO" ? <BotaoNovo atalhos={ATALHOS_DO_INTERNO} /> : undefined}
         busca={ctx.perfil === "ADMIN" || ctx.perfil === "ADMIN_INTERNO" ? <CampoBusca /> : undefined}
         barra={shellDoCliente ? <BarraDoCliente unidades={shellDoCliente.unidades} /> : undefined}
+        navegacaoInferior={ctx.perfil === "ADMIN_EXTERNO" ? <NavegacaoCelularExterno naoLidas={naoLidas} /> : undefined}
+        acaoCelular={ctx.perfil === "ADMIN_EXTERNO" ? <BotaoSair classe="grid h-11 w-11 place-items-center rounded-controle text-ink hover:bg-papel lg:hidden" /> : undefined}
       >
         {children}
       </CascaPainel>

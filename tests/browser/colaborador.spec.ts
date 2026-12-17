@@ -46,6 +46,10 @@ test.beforeAll(async () => {
     expiraEm: new Date(Date.now() + 3_600_000),
   } });
   await db.atribuicao.create({ data: { usuarioId: externoId, entidadeTipo: "TAREFA", entidadeId: tarefaId } });
+  await db.notificacao.create({ data: {
+    usuarioId: externoId, evento: "ATRIBUICAO_RECEBIDA", titulo: "Tarefa atribuída",
+    mensagem: "Você recebeu uma tarefa de teste.", url: `/minhas-tarefas/${tarefaId}`, alvoTipo: "TAREFA", alvoId: tarefaId,
+  } });
   // Cliente do portal: vinculado ao cadastro do cliente.
   const clienteUsuario = await db.usuario.create({ data: { nome: "Marcos de Teste", email: emailCliente, perfil: "CLIENTE", clienteId } });
   clienteUsuarioId = clienteUsuario.id;
@@ -164,17 +168,37 @@ test("colaborador externo vê a tela própria de tarefas e ela cabe no celular",
   await expect(page.getByRole("region", { name: "Para fazer" })).toBeVisible();
   await expect(page.getByRole("link", { name: new RegExp(`Tarefa colaborador ${sufixo}`) })).toBeVisible();
   expect(await semRolagemLateral(page)).toBe(true);
+  const barra = page.getByRole("navigation", { name: "Menu do colaborador externo" });
+  await expect(barra).toBeVisible();
+  await expect(barra).toHaveCSS("position", "fixed");
+  await expect(barra.getByRole("link")).toHaveCount(4);
+  await expect(barra.getByRole("link", { name: "Tarefas", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("button", { name: "Abrir menu" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Sair", exact: true })).toBeVisible();
+  const avisos = barra.getByRole("link", { name: /Avisos/ });
+  await expect(avisos.getByLabel("1 aviso não lido")).toBeVisible();
+  await avisos.click();
+  await expect(page.getByRole("heading", { name: "Avisos", level: 1 })).toBeVisible();
+  await expect(avisos).toHaveAttribute("aria-current", "page");
+  await barra.getByRole("link", { name: "Instruções", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Instruções de uso", level: 1 })).toBeVisible();
+  await expect(barra.getByRole("link", { name: "Instruções", exact: true })).toHaveAttribute("aria-current", "page");
+  await barra.getByRole("link", { name: "Tarefas", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Olá, Carlos", level: 1 })).toBeVisible();
   // Abrir a tarefa continua levando ao detalhe de sempre.
   await page.getByRole("link", { name: new RegExp(`Tarefa colaborador ${sufixo}`) }).click();
   await expect(page.getByRole("heading", { name: `Tarefa colaborador ${sufixo}`, level: 1 })).toBeVisible();
+  await expect(barra.getByRole("link", { name: "Tarefas", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("group", { name: "Prazo e envio" })).toContainText("Prazo 05/01/2030");
   // O externo não tem projetos, clientes nem agenda: a URL direta é negada e ele volta às tarefas.
   for (const rota of ["/meus-projetos", "/meus-clientes", "/minha-agenda", "/busca"]) {
     await page.goto(rota);
     await expect(page).toHaveURL(/\/minhas-tarefas/);
   }
   // Perfil: dados, senha e o que a pessoa acessa; o botão de senha só habilita com os requisitos atendidos.
-  await page.goto("/meu-perfil");
+  await barra.getByRole("link", { name: "Perfil", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Meu perfil", level: 1 })).toBeVisible();
+  await expect(barra.getByRole("link", { name: "Perfil", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("heading", { name: "O que você acessa", level: 2 })).toBeVisible();
   await expect(page.getByRole("button", { name: "Alterar senha", exact: true })).toBeDisabled();
   const salvarDados = page.getByRole("button", { name: "Salvar alterações" });
@@ -213,6 +237,9 @@ test("colaborador externo vê a tela própria de tarefas e ela cabe no celular",
   await page.getByLabel("Confirmar nova senha").fill("Diferente123");
   await expect(page.getByRole("button", { name: "Alterar senha", exact: true })).toBeDisabled();
   expect(await semRolagemLateral(page)).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(barra).toBeHidden();
+  await expect(page.getByRole("complementary", { name: "Menu principal" })).toBeVisible();
 });
 
 test("cliente abre o painel do portal e ele cabe no celular", async ({ page }) => {

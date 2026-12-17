@@ -16,6 +16,8 @@ export function CascaPainel({
   acoes,
   busca,
   barra,
+  navegacaoInferior,
+  acaoCelular,
   children,
 }: {
   navegacao: ReactNode;
@@ -29,6 +31,8 @@ export function CascaPainel({
    * busca e das ações, no celular e no desktop.
    */
   barra?: ReactNode;
+  navegacaoInferior?: ReactNode;
+  acaoCelular?: ReactNode;
   children: ReactNode;
 }) {
   const [aberto, setAberto] = useState(false);
@@ -60,7 +64,7 @@ export function CascaPainel({
       <aside
         id="menu-painel"
         aria-label="Menu principal"
-        className={`fixed inset-y-0 left-0 z-30 flex w-[272px] flex-col bg-tinta transition-transform duration-200 lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:w-auto lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-30 flex w-[272px] flex-col bg-tinta transition-transform duration-200 lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:w-auto lg:translate-x-0 ${navegacaoInferior ? "max-lg:hidden" : ""} ${
           aberto ? "translate-x-0" : "-translate-x-full max-lg:invisible"
         }`}
       >
@@ -74,7 +78,7 @@ export function CascaPainel({
 
       <div className="flex min-w-0 flex-col">
         <header className={`sticky top-0 z-10 flex h-16 items-center gap-4 border-b border-linha bg-branco px-4 sm:px-8 ${acoes || busca || barra ? "" : "lg:hidden"}`}>
-          <button
+          {!navegacaoInferior && <button
             type="button"
             onClick={() => setAberto((atual) => !atual)}
             aria-expanded={aberto}
@@ -83,7 +87,7 @@ export function CascaPainel({
           >
             <span className="sr-only">Abrir menu</span>
             <IconeMenu />
-          </button>
+          </button>}
           {barra ? (
             <div className="flex min-w-0 flex-1 items-center gap-3">{barra}</div>
           ) : (
@@ -98,14 +102,16 @@ export function CascaPainel({
                 </Link>
               )}
               {acoes}
+              {acaoCelular}
             </>
           )}
         </header>
 
-        <main className="min-w-0 flex-1 overflow-x-hidden bg-papel px-4 pt-5 pb-12 sm:px-8 lg:pt-8 lg:pb-16">
+        <main className={`min-w-0 flex-1 overflow-x-hidden bg-papel px-4 pt-5 sm:px-8 lg:pt-8 lg:pb-16 ${navegacaoInferior ? "pb-[calc(5.5rem+env(safe-area-inset-bottom))]" : "pb-12"}`}>
           {/* Protótipos: `.content` tem 1280 px contando 32 px de margem de cada lado, ou seja, 1216 px úteis. */}
           <div className="max-w-[1216px]">{children}</div>
         </main>
+        {navegacaoInferior}
       </div>
     </div>
   );

@@ -234,6 +234,12 @@ dados de antes. O menu do externo tem Minhas tarefas, Avisos, Instruções e Meu
 nome do projeto de cada tarefa, mas não o cliente. O teste `tests/browser/colaborador.spec.ts` entra como externo, confere a saudação,
 o grupo e a ausência de rolagem lateral a 375 px.
 
+**Navegação no celular (17/12/2026).** A barra inferior do externo oferece **Tarefas, Avisos, Instruções e Perfil**.
+Avisos mostra a contagem de não lidos. A ação **Sair** fica no cabeçalho. A barra usa o limite de tela do menu existente e
+reserva espaço no rodapé para os botões da página. No desktop, a navegação continua na lateral.
+No detalhe do externo, o prazo e o selo de situação aparecem abaixo do título, com a quantidade exigida e a
+recorrência quando houver. A conferência continua usando o selo **Enviado em**.
+
 **Instruções de uso.** O externo abre [Instruções](instrucoes.md) pelo menu, com orientação para enviar comprovantes, atalhos para as seções,
 vídeo, modelos para baixar e os contatos dos coordenadores dos itens dele. Vídeo e modelos aparecem quando cadastrados.
 As mensagens com a Múltiplus seguem na etapa 4c da [análise da etapa 4](../analises/comprovantes-etapa4-instrucoes-foto-mensagens.md).

@@ -57,6 +57,12 @@ const ICONES_ROTA: Record<string, ReactNode> = {
       <path d="M4 6h.01M4 12h.01M4 18h.01" />
     </>
   ),
+  "/instrucoes": (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.5V14M12 17h.01" />
+    </>
+  ),
   clientes: (
     <>
       <path d="M3 21V8l6-4v17M9 21h12V10l-6-3" />

@@ -246,7 +246,7 @@ export function ToastNotifications({
   }, [adicionar, remover, usuarioId]);
 
   return (
-    <div className="pointer-events-none fixed right-4 z-50 flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-3 sm:right-6" style={{ bottom: "calc(1rem + env(safe-area-inset-bottom))" }}>
+    <div className={`pointer-events-none fixed right-4 z-50 flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-3 sm:right-6 lg:bottom-[calc(1rem+env(safe-area-inset-bottom))] ${perfil === "ADMIN_EXTERNO" ? "bottom-[calc(5rem+env(safe-area-inset-bottom))]" : "bottom-[calc(1rem+env(safe-area-inset-bottom))]"}`}>
       {toastsVisiveis(fila).map((toast) => (
         <ToastCard key={toast.id} toast={toast} perfil={perfil} aoFechar={remover} />
       ))}
