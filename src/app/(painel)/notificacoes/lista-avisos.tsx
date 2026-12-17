@@ -70,7 +70,7 @@ function NotaDoArquivamento() {
   return <p className="mt-3 text-xs text-faint">Avisos com mais de {JANELA_DOS_AVISOS_DIAS} dias deixam de aparecer aqui e continuam no histórico de cada registro.</p>;
 }
 
-export function ListaAvisos({ itens, filtrado }: { itens: ItemAviso[]; filtrado: boolean }) {
+export function ListaAvisos({ itens, filtrado, externo = false }: { itens: ItemAviso[]; filtrado: boolean; externo?: boolean }) {
   if (itens.length === 0) {
     return (
       <>
@@ -83,6 +83,13 @@ export function ListaAvisos({ itens, filtrado }: { itens: ItemAviso[]; filtrado:
     );
   }
 
+  const colunasDesktop = externo
+    ? "min-[901px]:grid-cols-[36px_minmax(0,1fr)_auto] min-[901px]:items-start"
+    : "sm:grid-cols-[36px_minmax(0,1fr)_auto] sm:items-start";
+  const colunaAcoes = externo
+    ? "col-start-2 min-[901px]:col-start-3 min-[901px]:justify-end"
+    : "col-span-full sm:col-span-1 sm:col-start-3 sm:justify-end";
+
   return (
     <>
     <div className="overflow-hidden rounded-cartao border border-linha bg-branco">
@@ -92,13 +99,17 @@ export function ListaAvisos({ itens, filtrado }: { itens: ItemAviso[]; filtrado:
           <ul>
             {doPeriodo.map((item) => {
               const estilo = item.resultado ? ESTILO_RESULTADO[item.resultado] : ESTILO_EVENTO[item.evento === "RESUMO_MENSAL" ? "PROJETO_CONCLUIDO" : item.evento];
+              const destino = item.url ? `/api/avisos/${item.id}/abrir` : null;
+              const classeTitulo = `break-words ${item.lida ? "font-medium text-cinza" : "font-semibold text-ink"}`;
               return (
-                <li key={item.id} className={`relative grid grid-cols-[36px_minmax(0,1fr)] gap-x-3.5 gap-y-2 border-t border-linha px-5 py-3.5 first:border-t-0 sm:grid-cols-[36px_minmax(0,1fr)_auto] sm:items-start ${item.lida ? "" : "bg-azul-cl/40"}`}>
+                <li key={item.id} className={`relative grid grid-cols-[36px_minmax(0,1fr)] gap-x-3.5 gap-y-2 border-t border-linha px-5 py-3.5 first:border-t-0 ${colunasDesktop} ${item.lida ? "" : "bg-azul-cl/40"}`}>
                   {!item.lida && <span role="img" aria-label="Não lido" className="absolute left-2 top-7 size-[7px] rounded-full bg-azul" />}
                   <span aria-hidden="true" className={`flex size-9 items-center justify-center rounded-cartao ${estilo.cores}`}>{estilo.icone}</span>
                   <div className="min-w-0">
-                    <p className={`break-words text-[13px] ${item.lida ? "text-cinza" : "font-semibold text-ink"}`}>{ROTULO_EVENTO[item.evento]}</p>
-                    <p className={`mt-0.5 break-words font-medium ${item.lida ? "text-cinza" : "text-ink"}`}>{item.titulo}</p>
+                    {!externo && <p className={`break-words text-[13px] ${item.lida ? "text-cinza" : "font-semibold text-ink"}`}>{ROTULO_EVENTO[item.evento]}</p>}
+                    {externo && destino
+                      ? <a href={destino} className={`block ${classeTitulo} hover:underline`}>{item.titulo}</a>
+                      : <p className={externo ? classeTitulo : `mt-0.5 break-words font-medium ${item.lida ? "text-cinza" : "text-ink"}`}>{item.titulo}</p>}
                     <p className="mt-0.5 break-words text-sm text-cinza">{mensagemSemMotivo(item.mensagem, item.motivo)}</p>
                     {item.motivo && <blockquote className="mt-1.5 break-words border-l-[3px] border-linha-forte pl-2.5 text-sm text-cinza">“{item.motivo}”</blockquote>}
                     {item.trecho && <p className="mt-1.5 break-words rounded-cartao bg-papel px-3 py-2 text-sm text-cinza">“{item.trecho}”</p>}
@@ -108,9 +119,9 @@ export function ListaAvisos({ itens, filtrado }: { itens: ItemAviso[]; filtrado:
                       <time dateTime={item.criadaEm.toISOString()} title={formatarDataHoraBrasilia(item.criadaEm)} className="tabular-nums">{quandoDoAviso(item.criadaEm)}</time>
                     </p>
                   </div>
-                  <div className="col-span-full flex flex-wrap items-center gap-1.5 sm:col-span-1 sm:col-start-3 sm:justify-end">
+                  <div className={`flex flex-wrap items-center gap-1.5 ${colunaAcoes}`}>
                     {/* Abrir passa pela rota que marca o aviso como lido e segue para o registro. Link comum: a rota responde com redirecionamento. */}
-                    {item.url && <a href={`/api/avisos/${item.id}/abrir`} className={botaoSecundarioPequeno}>{item.rotuloAcao ?? "Abrir registro"}</a>}
+                    {destino && <a href={destino} className={botaoSecundarioPequeno}>{item.rotuloAcao ?? "Abrir registro"}</a>}
                     {item.cobrar && <BotaoCobrar pequeno {...item.cobrar} />}
                     <form action={(item.lida ? marcarNotificacaoNaoLidaAction : marcarNotificacaoLidaAction).bind(null, item.id)}>
                       <button className={botaoDiscretoPequeno}>{item.lida ? "Marcar como não lido" : "Marcar como lido"}</button>

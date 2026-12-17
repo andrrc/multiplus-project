@@ -40,13 +40,13 @@ async function usuario(nome: string, perfil: ContextoUsuario["perfil"], clienteD
   return { usuarioId: id, perfil };
 }
 
-type DadosAviso = { evento?: "COBRANCA" | "NOVO_COMENTARIO" | "CONCLUSAO_SOLICITADA" | "ATRIBUICAO_RECEBIDA"; alvoTipo?: "PROJETO" | "TAREFA" | "SUBTAREFA" | null; alvoId?: string | null; entidadeId?: string | null; criadaEm?: Date; lida?: boolean; titulo?: string };
+type DadosAviso = { evento?: "COBRANCA" | "NOVO_COMENTARIO" | "CONCLUSAO_SOLICITADA" | "ATRIBUICAO_RECEBIDA" | "MENSAGEM_ITEM"; alvoTipo?: "PROJETO" | "TAREFA" | "SUBTAREFA" | null; alvoId?: string | null; entidadeId?: string | null; criadaEm?: Date; lida?: boolean; titulo?: string; url?: string };
 
 /** Grava um aviso direto na tabela, como o disparo grava (com a role dona), para montar a caixa de quem vai ler. */
 async function aviso(ctx: ContextoUsuario, dados: DadosAviso = {}) {
   return ownerDb.notificacao.create({ data: {
     usuarioId: ctx.usuarioId, evento: dados.evento ?? "COBRANCA", titulo: dados.titulo ?? "Aviso de teste", mensagem: "Mensagem de teste",
-    url: "/minhas-tarefas", entidadeId: dados.entidadeId ?? null, alvoTipo: dados.alvoTipo ?? null, alvoId: dados.alvoId ?? null,
+    url: dados.url ?? "/minhas-tarefas", entidadeId: dados.entidadeId ?? null, alvoTipo: dados.alvoTipo ?? null, alvoId: dados.alvoId ?? null,
     criadaEm: dados.criadaEm ?? new Date(), lida: dados.lida ?? false,
   } });
 }
@@ -282,7 +282,7 @@ describe("Ver comprovantes", () => {
     ownerDb.notificacao.create({ data: {
       usuarioId: ctx.usuarioId, evento: "CONCLUSAO_SOLICITADA", titulo: "Resposta", url: "/minhas-tarefas",
       mensagem: chave === "rejeitada" ? "Admin não confirmou a conclusão de tarefa X. Comentário: Falta a assinatura." : "Admin confirmou a conclusão de tarefa X.",
-      entidadeId: envioId, alvoTipo: "TAREFA", alvoId: tarefaDoPedido, dedupeKey: `solicitacao-conclusao:${envioId}:${chave}`,
+      entidadeId: envioId, alvoTipo: "TAREFA", alvoId: tarefaDoPedido, dedupeKey: `solicitacao-conclusao:${envioId}:${chave}:${ctx.usuarioId}`,
     } });
 
   it("a resposta rejeitada traz o resultado e o motivo, lido do pedido por quem pediu; a confirmada, só o resultado", async () => {
@@ -338,6 +338,26 @@ describe("abrir o aviso marca como lido", () => {
 
   it("id inexistente devolve nada", async () => {
     expect(await abrirNotificacao(interno, "00000000-0000-0000-0000-000000000000")).toBeNull();
+  });
+
+  it("abre a subtarefa do aviso antigo e preserva a âncora de uma conversa", async () => {
+    const alvo = { alvoTipo: "SUBTAREFA" as const, alvoId: subtarefaId };
+    const tarefa = `/minhas-tarefas/${tarefaId}`;
+    const foco = `${tarefa}?subtarefa=${subtarefaId}`;
+    const antigo = await aviso(externo, { ...alvo, url: tarefa });
+    const conversa = await aviso(externo, { ...alvo, evento: "MENSAGEM_ITEM", url: `${foco}#mensagens-${subtarefaId}` });
+
+    await expect(abrirNotificacao(externo, antigo.id)).resolves.toBe(`${foco}#subtarefa-${subtarefaId}`);
+    await expect(abrirNotificacao(externo, conversa.id)).resolves.toBe(`${foco}#mensagens-${subtarefaId}`);
+    expect((await caixa(externo)).every((item) => item.lida)).toBe(true);
+  });
+
+  it("não abre a subtarefa transferida, mesmo quando o externo continua com acesso à tarefa", async () => {
+    const transferida = await ownerDb.subtarefa.create({ data: { tarefaId, titulo: "Transferida", atribuidoAUsuarioId: interno.usuarioId } });
+    const antigo = await aviso(externo, { alvoTipo: "SUBTAREFA", alvoId: transferida.id, url: `/minhas-tarefas/${tarefaId}` });
+
+    await expect(abrirNotificacao(externo, antigo.id)).resolves.toBeNull();
+    expect((await unico(externo)).lida).toBe(true);
   });
 });
 

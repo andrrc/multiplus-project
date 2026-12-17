@@ -182,6 +182,33 @@ test("o externo envia o comprovante, o interno devolve com motivo e o externo v�
   await expect(paginaInterno.getByText("A plaqueta não aparece nos arquivos.").first()).toBeVisible();
   await contexto.close();
 
+  // ---- na caixa do externo, os resultados têm filtros distintos e abrir leva à subtarefa confirmada
+  await page.goto("/minhas-notificacoes");
+  const filtroAvisos = page.getByRole("combobox", { name: "Tipo de aviso" });
+  const avisoDevolvido = page.getByRole("listitem").filter({ hasText: "Conclusão não confirmada" });
+  const avisoConfirmado = page.getByRole("listitem").filter({ has: page.getByRole("link", { name: "Conclusão confirmada", exact: true }) });
+  await expect(avisoDevolvido.locator("blockquote")).toHaveText("“A plaqueta não aparece nos arquivos.”");
+  await expect(avisoDevolvido).not.toContainText("Comentário:");
+  await expect(avisoConfirmado).toBeVisible();
+  expect(await semRolagemLateral(page)).toBe(true);
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  expect((await avisoConfirmado.boundingBox())!.width).toBeLessThanOrEqual(760);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await aguardarHidratacao(filtroAvisos);
+  await filtroAvisos.selectOption({ label: "Devoluções para correção" });
+  await expect(avisoConfirmado).toHaveCount(0);
+  await expect(avisoDevolvido).toBeVisible();
+  await aguardarHidratacao(filtroAvisos);
+  await filtroAvisos.selectOption({ label: "Conclusões confirmadas" });
+  await expect(avisoDevolvido).toHaveCount(0);
+  await expect(avisoConfirmado.getByRole("img", { name: "Não lido" })).toBeVisible();
+  await avisoConfirmado.getByRole("link", { name: "Conclusão confirmada", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/minhas-tarefas/${tarefaId}\\?subtarefa=${subtarefaId}#subtarefa-${subtarefaId}$`));
+  await expect(page.locator(`#subtarefa-${subtarefaId}`)).toContainText(tituloDaSubtarefa);
+  await page.goto("/minhas-notificacoes");
+  await expect(avisoConfirmado.getByRole("button", { name: "Marcar como não lido" })).toBeVisible();
+
   // ---- o externo vê a devolução na lista e no item, com o motivo, e pode enviar de novo
   await page.goto("/minhas-tarefas");
   const devolvidas = page.getByRole("region", { name: "Devolvidas para correção" });

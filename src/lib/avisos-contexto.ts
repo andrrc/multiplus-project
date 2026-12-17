@@ -76,7 +76,8 @@ export type ResultadoDaConclusao = "confirmada" | "rejeitada";
 
 export function resultadoDaConclusao(evento: EventoNotificacao, dedupeKey: string | null | undefined): ResultadoDaConclusao | null {
   if (evento !== "CONCLUSAO_SOLICITADA" || !dedupeKey) return null;
-  const fim = /^solicitacao-conclusao:[^:]+:(aprovada|rejeitada)$/.exec(dedupeKey)?.[1];
+  // O disparo acrescenta o ID do destinatário. A chave sem esse sufixo também identifica a decisão.
+  const fim = /^solicitacao-conclusao:[^:]+:(aprovada|rejeitada)(?::[^:]+)?$/.exec(dedupeKey)?.[1];
   return fim === "aprovada" ? "confirmada" : fim === "rejeitada" ? "rejeitada" : null;
 }
 

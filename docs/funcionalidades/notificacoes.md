@@ -88,6 +88,8 @@ As caixas de notificações são apresentadas como **Avisos** no menu e no títu
     sem marcar nada.
 - Em telas estreitas, o texto do aviso e a data ocupam linhas próprias quando necessário.
 - O atalho "Preferências" abre Configurações para ADMIN e o quadro "Avisos que você recebe" em Meu perfil para os colaboradores.
+- **Caixa do colaborador externo (`02-avisos`, 17/12/2026).** O título e o botão "Abrir" levam ao mesmo destino e marcam o aviso como lido. A caixa tem até 760 px e as ações ficam abaixo do texto em telas estreitas. O filtro separa "Devoluções para correção" de "Conclusões confirmadas", incluindo conclusões sem comprovante. "Resultados de conclusão" reúne os dois e mantém o funcionamento dos links já filtrados.
+- A confirmação é verde e a devolução é vermelha, com o motivo em citação quando o pedido permite a leitura. O reconhecimento inclui decisões já gravadas com o destinatário na chave. No aviso de subtarefa, a caixa abre o item em foco, a conversa ou o pedido de prazo. Se o externo perdeu a atribuição à subtarefa, volta à caixa com o aviso marcado como lido.
 
 **Detalhes técnicos.**
 - **Rotas:** `/notificacoes` para ADMIN e `/minhas-notificacoes` para ADMIN_INTERNO e
@@ -99,7 +101,7 @@ As caixas de notificações são apresentadas como **Avisos** no menu e no títu
   `marcarNotificacaoLida` e `marcarTodasNotificacoesLidas`.
 - **Alvo do aviso:** as colunas `alvoTipo` (PROJETO, TAREFA ou SUBTAREFA) e `alvoId` guardam só o id do item (sem chave estrangeira); os disparos passam `alvo` em `DadosEvento`. Os avisos anteriores à 4b-2 ficam sem alvo e sem linha de contexto. A CHECK `notificacoes_alvo_completo` exige os dois ou nenhum.
 - **Contexto:** `anexarContexto` (em `src/lib/notificacoes.ts`) resolve subtarefa → tarefa → projeto → cliente em consultas em lote, na transação de quem lê; linha ausente é ignorada. Regras puras (janela, trecho, linha de contexto, rótulo do botão, resultado da conclusão pela `dedupeKey`, motivo fora da mensagem e destino seguro) em `src/lib/avisos-contexto.ts`; hora curta (`quandoDoAviso`) em `src/lib/avisos-agrupamento.ts`; tipos do filtro por perfil em `src/lib/avisos-filtro.ts`.
-- **Abrir:** `abrirNotificacao` (em `src/lib/notificacoes.ts`) lê e marca o aviso filtrando por `usuarioId`, na transação de quem abre; a rota `src/app/api/avisos/[id]/abrir/route.ts` responde 303 com `Location` relativo (sem sessão, `/login`).
+- `abrirNotificacao` lê e marca o aviso na transação da própria conta. Para o externo, um aviso de subtarefa usa o alvo gravado para verificar a atribuição e encontrar a tarefa atual sob RLS, mesmo se o endereço antigo apontava apenas à tarefa principal. A rota `src/app/api/avisos/[id]/abrir/route.ts` responde 303 com `Location` relativo. Sem sessão, envia ao login.
 
 ### N7. Toasts em tempo real
 

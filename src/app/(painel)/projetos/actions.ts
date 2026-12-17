@@ -33,6 +33,7 @@ import {
 import { criarComentario, destinatariosDoAvisoDeComentario, retirarComentarioDoPortal } from "@/lib/comentarios";
 import { dispararNotificacoesMencaoComentario, dispararEventoNotificacao, listarAdministradoresAtivos, listarClientesAtivosDoProjeto, listarInternosAtribuidosAoProjeto } from "@/lib/notificacoes";
 import type { AlvoDoAviso } from "@/lib/avisos-contexto";
+import { rotaDaSubtarefaNoAviso } from "@/lib/notificacoes-rotas";
 import { lerExigenciaDoComprovante } from "@/lib/comprovantes-arquivos";
 import { armazenarFotoExemplo } from "@/lib/storage";
 import { montarNumeroProposta } from "@/lib/numero-proposta";
@@ -592,7 +593,7 @@ async function avisarResultadoConclusao(
     mensagem: aprovada
       ? `${decisao.solicitacao.decididoPorNome ?? "A administração"} confirmou a conclusão de ${decisao.tipo === "TAREFA" ? "tarefa" : "subtarefa"} ${decisao.titulo}.`
       : `${decisao.solicitacao.decididoPorNome ?? "A administração"} não confirmou a conclusão de ${decisao.tipo === "TAREFA" ? "tarefa" : "subtarefa"} ${decisao.titulo}.${decisao.solicitacao.comentarioDecisao ? ` Comentário: ${decisao.solicitacao.comentarioDecisao}` : ""}`,
-    url: `/minhas-tarefas/${decisao.tarefaId}`,
+    url: decisao.tipo === "SUBTAREFA" ? rotaDaSubtarefaNoAviso(decisao.tarefaId, decisao.itemId, "/tarefas") : `/minhas-tarefas/${decisao.tarefaId}`,
     entidadeId: decisao.solicitacao.id,
     alvo: { tipo: decisao.tipo, id: decisao.itemId },
     dedupeKey: `solicitacao-conclusao:${decisao.solicitacao.id}:${aprovada ? "aprovada" : "rejeitada"}`,

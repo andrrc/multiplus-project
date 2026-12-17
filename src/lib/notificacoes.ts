@@ -4,7 +4,9 @@
 import { EventoNotificacao, Perfil, Prisma, type AlvoAviso, type Notificacao, type PreferenciaNotificacao } from "@prisma/client";
 import { enviarEmail } from "@/lib/email";
 import { renderTemplateMencaoComentario, renderTemplateNotificacao } from "@/lib/email-templates";
-import { rotaDoRegistroParaPerfil } from "@/lib/notificacoes-rotas";
+import { rotaDaSubtarefaNoAviso, rotaDoRegistroParaPerfil } from "@/lib/notificacoes-rotas";
+import { rotaDaConversa } from "@/lib/mensagens-item-regras";
+import { rotaPedidoPrazo } from "@/lib/pedidos-prazo";
 import {
   inicioDaJanelaDosAvisos, linhaDeContexto, cortarTrecho, perfilVeTrechoDoComentario, rotuloDoBotaoDoAviso, resultadoDaConclusao,
   type ResultadoDaConclusao,
@@ -270,9 +272,8 @@ export async function dispararNotificacaoAtribuicaoRecebida(usuarioId: string, e
       url = `${usuario.perfil === "ADMIN" ? "/tarefas" : "/minhas-tarefas"}/${entidadeId}`;
     } else {
       if (!("tarefaId" in registro)) return;
-      url = usuario.perfil === "ADMIN"
-        ? `/tarefas/${registro.tarefaId}?subtarefa=${entidadeId}#subtarefa-${entidadeId}`
-        : `/minhas-tarefas/${registro.tarefaId}`;
+      url = usuario.perfil === "ADMIN_INTERNO" ? `/minhas-tarefas/${registro.tarefaId}`
+        : rotaDaSubtarefaNoAviso(registro.tarefaId, entidadeId, usuario.perfil === "ADMIN" ? "/tarefas" : "/minhas-tarefas");
     }
     await dispararEventoNotificacao(EventoNotificacao.ATRIBUICAO_RECEBIDA, {
       titulo: `Nova atribuição: ${nome}`,
@@ -422,7 +423,7 @@ export async function dispararReguaDePrazo(hoje = new Date()) {
     ...subtarefas.filter((s) => s.prazo).map((s) => ({
       tipo: "SUBTAREFA" as const, id: s.id, tarefaId: s.tarefaId, nome: s.titulo, prazo: s.prazo as Date,
       antecedencia: s.tarefa.diasAntecedencia ?? regua.antecedenciaPadrao,
-      url: `/tarefas/${s.tarefaId}?subtarefa=${s.id}#subtarefa-${s.id}`,
+      url: rotaDaSubtarefaNoAviso(s.tarefaId, s.id, "/tarefas"),
       responsavel: responsavelComConta(s.atribuidoAUsuario, s.atribuidoA?.usuario),
     })),
   ];
@@ -713,17 +714,36 @@ async function anexarContexto(tx: Prisma.TransactionClient, perfil: Perfil, avis
 }
 
 /**
- * Abre um aviso próprio: marca como lido e devolve o endereço gravado nele. Aviso de outra conta, ou inexistente, não muda nada e
- * volta sem endereço (a rota manda para a caixa).
+ * Abre um aviso próprio e marca como lido. Para o externo, o alvo do aviso de subtarefa é conferido com a atribuição atual,
+ * inclusive quando um aviso antigo guardava só a rota da tarefa. Sem destino acessível, a rota volta à caixa.
  */
 export async function abrirNotificacao(ctx: ContextoUsuario, id: string): Promise<string | null> {
   return comContextoDeUsuario(ctx, async (tx) => {
-    const aviso = await tx.notificacao.findFirst({ where: { id, usuarioId: ctx.usuarioId }, select: { url: true, evento: true } });
+    const aviso = await tx.notificacao.findFirst({
+      where: { id, usuarioId: ctx.usuarioId },
+      select: { url: true, evento: true, alvoTipo: true, alvoId: true, entidadeId: true },
+    });
     if (!aviso) return null;
     await tx.notificacao.updateMany({ where: { id, usuarioId: ctx.usuarioId }, data: { lida: true } });
     if (aviso.evento === "ATRASO_NA_EQUIPE") {
       const [alvo] = await resolverAvisosDaEquipe(tx, [id]);
       return alvo ? rotaDoAvisoDaEquipe(alvo) : null;
+    }
+    if (ctx.perfil === "ADMIN_EXTERNO" && aviso.alvoTipo === "SUBTAREFA" && aviso.alvoId) {
+      const usuario = await tx.usuario.findUnique({ where: { id: ctx.usuarioId }, select: { pessoaEnvolvidaId: true } });
+      const subtarefa = await tx.subtarefa.findFirst({
+        where: {
+          id: aviso.alvoId, ativo: true, tarefa: { ativo: true, projeto: { ativo: true, cliente: { ativo: true } } },
+          OR: [{ atribuidoAUsuarioId: ctx.usuarioId }, ...(usuario?.pessoaEnvolvidaId ? [{ atribuidoAId: usuario.pessoaEnvolvidaId }] : [])],
+        },
+        select: { id: true, tarefaId: true },
+      });
+      if (!subtarefa) return null;
+      if (aviso.evento === "MENSAGEM_ITEM") return rotaDaConversa(ctx.perfil, subtarefa.tarefaId, subtarefa.id);
+      if (aviso.evento === "PEDIDO_PRAZO_RESPONDIDO" && aviso.entidadeId) {
+        return rotaPedidoPrazo(ctx.perfil, subtarefa.tarefaId, subtarefa.id, aviso.entidadeId);
+      }
+      return rotaDaSubtarefaNoAviso(subtarefa.tarefaId, subtarefa.id, "/minhas-tarefas");
     }
     return aviso.url;
   });

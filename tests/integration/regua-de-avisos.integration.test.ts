@@ -185,7 +185,7 @@ describe("prazo próximo: primeiro aviso e véspera", () => {
     ]);
     // O externo abre o item pela rota dele; a administração não recebe nada enquanto há responsável com conta.
     const [daSubtarefa] = await avisosDe(externo.usuarioId);
-    expect(daSubtarefa.url).toBe(`/minhas-tarefas/${tarefaId}`);
+    expect(daSubtarefa.url).toBe(`/minhas-tarefas/${tarefaId}?subtarefa=${subtarefaId}#subtarefa-${subtarefaId}`);
     expect(await avisosDe(admin.usuarioId)).toEqual([]);
   });
 

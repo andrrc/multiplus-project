@@ -8,6 +8,12 @@ const ROTAS_POR_PERFIL = {
   ],
 } as const;
 
+/** Abre a subtarefa em foco na tarefa a que pertence. */
+export function rotaDaSubtarefaNoAviso(tarefaId: string, subtarefaId: string, raiz: "/tarefas" | "/minhas-tarefas"): string {
+  const subtarefa = encodeURIComponent(subtarefaId);
+  return `${raiz}/${encodeURIComponent(tarefaId)}?subtarefa=${subtarefa}#subtarefa-${subtarefa}`;
+}
+
 /** Converte links internos para a rota equivalente que o destinatário pode acessar. */
 export function rotaDoRegistroParaPerfil(url: string | null | undefined, perfil: Perfil): string | null {
   // Links ausentes permanecem ausentes; não há destino padrão a inventar.
@@ -35,8 +41,8 @@ export function rotaDoRegistroParaPerfil(url: string | null | undefined, perfil:
   if (par) {
     // Mantém o restante do caminho ao trocar apenas o prefixo da rota.
     parsed.pathname = `${par[1]}${parsed.pathname.slice(par[0].length)}`;
-    // Um colaborador não pode abrir uma solicitação de conclusão que só a ADMIN administra.
-    if (perfil !== "ADMIN" && par[0] === "/tarefas" && parsed.searchParams.has("subtarefa")) {
+    // Mantém a navegação do interno. O externo tem uma página focada em sua própria subtarefa.
+    if (perfil === "ADMIN_INTERNO" && par[0] === "/tarefas" && parsed.searchParams.has("subtarefa")) {
       parsed.search = "";
       parsed.hash = "";
     }

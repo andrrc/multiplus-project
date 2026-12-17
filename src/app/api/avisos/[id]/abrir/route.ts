@@ -1,7 +1,7 @@
 /**
  * Abre um aviso da caixa: marca como lido e segue para o registro (protótipo `colaborador-interno/08-avisos`). Só o próprio
- * aviso é marcado (`abrirNotificacao` filtra pelo usuário da sessão); o destino é o endereço gravado no aviso, desde que seja
- * um caminho do sistema. Sem sessão, vai para o login.
+ * aviso é marcado (`abrirNotificacao` filtra pelo usuário da sessão). O destino resolvido precisa ser um caminho do sistema.
+ * Sem sessão, vai para o login.
  */
 import { NextResponse } from "next/server";
 import { destinoDoAviso } from "@/lib/avisos-contexto";

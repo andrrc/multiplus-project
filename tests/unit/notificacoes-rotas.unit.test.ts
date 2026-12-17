@@ -5,7 +5,9 @@ import { rotaDoRegistroParaPerfil } from "@/lib/notificacoes-rotas";
 describe("RF-022 — rota de notificação por perfil", () => {
   it("converte projeto, tarefa e subtarefa para as rotas equivalentes do colaborador", () => {
     expect(rotaDoRegistroParaPerfil("/projetos/p-1?aba=docs", "ADMIN_INTERNO")).toBe("/meus-projetos/p-1?aba=docs");
-    expect(rotaDoRegistroParaPerfil("/tarefas/t-1?subtarefa=s-1#subtarefa-s-1", "ADMIN_EXTERNO")).toBe("/minhas-tarefas/t-1");
+    expect(rotaDoRegistroParaPerfil("/tarefas/t-1?subtarefa=s-1#subtarefa-s-1", "ADMIN_EXTERNO")).toBe("/minhas-tarefas/t-1?subtarefa=s-1#subtarefa-s-1");
+    expect(rotaDoRegistroParaPerfil("/tarefas/t-1?subtarefa=s-1#mensagens-s-1", "ADMIN_EXTERNO")).toBe("/minhas-tarefas/t-1?subtarefa=s-1#mensagens-s-1");
+    expect(rotaDoRegistroParaPerfil("/tarefas/t-1?subtarefa=s-1#subtarefa-s-1", "ADMIN_INTERNO")).toBe("/minhas-tarefas/t-1");
   });
 
   it("leva o colaborador externo às tarefas quando o aviso aponta para projeto ou cliente", () => {

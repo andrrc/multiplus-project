@@ -20,6 +20,12 @@ describe("resultado do pedido de conclusão", () => {
     expect(resultadoDaConclusao("NOVO_COMENTARIO", "solicitacao-conclusao:abc:aprovada")).toBeNull();
   });
 
+  it("reconhece as decisões gravadas com o destinatário na chave", () => {
+    expect(resultadoDaConclusao("CONCLUSAO_SOLICITADA", "solicitacao-conclusao:pedido:aprovada:pessoa")).toBe("confirmada");
+    expect(resultadoDaConclusao("CONCLUSAO_SOLICITADA", "solicitacao-conclusao:pedido:rejeitada:pessoa")).toBe("rejeitada");
+    expect(resultadoDaConclusao("CONCLUSAO_SOLICITADA", "solicitacao-conclusao:pedido:pendente:pessoa")).toBeNull();
+  });
+
   it("o motivo sai do fim da mensagem só quando está lá", () => {
     const mensagem = "Talita não confirmou a conclusão de tarefa Laudo. Comentário: Falta a assinatura.";
     expect(mensagemSemMotivo(mensagem, "Falta a assinatura.")).toBe("Talita não confirmou a conclusão de tarefa Laudo.");
@@ -77,5 +83,18 @@ describe("tipos do filtro por perfil", () => {
     expect(tipo).toBe("");
     expect(visiveis).toHaveLength(1);
     expect(filtrarAvisos([item], { tipo: "NOVO_COMENTARIO" }, opcoes).tipo).toBe("NOVO_COMENTARIO");
+  });
+
+  it("separa devoluções e confirmações do externo, inclusive ao filtrar por não lidos", () => {
+    const confirmada = { evento: "CONCLUSAO_SOLICITADA", resultado: "confirmada", lida: false } as const;
+    const rejeitada = { evento: "CONCLUSAO_SOLICITADA", resultado: "rejeitada", lida: true } as const;
+    const outro = { evento: "COBRANCA", lida: false } as const;
+    const itens = [confirmada, rejeitada, outro];
+    const opcoes = opcoesTipoAviso("ADMIN_EXTERNO");
+    expect(filtrarAvisos(itens, { tipo: "CONCLUSAO_CONFIRMADA" }, opcoes).visiveis).toEqual([confirmada]);
+    expect(filtrarAvisos(itens, { tipo: "CONCLUSAO_DEVOLVIDA" }, opcoes).visiveis).toEqual([rejeitada]);
+    expect(filtrarAvisos(itens, { tipo: "CONCLUSAO_DEVOLVIDA", lidos: "nao" }, opcoes).visiveis).toEqual([]);
+    expect(filtrarAvisos(itens, { tipo: "CONCLUSAO_SOLICITADA" }, opcoes).visiveis).toEqual([confirmada, rejeitada]);
+    expect(filtrarAvisos(itens, { tipo: "CONCLUSAO_CONFIRMADA" }, opcoesTipoAviso("ADMIN_INTERNO")).visiveis).toEqual(itens);
   });
 });
