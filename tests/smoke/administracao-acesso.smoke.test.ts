@@ -40,7 +40,8 @@ import { atualizarPreferenciasNotificacao, listarAvisosQueVoceRecebe } from "@/l
 import { listarAcessosDaTarefaParaInterno } from "@/lib/acessos-tarefa-interno";
 import { buscarContatosDoClienteParaInterno } from "@/lib/contatos-cliente-interno";
 import { buscarResumoClienteDoInterno } from "@/lib/pendencias-clientes-interno";
-import { carregarTrabalhoDoInterno } from "@/lib/projetos-tarefas";
+import { carregarTrabalhoDoInterno, criarSubtarefa } from "@/lib/projetos-tarefas";
+import { listarItensDoExterno } from "@/lib/itens-do-externo";
 
 const emailMock = vi.mocked(enviarEmail);
 
@@ -69,6 +70,21 @@ async function criarAdmin(email: string) {
   });
   return { usuarioId: admin.id, perfil: "ADMIN" as const };
 }
+
+it("a equipe atribui uma subtarefa e o externo encontra o item na própria lista", async () => {
+  const admin = await criarAdmin("admin.lista-externo.smoke@teste.local");
+  const cliente = await ownerDb.cliente.create({ data: { razaoSocial: "Cliente de teste", segmento: "Teste", origemContato: "Teste" } });
+  const projeto = await ownerDb.projeto.create({ data: { clienteId: cliente.id, nome: "Projeto de teste" } });
+  const tarefa = await ownerDb.tarefa.create({ data: { projetoId: projeto.id, nome: "Inspeção" } });
+  const usuario = await ownerDb.usuario.create({ data: {
+    nome: "Colaborador externo", email: "externo.lista-externo.smoke@teste.local", perfil: "ADMIN_EXTERNO",
+    pessoaEnvolvida: { create: { nome: "Colaborador externo", clienteId: cliente.id, temAcesso: true } },
+  } });
+  const externo = { usuarioId: usuario.id, perfil: "ADMIN_EXTERNO" as const };
+  const criada = await criarSubtarefa(admin, { tarefaId: tarefa.id, titulo: "Fotos do reservatório", atribuidoAUsuarioId: usuario.id });
+  expect(await listarItensDoExterno(externo)).toMatchObject([{ id: criada.id, tipo: "SUBTAREFA", nome: "Fotos do reservatório" }]);
+  await expect(criarSubtarefa(externo, { tarefaId: tarefa.id, titulo: "Outra etapa" })).rejects.toThrow("Você não tem permissão para criar subtarefas nesta tarefa.");
+});
 
 it("a preferência salva pela administração aparece no perfil do colaborador", async () => {
   const admin = await criarAdmin("preferencias.smoke@teste.local");

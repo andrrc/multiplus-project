@@ -1,47 +1,44 @@
-/** RF-037/RN-004 — comprova que o colaborador responsável só cria subtarefas em tarefa atribuída e que a RLS bloqueia a criação em tarefa sem vínculo. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { StatusSubtarefa } from "@prisma/client";
+import { comecarSubtarefa } from "@/lib/comecar-subtarefa";
 import { criarSubtarefa, criarTarefa } from "@/lib/projetos-tarefas";
-import { ownerDb, limparFixtures, fecharConexoes } from "./setup/helpers";
+import { comoUsuario, fecharConexoes, limparFixtures, ownerDb, type ContextoUsuario } from "./setup/helpers";
 
-const admin = { usuarioId: "", perfil: "ADMIN" as const };
-const responsavel = { usuarioId: "", perfil: "ADMIN_EXTERNO" as const };
-const outroColaborador = { usuarioId: "", perfil: "ADMIN_EXTERNO" as const };
-let projetoId: string;
-let tarefaPermitidaId: string;
-let tarefaSemPermissaoId: string;
+const admin: ContextoUsuario = { usuarioId: "", perfil: "ADMIN" };
+const interno: ContextoUsuario = { usuarioId: "", perfil: "ADMIN_INTERNO" };
+const internoDeFora: ContextoUsuario = { usuarioId: "", perfil: "ADMIN_INTERNO" };
+const externo: ContextoUsuario = { usuarioId: "", perfil: "ADMIN_EXTERNO" };
+const prestador: ContextoUsuario = { usuarioId: "", perfil: "ADMIN_EXTERNO" };
+let tarefaDoExterno: string;
+let tarefaDoPrestador: string;
+let tarefaDoInternoDeFora: string;
+let subtarefaLegada: string;
 
 beforeAll(async () => {
   await limparFixtures();
-  const cliente = await ownerDb.cliente.create({
-    data: { razaoSocial: "Cliente permissão subtarefas", cnpj: "44444444000100", segmento: "Industrial", origemContato: "Teste" },
-  });
-  const projeto = await ownerDb.projeto.create({ data: { clienteId: cliente.id, nome: "Projeto permissão subtarefas" } });
-  projetoId = projeto.id;
-
-  const [usuarioAdmin, usuarioResponsavel, usuarioOutro] = await Promise.all([
-    ownerDb.usuario.create({ data: { nome: "Talita", email: "talita.permissao-subtarefa@teste.local", perfil: "ADMIN" } }),
-    // Externos da empresa do projeto (Fase 4, empresa antes do perfil): só assim recebem itens novos.
-    ownerDb.usuario.create({ data: { nome: "Colaborador responsável", email: "responsavel.permissao-subtarefa@teste.local", perfil: "ADMIN_EXTERNO", pessoaEnvolvida: { create: { clienteId: cliente.id, nome: "Colaborador responsável" } } } }),
-    ownerDb.usuario.create({ data: { nome: "Outro colaborador", email: "outro.permissao-subtarefa@teste.local", perfil: "ADMIN_EXTERNO", pessoaEnvolvida: { create: { clienteId: cliente.id, nome: "Outro colaborador" } } } }),
-  ]);
-  admin.usuarioId = usuarioAdmin.id;
-  responsavel.usuarioId = usuarioResponsavel.id;
-  outroColaborador.usuarioId = usuarioOutro.id;
-
-  const prazo = new Date("2026-12-31T12:00:00.000Z");
-  const tarefaPermitida = await criarTarefa(admin, {
-    projetoId, nome: "Tarefa com permissão", prazo,
-    responsavelUsuarioId: responsavel.usuarioId,
-    colaboradorPodeCriarSubtarefas: true,
-  });
-  tarefaPermitidaId = tarefaPermitida.id;
-  const tarefaSemPermissao = await criarTarefa(admin, {
-    projetoId, nome: "Tarefa sem permissão", prazo,
-    responsavelUsuarioId: responsavel.usuarioId,
-    colaboradorPodeCriarSubtarefas: false,
-  });
-  tarefaSemPermissaoId = tarefaSemPermissao.id;
+  const cliente = await ownerDb.cliente.create({ data: { razaoSocial: "Cliente das subtarefas", segmento: "Industrial", origemContato: "Teste" } });
+  const projeto = await ownerDb.projeto.create({ data: { clienteId: cliente.id, nome: "Projeto das subtarefas" } });
+  const laboratorio = await ownerDb.prestador.create({ data: { nome: "Laboratório das subtarefas" } });
+  for (const [conta, nome] of [[admin, "Talita"], [interno, "Rui interno"], [internoDeFora, "Interno de fora"], [externo, "Externo cliente"], [prestador, "Externo prestador"]] as const) {
+    const usuario = await ownerDb.usuario.create({ data: {
+      nome, email: `${nome.replaceAll(" ", "-").toLowerCase()}.permissao-subtarefa@teste.local`, perfil: conta.perfil,
+      ...(conta === externo && { pessoaEnvolvida: { create: { clienteId: cliente.id, nome, temAcesso: true } } }),
+      ...(conta === prestador && { prestador: { connect: { id: laboratorio.id } } }),
+    } });
+    conta.usuarioId = usuario.id;
+  }
+  await ownerDb.atribuicao.create({ data: { entidadeTipo: "PROJETO", entidadeId: projeto.id, usuarioId: interno.usuarioId } });
+  const criarTarefaLegada = async (nome: string, conta: ContextoUsuario) => {
+    const tarefa = await criarTarefa(admin, { projetoId: projeto.id, nome, prazo: new Date("2030-12-31T00:00:00Z"), responsavelUsuarioId: conta.usuarioId });
+    await ownerDb.tarefa.update({ where: { id: tarefa.id }, data: { colaboradorPodeCriarSubtarefas: true } });
+    return tarefa.id;
+  };
+  tarefaDoExterno = await criarTarefaLegada("Tarefa do externo", externo);
+  tarefaDoPrestador = await criarTarefaLegada("Tarefa do prestador", prestador);
+  tarefaDoInternoDeFora = await criarTarefaLegada("Tarefa do interno sem atribuição", internoDeFora);
+  subtarefaLegada = (await ownerDb.subtarefa.create({ data: {
+    tarefaId: tarefaDoExterno, titulo: "Subtarefa criada antes da mudança", criadoPorId: externo.usuarioId,
+    atribuidoAUsuarioId: externo.usuarioId, status: "A_INICIAR",
+  } })).id;
 });
 
 afterAll(async () => {
@@ -49,52 +46,33 @@ afterAll(async () => {
   await fecharConexoes();
 });
 
-describe("permissão e auditoria de subtarefas criadas por colaboradores", () => {
-  it("registra administradora, data e hora ao criar a tarefa e persiste a permissão escolhida", async () => {
-    const tarefa = await ownerDb.tarefa.findUniqueOrThrow({ where: { id: tarefaPermitidaId } });
-    expect(tarefa.colaboradorPodeCriarSubtarefas).toBe(true);
-    expect(tarefa.criadoPorId).toBe(admin.usuarioId);
-    expect(tarefa.criadoPorNome).toBe("Talita");
-    expect(tarefa.criadoEm).toBeInstanceOf(Date);
+describe("permissão de criar subtarefas", () => {
+  it("recusa no servidor e no banco o externo de cliente e o de prestador mesmo com a opção antiga habilitada", async () => {
+    for (const [conta, tarefaId] of [[externo, tarefaDoExterno], [prestador, tarefaDoPrestador]] as const) {
+      const dados = { tarefaId, titulo: "Criação recusada", atribuidoAUsuarioId: conta.usuarioId };
+      await expect(criarSubtarefa(conta, dados)).rejects.toThrow("Você não tem permissão para criar subtarefas nesta tarefa.");
+      await expect(comoUsuario(conta, (tx) => tx.subtarefa.create({ data: { ...dados, criadoPorId: conta.usuarioId } })))
+        .rejects.toThrow(/row-level security/i);
+    }
   });
 
-  it("permite ao responsável criar uma subtarefa e registra o colaborador e o horário", async () => {
-    const criadaEmAntes = new Date();
-    const subtarefa = await criarSubtarefa(responsavel, {
-      tarefaId: tarefaPermitidaId,
-      titulo: "Etapa criada pelo colaborador",
+  it("permite criação com autoria para administração e interno do projeto e recusa o interno de fora", async () => {
+    const criacaoAdmin = await criarSubtarefa(admin, { tarefaId: tarefaDoExterno, titulo: "Criada pela administração", atribuidoAUsuarioId: externo.usuarioId });
+    expect(criacaoAdmin).toMatchObject({ criadoPorId: admin.usuarioId, criadoPorNome: "Talita" });
+    const criacaoInterno = await criarSubtarefa(interno, { tarefaId: tarefaDoExterno, titulo: "Criada pelo interno", status: "CANCELADO" });
+    expect(criacaoInterno).toMatchObject({
+      criadoPorId: interno.usuarioId, criadoPorNome: "Rui interno", atribuidoAUsuarioId: interno.usuarioId, status: "A_INICIAR",
     });
-    const salva = await ownerDb.subtarefa.findUniqueOrThrow({ where: { id: subtarefa.id } });
-
-    expect(salva.atribuidoAUsuarioId).toBe(responsavel.usuarioId);
-    expect(salva.criadoPorId).toBe(responsavel.usuarioId);
-    expect(salva.criadoPorNome).toBe("Colaborador responsável");
-    expect(salva.criadoEm.getTime()).toBeGreaterThanOrEqual(criadaEmAntes.getTime() - 1000);
+    const fora = { tarefaId: tarefaDoInternoDeFora, titulo: "Criação fora do projeto", atribuidoAUsuarioId: internoDeFora.usuarioId };
+    await expect(criarSubtarefa(internoDeFora, fora)).rejects.toThrow("Você não tem permissão para criar subtarefas nesta tarefa.");
+    await expect(comoUsuario(internoDeFora, (tx) => tx.subtarefa.create({ data: { ...fora, criadoPorId: internoDeFora.usuarioId } })))
+      .rejects.toThrow(/row-level security/i);
   });
 
-  it("ignora responsável e status enviados pelo colaborador e nasce A iniciar (Fase 7)", async () => {
-    const subtarefa = await criarSubtarefa(responsavel, {
-      tarefaId: tarefaPermitidaId,
-      titulo: "Subtarefa com dados forjados",
-      atribuidoAUsuarioId: outroColaborador.usuarioId,
-      status: StatusSubtarefa.CANCELADO,
+  it("preserva a autoria e permite começar uma subtarefa criada pelo próprio externo antes da mudança", async () => {
+    await comecarSubtarefa(externo, subtarefaLegada);
+    expect(await ownerDb.subtarefa.findUniqueOrThrow({ where: { id: subtarefaLegada } })).toMatchObject({
+      atribuidoAUsuarioId: externo.usuarioId, criadoPorId: externo.usuarioId, status: "EM_ANDAMENTO",
     });
-    const salva = await ownerDb.subtarefa.findUniqueOrThrow({ where: { id: subtarefa.id } });
-    expect(salva.atribuidoAUsuarioId).toBe(responsavel.usuarioId);
-    expect(salva.status).toBe(StatusSubtarefa.A_INICIAR);
-  });
-
-  it("nega a criação quando a administradora não habilitou a permissão", async () => {
-    await expect(criarSubtarefa(responsavel, {
-      tarefaId: tarefaSemPermissaoId,
-      titulo: "Não deve ser criada",
-    })).rejects.toThrow("Você não tem permissão para criar subtarefas nesta tarefa.");
-  });
-
-  it("nega a criação a outro colaborador mesmo com a permissão habilitada", async () => {
-    await expect(criarSubtarefa(outroColaborador, {
-      tarefaId: tarefaPermitidaId,
-      titulo: "Não deve ser criada por outro colaborador",
-    })).rejects.toThrow("Você não tem permissão para criar subtarefas nesta tarefa.");
   });
 });

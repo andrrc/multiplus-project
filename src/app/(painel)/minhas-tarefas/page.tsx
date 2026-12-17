@@ -3,7 +3,8 @@
  */
 import { auth } from "@/server/auth";
 import { exigirAcessoARota } from "@/server/auth/contexto";
-import { carregarTrabalhoDoInterno, listarSubtarefasAtribuidas, listarTarefasAtribuidas } from "@/lib/projetos-tarefas";
+import { carregarTrabalhoDoInterno, listarSubtarefasAtribuidas } from "@/lib/projetos-tarefas";
+import { listarItensDoExterno } from "@/lib/itens-do-externo";
 import { rotulosDaEspera } from "@/lib/aguardando-outras-pessoas";
 import { concluirSubtarefaFormAction, concluirTarefaFormAction } from "@/app/(painel)/projetos/actions";
 import { acaoDaLinha, interpretarAba, interpretarTipoLista, ROTULOS_STATUS_LISTA as status } from "@/lib/minhas-tarefas-lista";
@@ -100,10 +101,9 @@ export default async function MinhasTarefasPage({ searchParams }: { searchParams
   const parametros = await searchParams;
   const { situacao: situacaoParametro, busca: buscaParametro, cliente, projeto, aguardando, tipo: tipoParametro } = parametros;
 
-  // O colaborador externo tem uma tela própria, pensada para o celular; os dados são os mesmos.
   if (ctx.perfil === "ADMIN_EXTERNO") {
-    const [tarefasExterno, limitesExterno, sessao] = await Promise.all([listarTarefasAtribuidas(ctx), buscarLimitesSemaforo(ctx), auth()]);
-    return <TelaTarefasExterno nome={sessao?.user?.name ?? ""} tarefas={tarefasExterno} limites={limitesExterno} />;
+    const [itens, limitesExterno, sessao] = await Promise.all([listarItensDoExterno(ctx), buscarLimitesSemaforo(ctx), auth()]);
+    return <TelaTarefasExterno nome={sessao?.user?.name ?? ""} itens={itens} limites={limitesExterno} />;
   }
 
   const interno = ctx.perfil === "ADMIN_INTERNO";

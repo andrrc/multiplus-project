@@ -23,6 +23,7 @@ function texto(form: FormData, campo: string) {
 function atualizarTelas(tarefaId: string) {
   revalidatePath(`/tarefas/${tarefaId}`);
   revalidatePath(`/minhas-tarefas/${tarefaId}`);
+  revalidatePath("/minhas-tarefas");
   revalidatePath("/painel");
   revalidatePath("/agenda");
 }

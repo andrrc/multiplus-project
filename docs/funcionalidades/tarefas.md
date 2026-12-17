@@ -512,18 +512,19 @@ O botão **Exportar PDF** (Minhas tarefas, Meus projetos e a página do projeto)
   contagens do último sucesso.
 - **Situação atual:** código pronto; ativação manual do cron na VPS pendente.
 
-### T10. Permitir que o responsável crie subtarefas
+### T10. Criação de subtarefas pela equipe
 
-**Como funciona.** Ao criar a tarefa, a Administradora pode permitir que o responsável
-crie subtarefas. A subtarefa criada pelo colaborador fica atribuída a ele mesmo, com
-registro de quem criou e quando.
+**Como funciona.** Desde 17/12/2026, a administração e o colaborador interno atribuído
+ao projeto criam subtarefas conforme as permissões de cada perfil. O externo pode tratar a
+necessidade pelas mensagens do item quando a conversa estiver disponível. As subtarefas
+criadas antes da mudança preservam sua autoria, seu histórico e seu responsável.
 
 **Detalhes técnicos.**
-- **Campo:** `colaboradorPodeCriarSubtarefas`.
-- **Regra:** está em `criarSubtarefa`.
-- **Teste:** `colaborador-cria-subtarefas.integration.test.ts`, que cobre a permissão
-  concedida, a permissão negada e outro colaborador. O colaborador cria pela rota
-  `/minhas-tarefas/[id]/subtarefas/nova`.
+- **Regra:** `criarSubtarefa`, política `subtarefas_insert` e as guardas das rotas.
+- **Campo legado:** os valores de `colaboradorPodeCriarSubtarefas` ficam nos registros existentes.
+- **Teste:** `colaborador-cria-subtarefas.integration.test.ts` cobre a criação pela equipe,
+  o bloqueio de externos com a opção antiga e o início de uma subtarefa criada antes da mudança.
+  [Análise aprovada](../analises/externo-permissao-criar-subtarefas.md)
 
 ---
 

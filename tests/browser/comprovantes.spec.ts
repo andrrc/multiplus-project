@@ -86,7 +86,7 @@ test("o externo envia o comprovante, o interno devolve com motivo e o externo v�
   await aguardarHidratacao(entrarExterno);
   await entrarExterno.click();
   await expect(page.getByRole("heading", { name: "Olá, Carlos", level: 1 })).toBeVisible();
-  const cartao = page.getByRole("link", { name: new RegExp(nomeTarefa) });
+  const cartao = page.getByRole("link", { name: new RegExp(`^${nomeTarefa}`) });
   await expect(cartao).toContainText("2 fotos ou arquivos");
   await cartao.click();
 
@@ -188,7 +188,7 @@ test("o externo envia o comprovante, o interno devolve com motivo e o externo v�
   await expect(devolvidas).toContainText(nomeTarefa);
   await expect(devolvidas).toContainText("A plaqueta não aparece nos arquivos.");
   expect(await semRolagemLateral(page)).toBe(true);
-  await devolvidas.getByRole("link", { name: new RegExp(nomeTarefa) }).click();
+  await devolvidas.getByRole("link", { name: new RegExp(`^${nomeTarefa}`) }).click();
   await expect(page.getByRole("heading", { name: "Enviar comprovante", level: 2 })).toBeVisible();
   await expect(page.getByText("Devolvido para correção:").first()).toBeVisible();
   await expect(page.getByText("0 de 2 arquivos exigidos")).toBeVisible();

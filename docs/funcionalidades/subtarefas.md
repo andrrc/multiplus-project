@@ -17,7 +17,7 @@ inicial dela ao entrar no sistema.
 
 | Ação | ADMIN | ADMIN_INTERNO | ADMIN_EXTERNO | CLIENTE |
 |---|---|---|---|---|
-| Criar subtarefa | Sim | Só na tarefa em que é responsável, se a Administradora permitiu | Idem | Não |
+| Criar subtarefa | Sim | Em qualquer tarefa aberta dos projetos atribuídos | Não | Não |
 | Editar, trocar o responsável, cancelar ou reabrir | Sim | Não | Não | Não |
 | Começar (de "A iniciar" para "Em andamento") | Qualquer uma (pelo seletor de situação) | As próprias e as dos projetos atribuídos a ele | Só as próprias | Não |
 | Solicitar conclusão | Qualquer uma (confirma diretamente) | Só as próprias | Só as próprias | Não |
@@ -63,22 +63,20 @@ pessoa (RN-004).
   etiquetas.
 - **Responsável:** alguém da "Equipe Múltiplus" ou uma das "Pessoas envolvidas" do
   cliente.
-- **Criação pelo colaborador:** quando o colaborador cria a subtarefa (ver T10 em
-  `tarefas.md`), ele próprio fica como responsável e o status inicial é A iniciar;
-  o formulário não permite escolher responsável ou status.
+- **Criação pelo interno:** nos projetos atribuídos, ele escolhe o responsável
+  entre as opções do projeto. A subtarefa nasce A iniciar.
 - **Auditoria:** fica registrado quem criou e quando.
 
 **Detalhes técnicos.**
-- **Rotas:** ADMIN usa `/tarefas/[id]/subtarefas/nova`; colaborador autorizado usa
+- **Rotas:** ADMIN usa `/tarefas/[id]/subtarefas/nova`. O interno autorizado usa
   `/minhas-tarefas/[id]/subtarefas/nova`. Edição fica em
   `/tarefas/[id]/subtarefas/[subtarefaId]/editar`.
 - **Funções:** `criarSubtarefa` e `atualizarSubtarefa`, em `src/lib/projetos-tarefas.ts`.
 - **Responsável:** `validarResponsavelSubtarefa` exige **exatamente um** responsável. Ele
   pode ser uma pessoa ativa do cliente da tarefa ou um usuário ativo da equipe.
-- A rota administrativa `/tarefas/[id]/subtarefas/nova` é exclusiva do `ADMIN`; o
-  colaborador autorizado usa `/minhas-tarefas/[id]/subtarefas/nova`. A função
-  `criarSubtarefa` define servidor-side o colaborador como responsável e inicia a
-  subtarefa em `A_INICIAR`, mesmo se a requisição tentar enviar outros valores.
+- A função `criarSubtarefa` confere o perfil e o alcance no projeto. A política
+  `subtarefas_insert` aplica o mesmo escopo para criação. A autorização antiga do
+  colaborador externo deixou de valer em 17/12/2026. [Análise aprovada](../analises/externo-permissao-criar-subtarefas.md)
 - **Testes:**
   - `projetos-tarefas-a4.integration.test.ts`: "Administrador cria subtarefa…" e
     "recusa responsável de subtarefa ausente ou que não pertence ao cliente";

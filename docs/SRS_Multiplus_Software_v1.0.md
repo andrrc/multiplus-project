@@ -409,6 +409,12 @@ avisos automáticos de prazo.
 | **Critério de aceite**  | Dado um Colaborador Externo autorizado à Tarefa Y, quando solicitar sua conclusão, então o status deve permanecer inalterado até ADMIN confirmar ou rejeitar; somente após confirmação a tarefa fica concluída |
 | **User Story vinculada** | —                                                                                                                                                                |
 
+**Tarefas e subtarefas do colaborador externo (17/12/2026).** A lista apresenta cada tarefa ou
+subtarefa própria com o prazo, a situação e a abertura daquele item. O servidor confere a
+responsabilidade atual ao abrir uma subtarefa. A administração e o colaborador interno
+atribuído ao projeto podem criar subtarefas. O externo continua trabalhando nas subtarefas
+já atribuídas a ele, inclusive as que criou antes da mudança. [Análise da lista](analises/externo-subtarefas-minhas-tarefas.md) · [Análise da permissão](analises/externo-permissao-criar-subtarefas.md)
+
 #### RF-020 — Restrição de dados sensíveis para Colaborador Interno e Externo
 
 | Campo                          | Valor                                                                                                                                                         |

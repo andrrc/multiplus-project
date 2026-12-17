@@ -1,6 +1,6 @@
 # Permissão do colaborador externo para criar subtarefas
 
-**17/12/2026 · Aguardando aprovação.**
+**17/12/2026 · Aprovada e implementada.**
 
 O protótipo diz que o externo nunca cria subtarefas. Hoje, a administração pode habilitar **Permitir que o colaborador responsável crie subtarefas** na criação de uma tarefa. Se o externo é o responsável direto e a opção está habilitada, ele pode usar **Nova subtarefa** no detalhe. A nova subtarefa nasce **A iniciar** e fica atribuída à própria conta. A rota, a função de domínio e a política de inserção do banco dão suporte a esse fluxo. A permissão vigente está registrada no SRS e no módulo de subtarefas. [Especificação do protótipo](../../telas-novas/sistema-gestao-multiplus-colaborador-externo/00-especificacao-colaborador-externo.md) · [Matriz atual do módulo](../funcionalidades/subtarefas.md)
 

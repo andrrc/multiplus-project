@@ -17,6 +17,10 @@ const PRAZO = new Date("2035-01-05T00:00:00.000Z");
 let clienteId: string | undefined;
 let tarefaId = "";
 let subtarefaId = "";
+let tarefaDeContextoId = "";
+let subtarefaAvulsaId = "";
+let subtarefaAlheiaId = "";
+const prazoVencido = new Date("2020-01-06T00:00:00.000Z");
 
 const nome = (texto: string) => `${texto} ${sufixo}`;
 const hash = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -26,12 +30,24 @@ test.beforeAll(async () => {
   const projetoId = (await db.projeto.create({ data: { clienteId, nome: nome("Projeto A iniciar"), status: "EM_ANDAMENTO" } })).id;
   const pessoa = await db.pessoaEnvolvida.create({ data: { clienteId, nome: "Externo que começa", temAcesso: true } });
   const externo = await db.usuario.create({ data: { nome: "Externo que começa", perfil: "ADMIN_EXTERNO", email: `externo-${sufixo}@teste.local`, pessoaEnvolvidaId: pessoa.id } });
-  tarefaId = (await db.tarefa.create({ data: { projetoId, nome: nome("Tarefa com subtarefa nova"), prazo: PRAZO, status: "EM_ANDAMENTO", responsavelUsuarioId: externo.id } })).id;
-  subtarefaId = (await db.subtarefa.create({ data: { tarefaId, titulo: nome("Medir a vazão"), prazo: PRAZO, atribuidoAUsuarioId: externo.id } })).id;
+  tarefaId = (await db.tarefa.create({ data: {
+    projetoId, nome: nome("Tarefa com subtarefa nova"), prazo: PRAZO, status: "EM_ANDAMENTO", responsavelUsuarioId: externo.id,
+    colaboradorPodeCriarSubtarefas: true,
+  } })).id;
+  subtarefaId = (await db.subtarefa.create({ data: {
+    tarefaId, titulo: nome("Medir a vazão"), prazo: PRAZO, atribuidoAUsuarioId: externo.id, criadoPorId: externo.id,
+  } })).id;
+  tarefaDeContextoId = (await db.tarefa.create({ data: { projetoId, nome: nome("Inspeção geral"), prazo: PRAZO, status: "EM_ANDAMENTO" } })).id;
+  subtarefaAvulsaId = (await db.subtarefa.create({ data: {
+    tarefaId: tarefaDeContextoId, titulo: nome("Fotografar o reservatório"), prazo: prazoVencido, atribuidoAId: pessoa.id,
+    comprovanteExigido: true, comprovanteQuantidade: 2, comprovanteInstrucoes: ["Mostrar a identificação do reservatório"],
+  } })).id;
+  subtarefaAlheiaId = (await db.subtarefa.create({ data: { tarefaId: tarefaDeContextoId, titulo: nome("Inspeção da equipe") } })).id;
   await db.tokenAcesso.create({ data: { usuarioId: externo.id, tipo: "DEFINIR_SENHA", tokenHash: hash(tokenExterno), expiraEm: new Date(Date.now() + 3_600_000) } });
 });
 
 test.afterAll(async () => {
+  await db.tarefa.deleteMany({ where: { id: { in: [tarefaId, tarefaDeContextoId] } } });
   if (clienteId) await db.cliente.deleteMany({ where: { id: clienteId } });
   await db.usuario.deleteMany({ where: { email: { contains: sufixo } } });
   await db.$disconnect();
@@ -52,15 +68,41 @@ test("o externo começa a subtarefa pelo celular e ela passa a Em andamento", as
   expect((await db.subtarefa.findUniqueOrThrow({ where: { id: subtarefaId } })).status).toBe("A_INICIAR");
   await entrar(page, tokenExterno);
 
+  const lista = page.getByRole("region", { name: "Para fazer" });
+  const avulsa = lista.getByRole("link", { name: new RegExp(nome("Fotografar o reservatório")) });
+  await expect(avulsa).toContainText("06/01/2020");
+  await expect(avulsa).toContainText(/Atrasado/);
+  await expect(avulsa).toContainText("2 fotos ou arquivos");
+  await expect(page.getByLabel("Resumo das tarefas")).toContainText("1 atrasada");
+  await expect(lista.locator(`a[href="/minhas-tarefas/${tarefaDeContextoId}"]`)).toHaveCount(0);
+  await expect(lista.getByRole("link", { name: /Medir a vazão/ })).toHaveCount(1);
+  await avulsa.click();
+  await expect(page).toHaveURL(`/minhas-tarefas/${tarefaDeContextoId}?subtarefa=${subtarefaAvulsaId}#subtarefa-${subtarefaAvulsaId}`);
+  await expect(page.getByRole("heading", { level: 1, name: nome("Fotografar o reservatório") })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Prazo e envio" })).toContainText("06/01/2020");
+  await expect(page.getByText("Mostrar a identificação do reservatório")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Mensagens com a Múltiplus" })).toBeVisible();
+  await expect(page.getByText(nome("Inspeção da equipe"))).toHaveCount(0);
+  for (const url of [
+    `/minhas-tarefas/${tarefaDeContextoId}?subtarefa=${subtarefaAlheiaId}`,
+    `/minhas-tarefas/${tarefaId}?subtarefa=${subtarefaAvulsaId}`,
+  ]) {
+    expect((await page.goto(url))?.status()).toBe(404);
+  }
+
+  await page.goto(`/minhas-tarefas/${tarefaId}`);
+  await expect(page.getByRole("link", { name: /Nova subtarefa/ })).toHaveCount(0);
+  expect((await page.goto(`/minhas-tarefas/${tarefaId}/subtarefas/nova`))?.status()).toBe(404);
   await page.goto(`/minhas-tarefas/${tarefaId}?subtarefa=${subtarefaId}`);
   const item = page.locator(`#subtarefa-${subtarefaId}`);
-  await expect(item.locator("summary")).toContainText("A iniciar");
+  const prazoEEnvio = item.getByRole("group", { name: "Prazo e envio" });
+  await expect(prazoEEnvio).toContainText("A iniciar");
   const comecar = item.getByRole("button", { name: "Começar" });
   await aguardarHidratacao(comecar);
   expect(await semRolagemLateral(page)).toBe(true);
   await comecar.click();
 
-  await expect(item.locator("summary")).toContainText("Em andamento");
+  await expect(prazoEEnvio).toContainText("Em andamento");
   await expect(item.getByRole("button", { name: "Começar" })).toHaveCount(0);
   expect((await db.subtarefa.findUniqueOrThrow({ where: { id: subtarefaId } })).status).toBe("EM_ANDAMENTO");
   expect(await semRolagemLateral(page)).toBe(true);

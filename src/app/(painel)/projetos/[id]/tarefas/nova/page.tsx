@@ -27,10 +27,6 @@ export default async function NovaTarefaPage({ params }: { params: Promise<{ id:
         <Campo label="Nome da tarefa" obrigatorio><input name="nome" required className={inputClass} placeholder="Ex.: Protocolar renovação" /></Campo>
         <Campo label="Descrição"><textarea name="descricao" rows={4} className={inputClass} /></Campo>
         <Campo label="Responsável"><select name="responsavelId" className={inputClass}><option value="">Sem responsável</option>{pessoas.map(p => <option key={p.id} value={p.id}>{p.nome}{p.temAcesso ? " · acesso ativo" : ""}</option>)}</select></Campo>
-        <label className="flex items-start gap-3 rounded-controle border border-linha bg-branco p-4 text-[14px]">
-          <input type="checkbox" name="colaboradorPodeCriarSubtarefas" className="mt-1 accent-verde" />
-          <span><strong className="font-semibold">Permitir que o colaborador responsável crie subtarefas</strong><span className="mt-1 block text-[13px] text-cinza">A permissão vale somente para o colaborador atribuído diretamente a esta tarefa.</span></span>
-        </label>
       </SecaoNumerada>
       <SecaoNumerada numero="02" titulo="Acompanhamento">
         <div className="grid gap-4 sm:grid-cols-2">

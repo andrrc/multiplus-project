@@ -211,7 +211,6 @@ export async function criarTarefaAction(formData: FormData) {
     diasAntecedencia: texto(formData, "diasAntecedencia") ? Number(texto(formData, "diasAntecedencia")) : null,
     status: statusTarefa(texto(formData, "status")),
     horaVisitaMinutos: horaVisitaDoFormulario(formData.get("horaVisita")),
-    colaboradorPodeCriarSubtarefas: formData.get("colaboradorPodeCriarSubtarefas") === "on",
     ...camposComprovante,
     ...fotoDeExemplo,
   });
@@ -414,6 +413,7 @@ export async function atualizarSubtarefaAction(subtarefaId: string, formData: Fo
   }
   revalidatePath(`/tarefas/${subtarefa.tarefaId}`);
   revalidatePath(`/minhas-tarefas/${subtarefa.tarefaId}`);
+  revalidatePath("/minhas-tarefas");
   revalidatePath("/subtarefas");
   return subtarefa;
 }
@@ -432,6 +432,8 @@ export async function atualizarResponsavelSubtarefaFormAction(subtarefaId: strin
   const dados = responsavelSubtarefa(texto(formData, "responsavelId"));
   const subtarefa = await atualizarResponsavelSubtarefa(ctx, subtarefaId, dados.atribuidoAId, dados.atribuidoAUsuarioId);
   revalidatePath(`/tarefas/${subtarefa.tarefaId}`);
+  revalidatePath(`/minhas-tarefas/${subtarefa.tarefaId}`);
+  revalidatePath("/minhas-tarefas");
 }
 
 export async function adicionarDocumentoOperacionalAction(projetoId: string, formData: FormData) {
@@ -688,5 +690,6 @@ export async function excluirTarefaAction(id: string): Promise<void> {
 export async function definirAtivoSubtarefaAction(id: string, ativo: boolean) {
   const ctx = await obterContexto();
   const resultado = await desativarOuReativar(ctx, "subtarefa", id, ativo);
+  revalidatePath("/minhas-tarefas");
   return resultado;
 }

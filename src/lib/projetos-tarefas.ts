@@ -60,7 +60,6 @@ export type DadosTarefa = {
   diasAntecedencia?: number | null;
   status?: StatusTarefa;
   horaVisitaMinutos?: number | null;
-  colaboradorPodeCriarSubtarefas?: boolean;
   /** Comprovante exigido (só a administração define): quantidade e lista "o que enviar". `undefined` preserva o valor. */
   comprovanteExigido?: boolean;
   comprovanteQuantidade?: number | null;
@@ -1175,15 +1174,18 @@ export async function carregarTrabalhoDoInterno(ctx: ContextoUsuario) {
 }
 
 /** Busca detalhe da tarefa e calcula capacidades específicas do colaborador atual. */
-export async function buscarTarefaParaColaborador(ctx: ContextoUsuario, tarefaId: string, { incluirResumoInterno = false } = {}) {
+export async function buscarTarefaParaColaborador(ctx: ContextoUsuario, tarefaId: string, {
+  incluirResumoInterno = false, subtarefaDoExterno,
+}: { incluirResumoInterno?: boolean; subtarefaDoExterno?: string } = {}) {
   if (ctx.perfil !== "ADMIN_INTERNO" && ctx.perfil !== "ADMIN_EXTERNO") throw new Error("Visão exclusiva de colaboradores.");
+  const focoDoExterno = ctx.perfil === "ADMIN_EXTERNO" && subtarefaDoExterno !== undefined;
   return comContextoDeUsuario(ctx, async (tx) => {
     const [usuario, tarefa] = await Promise.all([
       tx.usuario.findUnique({ where: { id: ctx.usuarioId }, select: { nome: true, pessoaEnvolvidaId: true } }),
       tx.tarefa.findFirst({
-      where: { id: tarefaId, ativo: true },
+      where: { id: tarefaId, ativo: true, ...(focoDoExterno && { projeto: { ativo: true } }) },
       select: {
-        id: true, numeroLocal: true, projetoId: true, nome: true, descricao: true, prazo: true, status: true, periodicidade: true, responsavelId: true, responsavelUsuarioId: true, colaboradorPodeCriarSubtarefas: true, criadoEm: true, criadoPorNome: true,
+        id: true, numeroLocal: true, projetoId: true, nome: true, descricao: true, prazo: true, status: true, periodicidade: true, responsavelId: true, responsavelUsuarioId: true, criadoEm: true, criadoPorNome: true,
         horaVisitaMinutos: ctx.perfil === "ADMIN_INTERNO",
         comprovanteExigido: true, comprovanteQuantidade: true, comprovanteInstrucoes: true, comprovanteExemploChave: true,
         ativo: true, prazoOriginal: true, diaSemana: true, serieId: true, serieEncerradaEm: true, diasAntecedencia: true,
@@ -1192,7 +1194,7 @@ export async function buscarTarefaParaColaborador(ctx: ContextoUsuario, tarefaId
         // Documentos de apoio da tarefa; a RLS de documentos decide o que o colaborador lê.
         documentos: { where: { ativo: true }, select: { id: true, nome: true, link: true }, orderBy: { criadoEm: "asc" } },
         subtarefas: {
-          where: { ativo: true },
+          where: { ativo: true, ...(focoDoExterno && { id: subtarefaDoExterno }) },
           select: {
             id: true, numeroLocal: true, titulo: true, descricao: true, prazo: true, status: true, etiquetas: true,
             comprovanteExigido: true, comprovanteQuantidade: true, comprovanteInstrucoes: true, comprovanteExemploChave: true,
@@ -1208,6 +1210,10 @@ export async function buscarTarefaParaColaborador(ctx: ContextoUsuario, tarefaId
     ]);
     // Retorna null sem distinguir inexistência de falta de acesso ao registro.
     if (!tarefa) return null;
+    const minhaSubtarefa = (subtarefa: { atribuidoAUsuarioId: string | null; atribuidoAId: string | null }) =>
+      subtarefa.atribuidoAUsuarioId === ctx.usuarioId
+      || (usuario?.pessoaEnvolvidaId != null && subtarefa.atribuidoAId === usuario.pessoaEnvolvidaId);
+    if (focoDoExterno && !tarefa.subtarefas.some(minhaSubtarefa)) return null;
 
     const atribuicoes = await tx.atribuicao.findMany({
       where: { usuarioId: ctx.usuarioId, OR: [{ entidadeTipo: "PROJETO", entidadeId: tarefa.projetoId }, { entidadeTipo: "TAREFA", entidadeId: tarefa.id }] },
@@ -1268,10 +1274,7 @@ export async function buscarTarefaParaColaborador(ctx: ContextoUsuario, tarefaId
       responsaveisDoResumo: incluirResumoInterno && ctx.perfil === "ADMIN_INTERNO"
         ? montarResponsaveis(ctx.usuarioId, contasPorItem.get(`TAREFA:${tarefa.id}`) ?? contaDaSessao, tarefa.responsavel)
         : [],
-      // O interno do projeto cria em qualquer tarefa aberta; o externo, só na dele e com a liberação da administração.
-      podeCriarSubtarefas: ctx.perfil === "ADMIN_INTERNO"
-        ? atribuicoes.some((a) => a.entidadeTipo === "PROJETO") && tarefa.status !== StatusTarefa.CONCLUIDO && tarefa.status !== StatusTarefa.CANCELADO
-        : tarefa.colaboradorPodeCriarSubtarefas && responsavelDiretoDaTarefa,
+      podeCriarSubtarefas: internoDoProjeto && tarefa.status !== StatusTarefa.CONCLUIDO && tarefa.status !== StatusTarefa.CANCELADO,
       solicitacaoConclusao: solicitacaoTarefa,
       enviosDaTarefa: envios.filter((envio) => envio.tarefaId === tarefa.id),
       rascunhosDaTarefa: rascunhos.filter((arquivo) => arquivo.tarefaId === tarefa.id),
@@ -1286,8 +1289,7 @@ export async function buscarTarefaParaColaborador(ctx: ContextoUsuario, tarefaId
         rascunhos: rascunhos.filter((arquivo) => arquivo.subtarefaId === subtarefa.id),
         situacaoEnvio: situacaoDoEnvio(subtarefa, envios.find((envio) => envio.subtarefaId === subtarefa.id) ?? null),
         emConferenciaDesde: emConferenciaDesde(envios.filter((envio) => envio.subtarefaId === subtarefa.id)),
-        responsavelDaSessao: subtarefa.atribuidoAUsuarioId === ctx.usuarioId
-          || (usuario?.pessoaEnvolvidaId != null && subtarefa.atribuidoAId === usuario.pessoaEnvolvidaId),
+        responsavelDaSessao: minhaSubtarefa(subtarefa),
       })),
     };
   });
@@ -1624,7 +1626,6 @@ export async function criarTarefa(ctx: ContextoUsuario, dados: DadosTarefa) {
         horaVisitaMinutos: dados.horaVisitaMinutos,
         responsavelId: dados.responsavelId ?? null,
         responsavelUsuarioId: dados.responsavelUsuarioId ?? null,
-        colaboradorPodeCriarSubtarefas: dados.colaboradorPodeCriarSubtarefas ?? false,
         ...camposDoComprovante(dados),
         ...campoDaFotoDeExemplo(dados),
         criadoPorId: ctx.usuarioId,
@@ -1733,12 +1734,14 @@ export async function atualizarStatusTarefa(ctx: ContextoUsuario, tarefaId: stri
   return comContextoDeUsuario(ctx, (tx) => tx.tarefa.update({ where: { id: tarefaId }, data: { status } }));
 }
 
-/** Cria subtarefa, aplicando regras diferentes para ADMIN e colaborador responsável. */
+/** Cria subtarefa pela administração ou pelo interno com acesso de escrita no projeto. */
 export async function criarSubtarefa(ctx: ContextoUsuario, dados: DadosSubtarefa) {
+  if (ctx.perfil === "ADMIN_EXTERNO") throw new Error("Você não tem permissão para criar subtarefas nesta tarefa.");
+  if (ctx.perfil !== "ADMIN" && ctx.perfil !== "ADMIN_INTERNO") throw new Error("Ação não disponível para este perfil.");
   const ehAdministrador = ctx.perfil === "ADMIN";
   if (dados.prazo && Number.isNaN(dados.prazo.getTime())) throw new Error("Informe um prazo válido para a subtarefa.");
   const subtarefa = await comContextoDeUsuario(ctx, async (tx) => {
-    let responsavelId = dados.atribuidoAId;
+    const responsavelId = dados.atribuidoAId;
     let responsavelUsuarioId = dados.atribuidoAUsuarioId;
     if (ctx.perfil === "ADMIN_INTERNO") {
       // Interno do projeto (Fase 3b): cria em qualquer tarefa aberta dos projetos dele, sem a liberação por tarefa, e escolhe o
@@ -1749,19 +1752,6 @@ export async function criarSubtarefa(ctx: ContextoUsuario, dados: DadosSubtarefa
       if (tarefa.status === StatusTarefa.CONCLUIDO || tarefa.status === StatusTarefa.CANCELADO) throw new Error("Não é possível criar subtarefa em tarefa concluída ou cancelada.");
       if (!responsavelId && !responsavelUsuarioId) responsavelUsuarioId = ctx.usuarioId;
       await exigirResponsavelDoProjeto(tx, tarefa.projetoId, responsavelUsuarioId ?? null, responsavelId ?? null);
-    } else if (!ehAdministrador) {
-      // Colaboradores só podem criar subtarefas se a configuração da tarefa e o vínculo permitirem.
-      if (ctx.perfil !== "ADMIN_EXTERNO") throw new Error("Ação não disponível para este perfil.");
-      const [usuario, tarefa] = await Promise.all([
-        tx.usuario.findUnique({ where: { id: ctx.usuarioId }, select: { pessoaEnvolvidaId: true } }),
-        tx.tarefa.findFirst({ where: { id: dados.tarefaId, ativo: true }, select: { colaboradorPodeCriarSubtarefas: true, responsavelId: true, responsavelUsuarioId: true } }),
-      ]);
-      const ehResponsavel = tarefa?.responsavelUsuarioId === ctx.usuarioId
-        || (!!usuario?.pessoaEnvolvidaId && tarefa?.responsavelId === usuario.pessoaEnvolvidaId);
-      if (!tarefa?.colaboradorPodeCriarSubtarefas || !ehResponsavel) throw new Error("Você não tem permissão para criar subtarefas nesta tarefa.");
-      // A autoria do colaborador define a responsabilidade; ele não escolhe outra pessoa.
-      responsavelId = null;
-      responsavelUsuarioId = ctx.usuarioId;
     }
     // Normaliza e cria etiquetas no mesmo contexto transacional da subtarefa.
     const etiquetas = await salvarEtiquetasSubtarefa(tx, dados.etiquetas ?? [], dados.novasEtiquetas ?? []);

@@ -51,24 +51,103 @@ const dataHora = (v: Date) => formatarDataHoraBrasilia(v);
 const plural = (n: number, singular: string, pluralTexto: string) => `${n} ${n === 1 ? singular : pluralTexto}`;
 const statusDoInterno = STATUS_INTERMEDIARIOS_DO_INTERNO.map((valor) => ({ valor, label: ROTULOS_STATUS_LISTA[valor] ?? valor }));
 
+type SubtarefaDoDetalhe = NonNullable<Awaited<ReturnType<typeof buscarTarefaParaColaborador>>>["subtarefas"][number];
+
+function AcoesDaSubtarefa({ s, usuarioId, interno, internoDoProjeto, tarefaAberta }: {
+  s: SubtarefaDoDetalhe;
+  usuarioId: string;
+  interno: boolean;
+  internoDoProjeto: boolean;
+  tarefaAberta: boolean;
+}) {
+  const podeComecar = podeComecarSubtarefa({ ativo: true, status: s.status }, !tarefaAberta) && (s.responsavelDaSessao || internoDoProjeto);
+  const pedido = s.solicitacaoConclusao;
+  const ultimoEnvio = s.envios[0];
+  return (
+    <>
+      {podeComecar && (
+        <form action={comecarSubtarefaAction.bind(null, s.id)} className="mt-3"><button className={botaoPrimarioPequeno}>Começar</button></form>
+      )}
+      {subtarefaAberta(s.status) && s.responsavelDaSessao && (pedido
+        ? (pedido.solicitadoPorId === usuarioId
+          ? <form action={cancelarSolicitacaoConclusaoFormAction.bind(null, pedido.id)} className="mt-3"><p className="text-[13px] text-ambar">Sua solicitação aguarda confirmação.</p><button className={`mt-2 ${botaoSecundarioPequeno}`}>Retirar solicitação</button></form>
+          : <p className="mt-3 text-[13px] text-ambar">Pedido de {pedido.solicitadoPorNome} aguarda confirmação.</p>)
+        : s.comprovanteExigido
+          ? <div className="mt-4 rounded-cartao border border-linha bg-branco p-4">
+              <EnviarComprovante
+                tipo="SUBTAREFA"
+                itemId={s.id}
+                quantidade={s.comprovanteQuantidade ?? 1}
+                instrucoes={s.comprovanteInstrucoes}
+                fotoExemploUrl={s.comprovanteExemploChave ? `/api/comprovantes/exemplo/subtarefa/${s.id}` : null}
+                rascunhosIniciais={s.rascunhos}
+                acaoEnviar={concluirSubtarefaFormAction.bind(null, s.id)}
+                motivoDevolucao={s.situacaoEnvio === "devolvida" && (interno || ultimoEnvio?.solicitadoPorId === usuarioId) ? ultimoEnvio?.comentarioDecisao ?? null : null}
+              />
+            </div>
+          : interno
+            ? <div className="mt-3"><BotaoConcluir titulo={s.titulo} concluir={concluirSubtarefaFormAction.bind(null, s.id)} variante="detalhe"
+                apoio={{ tipo: "SUBTAREFA", itemId: s.id }} /></div>
+            : <form action={concluirSubtarefaFormAction.bind(null, s.id)} className="mt-3"><button className={botaoPrimarioPequeno}>Solicitar conclusão</button></form>)}
+    </>
+  );
+}
+
 export default async function MinhaTarefaDetalhePage({ params, searchParams }: {
-  params: Promise<{ id: string }>; searchParams: Promise<{ subtarefa?: string; linha?: string; limite?: string }>;
+  params: Promise<{ id: string }>; searchParams: Promise<{ subtarefa?: string | string[]; linha?: string; limite?: string }>;
 }) {
   const ctx = await exigirAcessoARota("/minhas-tarefas");
-  const { id } = await params;
+  const [{ id }, { subtarefa, linha, limite }] = await Promise.all([params, searchParams]);
   const interno = ctx.perfil === "ADMIN_INTERNO";
-  const [t, limites] = await Promise.all([buscarTarefaParaColaborador(ctx, id, { incluirResumoInterno: interno }), buscarLimitesSemaforo(ctx)]);
+  if (!interno && Array.isArray(subtarefa)) notFound();
+  const subtarefaSelecionada = typeof subtarefa === "string" ? subtarefa : undefined;
+  const [t, limites] = await Promise.all([
+    buscarTarefaParaColaborador(ctx, id, { incluirResumoInterno: interno, subtarefaDoExterno: subtarefaSelecionada }),
+    buscarLimitesSemaforo(ctx),
+  ]);
   if (!t) notFound();
+  const tarefaAberta = t.status !== "CONCLUIDO" && t.status !== "CANCELADO";
+  if (!interno && subtarefaSelecionada !== undefined) {
+    const s = t.subtarefas.find((s) => s.id === subtarefaSelecionada && s.responsavelDaSessao);
+    if (!s) notFound();
+    const [pedidosPrazo, mensagens] = await Promise.all([carregarPedidosPrazo(ctx, id, [s.id]), carregarMensagens(ctx, id, [s.id])]);
+    const alvo = { tipo: "SUBTAREFA" as const, id: s.id };
+    return (
+      <div className="mx-auto w-full max-w-[760px]">
+        <Trilha itens={[{ rotulo: "Minhas tarefas", href: "/minhas-tarefas" }, { rotulo: t.projeto.nome }]} />
+        <section id={`subtarefa-${s.id}`} className="scroll-mt-24">
+          <h1 className="break-words text-[26px]">{s.titulo}</h1>
+          <p className="mt-1 break-words text-sm text-cinza">Subtarefa de {t.nome} · {t.projeto.cliente.razaoSocial}</p>
+          <div role="group" aria-label="Prazo e envio" className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13.5px] text-cinza">
+            {s.prazo && <span className="tabular-nums">Prazo <time dateTime={s.prazo.toISOString().slice(0, 10)}>{data(s.prazo)}</time></span>}
+            <IndicadorSemaforoProjeto prazo={s.prazo} status={s.status} limites={limites} emConferenciaDesde={s.emConferenciaDesde} />
+            <StatusPonto status={s.status}>{status[s.status]}</StatusPonto>
+            {subtarefaAberta(s.status) && s.comprovanteExigido && <span>{descricaoDaExigencia(s.comprovanteQuantidade ?? 1)}</span>}
+          </div>
+          {s.descricao && <p className="mt-4 whitespace-pre-wrap break-words text-sm text-cinza">{s.descricao}</p>}
+          <AcoesDaSubtarefa s={s} usuarioId={ctx.usuarioId} interno={false} internoDoProjeto={false} tarefaAberta={tarefaAberta} />
+          <div className="mt-4 empty:hidden">
+            <CartaoPedidosPrazo tarefaId={id} alvo={alvo} prazoVigente={s.prazo}
+              prazoDaTarefa={t.prazo} previsaoDoProjeto={pedidosPrazo.previsaoDoProjeto}
+              estado={pedidosPrazo.estados.get(s.id)} pedidos={pedidosPrazo.porItem.get(s.id) ?? []} podeDecidir={false} podeRetirar />
+          </div>
+          <div className="mt-4 empty:hidden">
+            <CartaoMensagens tarefaId={id} alvo={alvo} tituloDoItem={s.titulo} conversas={mensagens.get(s.id) ?? []} perfil={ctx.perfil} />
+          </div>
+          <EnviosComprovantes envios={s.envios.filter((envio) => envio.solicitadoPorId === ctx.usuarioId)} titulo="Envios da subtarefa" />
+        </section>
+      </div>
+    );
+  }
   // O colaborador externo não lê comentários (a conversa dele são as mensagens do item).
   const subtarefasComComentarios = ctx.perfil !== "ADMIN_EXTERNO" ? t.subtarefas.map((s) => s.id) : [];
-  const [catalogoEtiquetas, pedidosPrazo, mensagens, comentarios, acessos, { subtarefa: subtarefaSelecionada, linha, limite }] = await Promise.all([
+  const [catalogoEtiquetas, pedidosPrazo, mensagens, comentarios, acessos] = await Promise.all([
     listarEtiquetas(ctx), carregarPedidosPrazo(ctx, id, t.subtarefas.map((s) => s.id)),
     carregarMensagens(ctx, id, t.subtarefas.map((s) => s.id)), carregarComentariosDasSubtarefas(ctx, subtarefasComComentarios),
-    t.internoDoProjeto ? listarAcessosDaTarefaParaInterno(ctx, id) : Promise.resolve([]), searchParams,
+    t.internoDoProjeto ? listarAcessosDaTarefaParaInterno(ctx, id) : Promise.resolve([]),
   ]);
   const subtarefasSemResponsavel = t.subtarefas.filter(s => s.status !== StatusSubtarefa.CANCELADO && !s.atribuidoAId && !s.atribuidoAUsuarioId);
   const subtarefasConcluidas = t.subtarefas.filter(s => s.status === StatusSubtarefa.CONCLUIDO).length;
-  const tarefaAberta = t.status !== "CONCLUIDO" && t.status !== "CANCELADO";
   const podeSolicitar = t.podeConcluirTarefa && tarefaAberta;
   const solicitacao = t.solicitacaoConclusao;
   const caminho = `/minhas-tarefas/${id}`;
@@ -287,31 +366,7 @@ export default async function MinhaTarefaDetalhePage({ params, searchParams }: {
                 <div className="mt-3"><BotaoCobrar tarefaId={t.id} tipo="SUBTAREFA" itemId={s.id} pequeno /></div>
               )}
               <EtiquetasSubtarefa nomes={s.etiquetas} catalogo={catalogoEtiquetas} />
-              {/* Fase 7: o responsável (ou o interno do projeto) marca o início; enviar comprovante ou pedir a conclusão também começa. */}
-              {podeComecarSubtarefa({ ativo: true, status: s.status }, !tarefaAberta) && (s.responsavelDaSessao || t.internoDoProjeto) && (
-                <form action={comecarSubtarefaAction.bind(null, s.id)} className="mt-3"><button className={botaoPrimarioPequeno}>Começar</button></form>
-              )}
-              {subtarefaAberta(s.status) && s.responsavelDaSessao && (s.solicitacaoConclusao
-                ? (s.solicitacaoConclusao.solicitadoPorId === ctx.usuarioId
-                  ? <form action={cancelarSolicitacaoConclusaoFormAction.bind(null, s.solicitacaoConclusao.id)} className="mt-3"><p className="text-[13px] text-ambar">Seu pedido está aguardando confirmação da Talita.</p><button className={`mt-2 ${botaoSecundarioPequeno}`}>Retirar solicitação</button></form>
-                  : <p className="mt-3 text-[13px] text-ambar">Pedido de {s.solicitacaoConclusao.solicitadoPorNome} aguardando confirmação da Talita.</p>)
-                : s.comprovanteExigido
-                  ? <div className="mt-4 rounded-cartao border border-linha bg-branco p-4">
-                      <EnviarComprovante
-                        tipo="SUBTAREFA"
-                        itemId={s.id}
-                        quantidade={s.comprovanteQuantidade ?? 1}
-                        instrucoes={s.comprovanteInstrucoes}
-                        fotoExemploUrl={s.comprovanteExemploChave ? `/api/comprovantes/exemplo/subtarefa/${s.id}` : null}
-                        rascunhosIniciais={s.rascunhos}
-                        acaoEnviar={concluirSubtarefaFormAction.bind(null, s.id)}
-                        motivoDevolucao={s.situacaoEnvio === "devolvida" ? s.envios[0]?.comentarioDecisao ?? null : null}
-                      />
-                    </div>
-                  : interno
-                    ? <div className="mt-3"><BotaoConcluir titulo={s.titulo} concluir={concluirSubtarefaFormAction.bind(null, s.id)} variante="detalhe"
-                        apoio={{ tipo: "SUBTAREFA", itemId: s.id }} /></div>
-                    : <form action={concluirSubtarefaFormAction.bind(null, s.id)} className="mt-3"><button className={botaoPrimarioPequeno}>Solicitar conclusão</button></form>)}
+              <AcoesDaSubtarefa s={s} usuarioId={ctx.usuarioId} interno={interno} internoDoProjeto={t.internoDoProjeto} tarefaAberta={tarefaAberta} />
               <div className="mt-3 empty:hidden">
                 <CartaoPedidosPrazo tarefaId={id} alvo={{ tipo: "SUBTAREFA", id: s.id }} prazoVigente={s.prazo}
                   prazoDaTarefa={t.prazo} previsaoDoProjeto={pedidosPrazo.previsaoDoProjeto}
@@ -355,7 +410,6 @@ export default async function MinhaTarefaDetalhePage({ params, searchParams }: {
               { rotulo: "Periodicidade", valor: t.periodicidade ? periodicidadeCurta(t.periodicidade, baseDaSerie, t.diaSemana) : "Não recorrente" },
               { rotulo: "Aviso antecipado", valor: avisoAntecipado ?? "Sem aviso extra" },
               { rotulo: "Confirmação de conclusão", valor: "Obrigatória" },
-              { rotulo: "Responsável externo pode criar subtarefas", valor: t.colaboradorPodeCriarSubtarefas ? "Sim" : "Não" },
             ]} />
           </BlocoLateral>
           {acessos.length > 0 && (

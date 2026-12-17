@@ -113,8 +113,8 @@ Regras que valem para todas as fases (AGENTS.md): trabalhar na `staging`, um com
 | Pedido de prazo e impedimento | C | Etapa 3: quem decide, o que acontece com o prazo. |
 | Mensagens, página de Instruções, foto de exemplo | B/C | Etapa 4: mensagens restritas exigem análise de permissão. |
 | Barra inferior e prazo no topo do detalhe | **Feito em 17/12/2026** | Tarefas, Avisos, Instruções e Perfil ficam na barra inferior no celular. No detalhe do externo, o prazo, o selo, a exigência de comprovante e a recorrência ficam antes do formulário. |
-| Subtarefas na lista do externo | **Análise aguardando aprovação** | [Cartão por item](externo-subtarefas-minhas-tarefas.md) com prazo, estado, contagem e abertura direta da subtarefa própria. |
-| Permissão do externo para criar subtarefas | **Análise aguardando aprovação** | [Criação de subtarefas](externo-permissao-criar-subtarefas.md) propõe reservar a criação à administração e ao interno autorizado, preservando os registros existentes. |
+| Subtarefas na lista do externo | **Feito em 17/12/2026** | [Cartão por item](externo-subtarefas-minhas-tarefas.md) com prazo, estado, contagem e abertura direta da subtarefa própria. |
+| Permissão do externo para criar subtarefas | **Feito em 17/12/2026** | [Criação de subtarefas](externo-permissao-criar-subtarefas.md) reservada à administração e ao interno atribuído ao projeto. A regra vale no servidor e no banco e preserva os registros existentes. |
 
 ### Cliente (portal)
 

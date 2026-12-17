@@ -222,14 +222,16 @@ colaborador interno, abre as seis telas e confere que cabem em 1024 e 375 px.
 ### Tela de tarefas do colaborador externo
 
 **Como funciona.** Quem entra como colaborador externo vê, em Minhas tarefas, uma tela própria feita para o celular: saudação com o
-primeiro nome, pílulas de resumo (atrasadas, vencem em breve, devolvidas, para fazer e aguardando conferência) e as tarefas em cartões
+primeiro nome, pílulas de resumo (atrasadas, vencem em breve, devolvidas, para fazer e aguardando conferência) e tarefas e subtarefas próprias em cartões
 grandes, agrupadas em "Devolvidas para correção" (com o motivo), "Para fazer", "Aguardando conferência" e "Concluídas". O cartão do item que exige
 comprovante mostra quantas fotos ou arquivos são pedidos; no detalhe fica a tela de envio (lista "o que enviar", foto de exemplo quando cadastrada, aviso de privacidade, "Tirar foto",
 "Galeria ou arquivo", contador, observação e "Enviar comprovante"), descrita em [Tarefas](tarefas.md) (T6b). A foto é apresentada em tamanho contido e a leitura segue o acesso ao item, sem acesso para CLIENTE. Cada cartão tem uma barra lateral na cor do prazo (vermelho vencido, âmbar próximo, verde no prazo, roxo visita), o nome
-da tarefa e do projeto, a data com o selo de prazo, o andamento das subtarefas e a recorrência. Tocar no cartão abre o detalhe da tarefa.
+do item, seu contexto, a data com o selo de prazo e a recorrência para tarefas. A tarefa mostra o nome do projeto. A subtarefa mostra
+o nome da tarefa principal em contexto. Cada cartão conta na situação do próprio item e abre o detalhe daquela entrega.
 
-**Detalhes técnicos.** `minhas-tarefas/page.tsx` escolhe a tela pelo perfil e `minhas-tarefas/tela-externo.tsx` a monta, com os mesmos
-dados de antes. O menu do externo tem Minhas tarefas, Avisos, Instruções e Meu perfil. Meus projetos, Clientes e Agenda saem do menu e da rota
+**Detalhes técnicos.** `minhas-tarefas/page.tsx` escolhe a tela pelo perfil. A consulta `listarItensDoExterno` seleciona os itens próprios sob a RLS,
+com prazo e pedido de conclusão por item. A URL da subtarefa inclui o ID da tarefa principal e o ID da subtarefa. O servidor valida os dois IDs
+e a responsabilidade atual. O menu do externo tem Minhas tarefas, Avisos, Instruções e Meu perfil. Meus projetos, Clientes e Agenda saem do menu e da rota
 (`src/lib/navegacao.ts`, restrição aprovada em 13/11/2026, [análise](../analises/restricao-externo-e-agenda-interno.md)). A tela mostra o
 nome do projeto de cada tarefa, mas não o cliente. O teste `tests/browser/colaborador.spec.ts` entra como externo, confere a saudação,
 o grupo e a ausência de rolagem lateral a 375 px.

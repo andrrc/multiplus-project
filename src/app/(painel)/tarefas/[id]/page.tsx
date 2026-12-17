@@ -352,12 +352,6 @@ export default async function TarefaDetalhePage({ params, searchParams }: { para
                 { rotulo: "Comprovante exigido", valor: t.comprovanteExigido ? (descricaoDaExigencia(t.comprovanteQuantidade) ?? "Sim") : <span className="text-cinza">Não</span> },
               ]}
             />
-            <div className="mt-2.5 flex items-center justify-between gap-3 text-[13px]">
-              <span className="text-cinza">Responsável pode criar subtarefas</span>
-              {t.colaboradorPodeCriarSubtarefas
-                ? <span className="rounded-[4px] bg-verde-cl px-2 py-px text-xs font-semibold text-verde-esc">Sim</span>
-                : <span className="rounded-[4px] bg-papel px-2 py-px text-xs font-semibold text-cinza">Não</span>}
-            </div>
             {t.comprovanteExemploChave && <Image src={`/api/comprovantes/exemplo/tarefa/${t.id}`} alt="Foto de exemplo do comprovante" width={1024} height={768} unoptimized className="mt-3 max-h-64 w-fit max-w-full rounded-controle border border-linha object-contain" />}
           </BlocoLateral>
           <BlocoLateral titulo="Quem acessa esta tarefa">

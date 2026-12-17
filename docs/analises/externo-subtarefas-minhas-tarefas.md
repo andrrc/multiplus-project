@@ -1,6 +1,6 @@
 # Subtarefas em Minhas tarefas do colaborador externo
 
-**17/12/2026 · Aguardando aprovação.**
+**17/12/2026 · Aprovada e implementada.**
 
 O protótipo agrupa os itens do externo por situação do envio e usa em cada cartão o prazo e os comprovantes daquele item. Hoje a consulta da página busca tarefas e inclui a tarefa principal quando o externo é responsável por uma subtarefa dela. No navegador, uma conta que recebeu apenas “Fotos do reservatório”, com prazo vencido, viu o cartão “Inspeção geral” com o prazo futuro da tarefa principal. A subtarefa apareceu somente dentro do detalhe. [Protótipo e especificação](../../telas-novas/sistema-gestao-multiplus-colaborador-externo/00-especificacao-colaborador-externo.md) · [Consulta e detalhe atuais](../../src/lib/projetos-tarefas.ts)
 
