@@ -261,7 +261,7 @@ prazo prorrogado. As cópias nascem “A iniciar” (Fase 7).
 |---|---|---|
 | L1 | Subtarefas copiadas pela recorrência ficam **sem responsável**, embora a regra de criação exija exatamente um. | Aparecem no aviso "sem responsável" da tarefa. **Confirmar com a Administradora** se é intencional. |
 | L2 | A tela de edição oferece "Sem responsável", mas o servidor recusa salvar sem responsável. | A pessoa escolhe a opção e recebe erro. |
-| L3 | Existe a ação de desativar subtarefa (`definirAtivoSubtarefaAction`), mas nenhuma tela a usa (RF-039). | Na prática só dá para **cancelar** a subtarefa, não desativá-la. |
+| L3 | Nenhuma tela oferece a desativação de subtarefa (RF-039). | Na prática só dá para **cancelar** a subtarefa, não desativá-la. |
 | L4 | As etiquetas são gravadas por nome na subtarefa. | Consistência depende da propagação ao renomear e excluir. Uma alteração direta no banco pode deixar nomes órfãos. |
 
 ## Histórico de alterações
