@@ -368,7 +368,8 @@ describe("RF-022 — canais independentes por perfil e evento", () => {
     });
     const avisos = await ownerDb.notificacao.findMany({ where: { usuarioId: externoId, evento: "ATRIBUICAO_RECEBIDA" } });
     expect(avisos.map((aviso) => aviso.entidadeId)).toEqual(expect.arrayContaining([tarefa.id, subtarefa.id]));
-    expect(avisos.find((aviso) => aviso.entidadeId === subtarefa.id)?.url).toBe(`/minhas-tarefas/${tarefaId}`);
+    expect(avisos.find((aviso) => aviso.entidadeId === subtarefa.id)?.url)
+      .toBe(`/minhas-tarefas/${tarefaId}?subtarefa=${subtarefa.id}#subtarefa-${subtarefa.id}`);
     expect(enviarEmail).not.toHaveBeenCalled();
   });
 
