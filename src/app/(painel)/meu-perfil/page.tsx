@@ -7,7 +7,7 @@
  * empresa, as unidades e a pasta do Drive (Fase 5.2).
  */
 import Link from "next/link";
-import type { Perfil } from "@prisma/client";
+import type { EventoNotificacao, Perfil } from "@prisma/client";
 import { obterContexto } from "@/server/auth/contexto";
 import { buscarUsuario, listarAtribuicoesDetalhadas } from "@/lib/usuarios";
 import { listarAvisosQueVoceRecebe } from "@/lib/notificacoes";
@@ -18,13 +18,22 @@ import { formatarCnpj, formatarCpf } from "@/lib/formatacao";
 import { Cartao, Avatar } from "@/ui/cartao";
 import { Etiqueta } from "@/ui/campo";
 import { FormularioDados, FormularioSenha } from "./formularios";
-import estilos from "./perfil-interno.module.css";
+import estilos from "./perfil.module.css";
 
 const NOME_PERFIL: Record<Perfil, string> = {
   ADMIN: "Administração",
   ADMIN_INTERNO: "Colaborador interno",
   ADMIN_EXTERNO: "Colaborador externo",
   CLIENTE: "Cliente",
+};
+
+const AVISOS_DO_EXTERNO: Partial<Record<EventoNotificacao, { rotulo: string; descricao: string }>> = {
+  ATRIBUICAO_RECEBIDA: { rotulo: "Nova atribuição", descricao: "Quando você recebe uma tarefa ou subtarefa." },
+  PRAZO_PROXIMO: { rotulo: "Prazo próximo", descricao: "Quando o prazo de um item seu se aproxima." },
+  PRAZO_VENCIDO: { rotulo: "Prazo vencido", descricao: "Quando uma tarefa ou subtarefa sua está atrasada." },
+  CONCLUSAO_SOLICITADA: { rotulo: "Resultado do pedido de conclusão", descricao: "Quando a Múltiplus confirma a conclusão ou devolve o item para correção." },
+  PEDIDO_PRAZO_RESPONDIDO: { rotulo: "Resposta ao pedido de prazo", descricao: "Quando a Múltiplus responde ao seu pedido de prazo ou impedimento." },
+  MENSAGEM_ITEM: { rotulo: "Mensagem da Múltiplus", descricao: "Quando a equipe escreve na conversa de um item seu." },
 };
 
 export default async function MeuPerfilPage() {
@@ -45,19 +54,21 @@ export default async function MeuPerfilPage() {
 
   const ehAdministrador = ctx.perfil === "ADMIN";
   const ehInterno = ctx.perfil === "ADMIN_INTERNO";
-  const mostraAtribuicoes = ctx.perfil === "ADMIN_INTERNO" || ctx.perfil === "ADMIN_EXTERNO";
+  const ehExterno = ctx.perfil === "ADMIN_EXTERNO";
+  const mostraAtribuicoes = ehInterno || ehExterno;
+  const largura = ehExterno ? "max-w-[760px]" : "max-w-[860px]";
   const documentos = [
     usuario.cpf ? { rotulo: "CPF", valor: formatarCpf(usuario.cpf) } : null,
     usuario.cnpj ? { rotulo: "CNPJ", valor: formatarCnpj(usuario.cnpj) } : null,
   ].filter((item): item is { rotulo: string; valor: string } => item !== null);
 
   return (
-    <div className={`w-full max-w-[860px] ${ehInterno ? estilos.interno : ""}`}>
+    <div className={`w-full ${largura} ${mostraAtribuicoes ? estilos.colaborador : ""}`}>
       <h1 className="text-2xl">Meu perfil</h1>
 
       <div className="mt-6 flex flex-col gap-4">
         <Cartao titulo="Meus dados">
-          <div className={`flex items-center gap-4 pb-5 ${ehInterno ? estilos.identidade : ""}`}>
+          <div className={`flex items-center gap-4 pb-5 ${mostraAtribuicoes ? estilos.identidade : ""}`}>
             <Avatar nome={usuario.nome} tamanho={52} />
             <div className="min-w-0">
               <p className="truncate font-[family-name:var(--font-interface)] text-lg font-semibold">{usuario.nome}</p>
@@ -161,16 +172,19 @@ export default async function MeuPerfilPage() {
               </tr>
             </thead>
             <tbody>
-              {avisosRecebidos.avisos.map((aviso) => (
-                <tr key={aviso.evento} className="border-b border-linha last:border-b-0">
-                  <th scope="row" className="px-5 py-3 text-left font-normal">
-                    <span className="block break-words font-[family-name:var(--font-interface)] font-medium">{aviso.rotulo}</span>
-                    <span className="mt-0.5 block break-words text-xs text-cinza">{aviso.descricao}</span>
-                  </th>
-                  <td className="px-2 py-3 text-center"><SimNao ligado={aviso.email} /></td>
-                  {avisosRecebidos.mostraSistema && <td className="px-2 py-3 pr-5 text-center"><SimNao ligado={aviso.inApp} /></td>}
-                </tr>
-              ))}
+              {avisosRecebidos.avisos.map((aviso) => {
+                const texto = (ehExterno && AVISOS_DO_EXTERNO[aviso.evento]) || aviso;
+                return (
+                  <tr key={aviso.evento} className="border-b border-linha last:border-b-0">
+                    <th scope="row" className="px-5 py-3 text-left font-normal">
+                      <span className="block break-words font-[family-name:var(--font-interface)] font-medium">{texto.rotulo}</span>
+                      <span className="mt-0.5 block break-words text-xs text-cinza">{texto.descricao}</span>
+                    </th>
+                    <td className="px-2 py-3 text-center"><SimNao ligado={aviso.email} /></td>
+                    {avisosRecebidos.mostraSistema && <td className="px-2 py-3 pr-5 text-center"><SimNao ligado={aviso.inApp} /></td>}
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
           {ehAdministrador

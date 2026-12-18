@@ -236,10 +236,22 @@ test("colaborador externo vê a tela própria de tarefas e ela cabe no celular",
   await expect(page.getByRole("button", { name: "Alterar senha", exact: true })).toBeEnabled();
   await page.getByLabel("Confirmar nova senha").fill("Diferente123");
   await expect(page.getByRole("button", { name: "Alterar senha", exact: true })).toBeDisabled();
+  const canais = page.getByRole("table", { name: "Avisos que você recebe" });
+  await expect(canais.getByRole("row", { name: /^Resultado do pedido de conclusão/ })).toBeVisible();
+  await expect(canais.getByRole("row", { name: /^Cobrança/ })).toBeVisible();
+  expect(await semRolagemLateral(page)).toBe(true);
+  await page.setViewportSize({ width: 820, height: 812 });
+  expect((await telefone.boundingBox())!.y).toBeGreaterThan((await page.getByLabel(/^Nome/).boundingBox())!.y);
   expect(await semRolagemLateral(page)).toBe(true);
   await page.setViewportSize({ width: 1280, height: 800 });
+  expect((await page.locator("#avisos").boundingBox())!.width).toBe(760);
   await expect(barra).toBeHidden();
   await expect(page.getByRole("complementary", { name: "Menu principal" })).toBeVisible();
+
+  await page.getByLabel("Confirmar nova senha").fill("NovaSenha123");
+  await page.getByRole("button", { name: "Alterar senha", exact: true }).click();
+  await expect(page).toHaveURL(/\/login\?motivo=senha-alterada$/);
+  await expect(page.getByText("Senha alterada. Entre com a nova senha.", { exact: true })).toBeVisible();
 });
 
 test("cliente abre o painel do portal e ele cabe no celular", async ({ page }) => {

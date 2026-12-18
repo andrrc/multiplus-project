@@ -27,7 +27,10 @@ No perfil interno, o selo vem acompanhado de “Múltiplus Ambiental” e as ini
 Até 900 px, os campos e os requisitos de senha ficam em uma coluna, a ajuda fica abaixo do título
 de cada cartão e o nome do cliente aparece abaixo da atribuição.
 
-**Avisos que você recebe** mostra os canais configurados pela administração para o perfil. Ver [Notificações](notificacoes.md).
+No perfil externo, os cartões têm até 760 px e seguem a mesma disposição em uma coluna até 900 px.
+Depois de uma troca de senha bem-sucedida, o externo volta ao login com a confirmação e entra com a nova senha.
+
+**Avisos que você recebe** mostra os canais configurados pela administração para o perfil. Os rótulos do externo descrevem a nova atribuição, a resposta aos pedidos e as mensagens da Múltiplus. Ver [Notificações](notificacoes.md).
 
 **Detalhes técnicos.** `meu-perfil/page.tsx` e `formularios.tsx` usam `Cartao`, `Avatar` e `CampoTelefone`. As ações
 `atualizarDadosAction` e `alterarSenhaAction` validam os campos no servidor. `jornadas.spec.ts` confere a dica de telefone e a

@@ -6,6 +6,9 @@ export const metadata: Metadata = { title: "Entrar" };
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ callbackUrl?: string; motivo?: string }> }) {
   const { callbackUrl, motivo } = await searchParams;
+  let mensagem = "Entre com o e-mail e a senha cadastrados.";
+  if (motivo === "sessao-invalidada") mensagem = "Sua sessão não é mais válida. Entre novamente com uma conta ativa.";
+  if (motivo === "senha-alterada") mensagem = "Senha alterada. Entre com a nova senha.";
   return (
     <div className="login-reference">
       <div className="page">
@@ -25,7 +28,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img className="brand" src="/login-logo-referencia.png" alt="Múltiplus Ambiental" />
             <h1>Sistema de Gestão Múltiplus</h1>
-            <p className="lead">{motivo === "sessao-invalidada" ? "Sua sessão não é mais válida. Entre novamente com uma conta ativa." : "Entre com o e-mail e a senha cadastrados."}</p>
+            <p className="lead">{mensagem}</p>
             <LoginForm callbackUrl={callbackUrl ?? "/"} />
             <div className="mobile-support"><strong>Precisa de ajuda para acessar?</strong><br/>Entre em contato com a equipe Múltiplus.</div>
           </div></div>

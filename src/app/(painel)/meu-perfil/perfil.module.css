@@ -3,24 +3,24 @@
 }
 
 @media (max-width: 900px) {
-  .interno form,
-  .interno [aria-label="Requisitos da senha"] {
+  .colaborador form,
+  .colaborador [aria-label="Requisitos da senha"] {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .interno form > * {
+  .colaborador form > * {
     grid-column: 1 / -1;
   }
 
-  .interno form > [aria-hidden="true"] {
+  .colaborador form > [aria-hidden="true"] {
     display: none;
   }
 
-  .interno section > header > span {
+  .colaborador section > header > span {
     width: 100%;
   }
 
-  .interno .atribuicao {
+  .colaborador .atribuicao {
     flex-direction: column;
     align-items: stretch;
   }
