@@ -86,6 +86,8 @@ test("a administração salva a tabela única e o externo vê seus canais em Meu
     await externo.goto("/minhas-notificacoes");
     await externo.getByRole("link", { name: "Preferências" }).click();
     await expect(externo).toHaveURL(/\/meu-perfil#avisos$/);
+    const itens = externo.locator("section").filter({ has: externo.getByRole("heading", { name: "Itens atribuídos a você" }) });
+    await expect(itens).toContainText("Você não tem itens em aberto.");
     const quadro = externo.getByRole("table", { name: "Avisos que você recebe" });
     await expect(quadro.getByRole("row", { name: /^Prazo vencido/ }).getByRole("cell")).toHaveText(["Sim", "Não"]);
     await expect(quadro.getByRole("row", { name: /^Novo comentário/ })).toHaveCount(0);

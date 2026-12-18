@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { organizarItensDoExterno } from "@/lib/itens-do-externo-regras";
+import { organizarItensDoExterno, selecionarOcorrenciasAtribuidas } from "@/lib/itens-do-externo-regras";
 import type { ItemDoExterno } from "@/lib/itens-do-externo";
 
 const hoje = new Date("2026-12-17T15:00:00Z");
@@ -8,6 +8,22 @@ const item = (id: string, campos: Partial<ItemDoExterno> = {}): ItemDoExterno =>
   id, tarefaId: "tarefa", tipo: "SUBTAREFA", nome: id, contexto: "Tarefa", prazo: ontem, status: "EM_ANDAMENTO",
   periodicidade: null, comprovanteExigido: false, comprovanteQuantidade: null, situacaoEnvio: "para_enviar",
   emConferenciaDesde: null, quantidadeEnviada: 0, motivoDevolucao: null, ...campos,
+});
+
+it("seleciona a ocorrência com primeiro vencimento por série e preserva itens sem série", () => {
+  const depois = new Date("2026-12-18T00:00:00Z");
+  const itens = [
+    { id: "c-vencimento-posterior", prazo: depois, serieId: "mensal" },
+    { id: "b-empate", prazo: ontem, serieId: "mensal" },
+    { id: "d-sem-prazo-da-serie", prazo: null, serieId: "mensal" },
+    { id: "a-primeira", prazo: ontem, serieId: "mensal" },
+    { id: "e-outra-serie", prazo: ontem, serieId: "trimestral" },
+    { id: "f-legada", prazo: depois, serieId: null },
+    { id: "g-sem-prazo", prazo: null, serieId: null },
+  ];
+
+  expect(selecionarOcorrenciasAtribuidas(itens).map(({ id }) => id))
+    .toEqual(["a-primeira", "e-outra-serie", "f-legada", "g-sem-prazo"]);
 });
 
 describe("resumo da lista de trabalho do externo", () => {

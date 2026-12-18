@@ -1,6 +1,6 @@
 /**
  * Meu perfil (protótipos 09 do interno, 04 do externo e 04 do cliente): a mesma tela para os quatro
- * perfis. Cartões "Meus dados", "Senha" e "O que você acessa". Cada pessoa vê e edita só a própria
+ * perfis. Cartões "Meus dados", "Senha" e os itens e acessos do próprio perfil. Cada pessoa vê e edita só a própria
  * linha, identificada pela sessão (RF-042), por isso não usa `exigirAcessoARota` com restrição de perfil.
  * "Avisos que você recebe" (Fase 6.3) mostra, só para leitura, o que a administração configurou para o perfil.
  * O nome e o telefone podem ser editados em Meus dados. Para o cliente, "O que você acessa" mostra o painel da
@@ -11,6 +11,8 @@ import type { EventoNotificacao, Perfil } from "@prisma/client";
 import { obterContexto } from "@/server/auth/contexto";
 import { buscarUsuario, listarAtribuicoesDetalhadas } from "@/lib/usuarios";
 import { listarAvisosQueVoceRecebe } from "@/lib/notificacoes";
+import { listarItensAtribuidosDoExterno } from "@/lib/itens-do-externo";
+import { rotaDaSubtarefaNoAviso } from "@/lib/notificacoes-rotas";
 import { buscarPastasDriveDoCliente } from "@/lib/pasta-drive";
 import { pastasVisiveis } from "@/lib/pasta-drive-regras";
 import { listarUnidadesDoClienteLogado } from "@/lib/portal-cliente";
@@ -40,9 +42,12 @@ export default async function MeuPerfilPage() {
   const ctx = await obterContexto();
 
   const ehCliente = ctx.perfil === "CLIENTE";
-  const [usuario, atribuicoes, avisosRecebidos, unidades, todasAsPastas] = await Promise.all([
+  const ehInterno = ctx.perfil === "ADMIN_INTERNO";
+  const ehExterno = ctx.perfil === "ADMIN_EXTERNO";
+  const [usuario, atribuicoes, itensDoExterno, avisosRecebidos, unidades, todasAsPastas] = await Promise.all([
     buscarUsuario(ctx, ctx.usuarioId),
-    listarAtribuicoesDetalhadas(ctx, ctx.usuarioId),
+    ehInterno ? listarAtribuicoesDetalhadas(ctx, ctx.usuarioId) : [],
+    ehExterno ? listarItensAtribuidosDoExterno(ctx) : [],
     listarAvisosQueVoceRecebe(ctx),
     ehCliente ? listarUnidadesDoClienteLogado(ctx) : [],
     buscarPastasDriveDoCliente(ctx),
@@ -53,9 +58,7 @@ export default async function MeuPerfilPage() {
   if (!usuario) return null;
 
   const ehAdministrador = ctx.perfil === "ADMIN";
-  const ehInterno = ctx.perfil === "ADMIN_INTERNO";
-  const ehExterno = ctx.perfil === "ADMIN_EXTERNO";
-  const mostraAtribuicoes = ehInterno || ehExterno;
+  const ehColaborador = ehInterno || ehExterno;
   const largura = ehExterno ? "max-w-[760px]" : "max-w-[860px]";
   const documentos = [
     usuario.cpf ? { rotulo: "CPF", valor: formatarCpf(usuario.cpf) } : null,
@@ -63,12 +66,12 @@ export default async function MeuPerfilPage() {
   ].filter((item): item is { rotulo: string; valor: string } => item !== null);
 
   return (
-    <div className={`w-full ${largura} ${mostraAtribuicoes ? estilos.colaborador : ""}`}>
+    <div className={`w-full ${largura} ${ehColaborador ? estilos.colaborador : ""}`}>
       <h1 className="text-2xl">Meu perfil</h1>
 
       <div className="mt-6 flex flex-col gap-4">
         <Cartao titulo="Meus dados">
-          <div className={`flex items-center gap-4 pb-5 ${mostraAtribuicoes ? estilos.identidade : ""}`}>
+          <div className={`flex items-center gap-4 pb-5 ${ehColaborador ? estilos.identidade : ""}`}>
             <Avatar nome={usuario.nome} tamanho={52} />
             <div className="min-w-0">
               <p className="truncate font-[family-name:var(--font-interface)] text-lg font-semibold">{usuario.nome}</p>
@@ -103,7 +106,7 @@ export default async function MeuPerfilPage() {
           <FormularioSenha />
         </Cartao>
 
-        {mostraAtribuicoes && (
+        {ehInterno && (
           <Cartao titulo="O que você acessa" semMargem acao={<span className="text-[13px] text-cinza">Para mudar, fale com a administração.</span>}>
             {atribuicoes.length === 0 ? (
               <p className="px-5 py-4 text-sm text-cinza">
@@ -125,6 +128,37 @@ export default async function MeuPerfilPage() {
                     <span className="min-w-0 break-words text-cinza">{atribuicao.cliente ?? "Cliente não informado"}</span>
                   </li>
                 ))}
+              </ul>
+            )}
+          </Cartao>
+        )}
+
+        {ehExterno && (
+          <Cartao titulo="Itens atribuídos a você" semMargem acao={
+            <span className="text-[13px] text-cinza">
+              Para mudar, fale com o coordenador. <Link href="/instrucoes#contatos" className="text-azul-esc underline">Ver contatos</Link>
+            </span>
+          }>
+            {itensDoExterno.length === 0 ? (
+              <p className="px-5 py-4 text-sm text-cinza">Você não tem itens em aberto.</p>
+            ) : (
+              <ul>
+                {itensDoExterno.map((item) => {
+                  const href = item.tipo === "SUBTAREFA"
+                    ? rotaDaSubtarefaNoAviso(item.tarefaId, item.id, "/minhas-tarefas")
+                    : `/minhas-tarefas/${item.tarefaId}`;
+                  return (
+                    <li key={`${item.tipo}:${item.id}`} className="border-b border-linha last:border-b-0">
+                      <Link href={href} className={`${estilos.atribuicao} flex min-h-11 flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 px-5 py-3 text-sm hover:bg-cabecalho`}>
+                        <span className="min-w-0 wrap-anywhere">
+                          <span className="block font-medium text-azul-esc">{item.nome}</span>
+                          <span className="block text-[13px] text-cinza">{item.contexto}</span>
+                        </span>
+                        <span className="text-[13px] text-cinza">{item.rotulo}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </Cartao>

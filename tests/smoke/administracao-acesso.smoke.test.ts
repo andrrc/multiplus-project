@@ -41,7 +41,7 @@ import { listarAcessosDaTarefaParaInterno } from "@/lib/acessos-tarefa-interno";
 import { buscarContatosDoClienteParaInterno } from "@/lib/contatos-cliente-interno";
 import { buscarResumoClienteDoInterno } from "@/lib/pendencias-clientes-interno";
 import { carregarTrabalhoDoInterno, criarSubtarefa } from "@/lib/projetos-tarefas";
-import { listarItensDoExterno } from "@/lib/itens-do-externo";
+import { listarItensAtribuidosDoExterno, listarItensDoExterno } from "@/lib/itens-do-externo";
 
 const emailMock = vi.mocked(enviarEmail);
 
@@ -83,6 +83,7 @@ it("a equipe atribui uma subtarefa e o externo encontra o item na própria lista
   const externo = { usuarioId: usuario.id, perfil: "ADMIN_EXTERNO" as const };
   const criada = await criarSubtarefa(admin, { tarefaId: tarefa.id, titulo: "Fotos do reservatório", atribuidoAUsuarioId: usuario.id });
   expect(await listarItensDoExterno(externo)).toMatchObject([{ id: criada.id, tipo: "SUBTAREFA", nome: "Fotos do reservatório" }]);
+  expect(await listarItensAtribuidosDoExterno(externo)).toMatchObject([{ id: criada.id, tarefaId: tarefa.id, contexto: "Inspeção", rotulo: "Subtarefa" }]);
   await expect(criarSubtarefa(externo, { tarefaId: tarefa.id, titulo: "Outra etapa" })).rejects.toThrow("Você não tem permissão para criar subtarefas nesta tarefa.");
 });
 

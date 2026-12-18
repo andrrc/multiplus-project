@@ -155,9 +155,9 @@ A listagem administrativa apresenta uma tabela no desktop e cartões no celular,
 **Como funciona.**
 - **Para todos os perfis:** cada pessoa vê os próprios dados, edita o nome e o telefone e troca a senha com a senha atual.
 - **Telefone (Fase 6.4):** opcional, com DDD e nove dígitos. O campo aceita colar um número com `+55` e exibe o formato nacional. Para remover o número, limpe o campo e salve. A administração e o colaborador interno veem a orientação para usar um número de trabalho, pois o contato do coordenador aparece nas Instruções dos externos dos itens dele.
-- **Colaboradores internos e externos:** veem, em modo somente leitura, seus projetos ou
-  tarefas atribuídos. O perfil CLIENTE não recebe atribuições; seu acesso a projetos é pelo
-  portal e pelo vínculo com o próprio cadastro de cliente.
+- **Colaborador interno.** Consulta seus projetos e tarefas atribuídos em **O que você acessa**.
+- **Colaborador externo.** Consulta suas tarefas e subtarefas em aberto em **Itens atribuídos a você**, pelos mesmos vínculos de **Minhas tarefas**. Cada série aparece uma vez, com a ocorrência aberta de primeiro vencimento. O quadro inclui itens avulsos, em conferência e devolvidos para correção. [Análise aprovada](../analises/externo-perfil-itens-atribuidos.md)
+- **Cliente.** Acessa os projetos pelo portal e pelo vínculo com o próprio cadastro de cliente.
 - **Primeira senha:** quem ainda não ativou o acesso define a senha pelo link do convite.
 
 **Detalhes técnicos.**

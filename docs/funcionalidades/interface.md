@@ -19,16 +19,14 @@ o selo do perfil. Nome e telefone são editáveis. E-mail e cargo aparecem para 
 quando o nome ou o telefone muda. A administração e os colaboradores internos veem a dica para usar um número de trabalho.
 O cartão **Senha** fica
 sempre à vista, com os requisitos (8 caracteres, uma letra, um número e as duas senhas iguais) conferidos enquanto a pessoa digita,
-e "Alterar senha" só habilita com a senha atual preenchida e todos os requisitos atendidos. **O que você acessa** lista os projetos e
-as tarefas atribuídos ao colaborador interno ou externo; o cliente não vê esse cartão. Os campos ficam em duas colunas no desktop e
-em uma no celular.
+e "Alterar senha" só habilita com a senha atual preenchida e todos os requisitos atendidos. Os campos ficam em duas colunas no desktop e em uma no celular.
 
 No perfil interno, o selo vem acompanhado de “Múltiplus Ambiental” e as iniciais do avatar têm 18 px.
-Até 900 px, os campos e os requisitos de senha ficam em uma coluna, a ajuda fica abaixo do título
-de cada cartão e o nome do cliente aparece abaixo da atribuição.
+**O que você acessa** lista os projetos e as tarefas atribuídos ao interno. Até 900 px, os campos e os requisitos de senha ficam em uma coluna, a ajuda fica abaixo do título de cada cartão e o nome do cliente aparece abaixo da atribuição.
 
 No perfil externo, os cartões têm até 760 px e seguem a mesma disposição em uma coluna até 900 px.
 Depois de uma troca de senha bem-sucedida, o externo volta ao login com a confirmação e entra com a nova senha.
+**Itens atribuídos a você** abre as tarefas e subtarefas próprias em aberto. A linha de uma série mostra a frequência e abre a ocorrência de primeiro vencimento. As subtarefas abrem em foco. O cabeçalho leva aos contatos das Instruções. [Análise aprovada](../analises/externo-perfil-itens-atribuidos.md)
 
 **Avisos que você recebe** mostra os canais configurados pela administração para o perfil. Os rótulos do externo descrevem a nova atribuição, a resposta aos pedidos e as mensagens da Múltiplus. Ver [Notificações](notificacoes.md).
 

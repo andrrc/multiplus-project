@@ -1,8 +1,8 @@
 # Itens atribuídos a você em Meu perfil
 
-**17/12/2026 · Proposta para aprovação.**
+**17/12/2026 · Aprovada e implementada.**
 
-O `04-meu-perfil` apresenta o nome e a frequência dos itens. Os exemplos do HTML são recorrentes, e a especificação pede a frequência de cada item da lista. Hoje **O que você acessa** lê as linhas de atribuição, mostra nome e cliente e omite a frequência. No navegador, uma tarefa cujo único vínculo era a responsabilidade direta e uma subtarefa própria apareceram em **Minhas tarefas**, mas ficaram de fora de **Meu perfil**. [Protótipo](../../telas-novas/sistema-gestao-multiplus-colaborador-externo/04-meu-perfil.html) · [Especificação](../../telas-novas/sistema-gestao-multiplus-colaborador-externo/00-especificacao-colaborador-externo.md#55-meu-perfil-04-meu-perfilhtml)
+O `04-meu-perfil` apresenta o nome e a frequência dos itens. Os exemplos do HTML são recorrentes, e a especificação pede a frequência de cada item da lista. Antes desta entrega, **O que você acessa** lia as linhas de atribuição, mostrava nome e cliente e omitia a frequência. Na comparação em navegador, uma tarefa cujo único vínculo era a responsabilidade direta e uma subtarefa própria apareceram em **Minhas tarefas** e ficaram de fora de **Meu perfil**. [Protótipo](../../telas-novas/sistema-gestao-multiplus-colaborador-externo/04-meu-perfil.html) · [Especificação](../../telas-novas/sistema-gestao-multiplus-colaborador-externo/00-especificacao-colaborador-externo.md#55-meu-perfil-04-meu-perfilhtml)
 
 ## Recomendação
 
@@ -30,4 +30,4 @@ Chamar o quadro de **Itens atribuídos a você** e mostrar as tarefas e subtaref
 - Cobrir tarefas avulsas, séries mensais e trimestrais, duplicidade de ocorrências da mesma série, séries homônimas, série encerrada, item em conferência e itens concluídos ou cancelados.
 - No navegador, confirmar as linhas, a frequência e a abertura da subtarefa em foco. A 375 px, verificar a frequência ou o contexto abaixo do nome e o estado vazio.
 
-**Decisão para aprovação.** Mostrar os itens próprios em aberto no Meu perfil, incluindo avulsos e subtarefas, com uma linha por série de tarefas recorrentes.
+**Decisão aprovada.** Mostrar os itens próprios em aberto no Meu perfil, incluindo avulsos e subtarefas, com uma linha por série de tarefas recorrentes.

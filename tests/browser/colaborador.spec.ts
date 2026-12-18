@@ -195,11 +195,32 @@ test("colaborador externo vê a tela própria de tarefas e ela cabe no celular",
     await page.goto(rota);
     await expect(page).toHaveURL(/\/minhas-tarefas/);
   }
-  // Perfil: dados, senha e o que a pessoa acessa; o botão de senha só habilita com os requisitos atendidos.
+  const subtarefaDoExterno = await db.subtarefa.create({ data: {
+    tarefaId: tarefaId!, titulo: "Fotos atribuídas no perfil", atribuidoAUsuarioId: externoId!,
+  } });
+  const dadosDaSerie = {
+    projetoId: projetoId!, nome: "Inspeção mensal do perfil", periodicidade: "MENSAL" as const,
+    serieId: `serie-perfil-${sufixo}`, responsavelUsuarioId: externoId!,
+  };
+  const primeiraOcorrencia = await db.tarefa.create({ data: { ...dadosDaSerie, prazo: new Date("2030-01-10") } });
+  await db.tarefa.create({ data: { ...dadosDaSerie, prazo: new Date("2030-02-10") } });
+
+  // O perfil reúne os itens em aberto e abre a primeira ocorrência de cada série ou a subtarefa em foco.
   await barra.getByRole("link", { name: "Perfil", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Meu perfil", level: 1 })).toBeVisible();
   await expect(barra.getByRole("link", { name: "Perfil", exact: true })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("heading", { name: "O que você acessa", level: 2 })).toBeVisible();
+  const itensAtribuidos = page.locator("section").filter({ has: page.getByRole("heading", { name: "Itens atribuídos a você", level: 2 }) });
+  await expect(itensAtribuidos.getByRole("link", { name: "Ver contatos" })).toHaveAttribute("href", "/instrucoes#contatos");
+  await expect(itensAtribuidos.getByRole("link", { name: /^Tarefa colaborador / })).toContainText("Avulsa");
+  const serie = itensAtribuidos.getByRole("link", { name: /Inspeção mensal do perfil/ });
+  await expect(serie).toHaveCount(1);
+  await expect(serie).toHaveAttribute("href", `/minhas-tarefas/${primeiraOcorrencia.id}`);
+  const frequencia = serie.getByText("Todo mês", { exact: true });
+  expect((await frequencia.boundingBox())!.y).toBeGreaterThan((await serie.getByText("Inspeção mensal do perfil").boundingBox())!.y);
+  await itensAtribuidos.getByRole("link", { name: /Fotos atribuídas no perfil/ }).click();
+  await expect(page).toHaveURL(new RegExp(`subtarefa=${subtarefaDoExterno.id}#subtarefa-${subtarefaDoExterno.id}$`));
+  await expect(page.getByRole("heading", { name: "Fotos atribuídas no perfil", level: 1 })).toBeVisible();
+  await barra.getByRole("link", { name: "Perfil", exact: true }).click();
   await expect(page.getByRole("button", { name: "Alterar senha", exact: true })).toBeDisabled();
   const salvarDados = page.getByRole("button", { name: "Salvar alterações" });
   await aguardarHidratacao(salvarDados);

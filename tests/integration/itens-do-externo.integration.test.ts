@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Prisma } from "@prisma/client";
 import { dataDeHojeEmSaoPaulo } from "@/lib/datas";
-import { listarItensDoExterno } from "@/lib/itens-do-externo";
+import { listarItensAtribuidosDoExterno, listarItensDoExterno } from "@/lib/itens-do-externo";
 import { buscarTarefaParaColaborador, decidirSolicitacaoConclusao } from "@/lib/projetos-tarefas";
 import { fecharConexoes, limparFixtures, ownerDb, type ContextoUsuario } from "./setup/helpers";
 
@@ -97,11 +97,63 @@ describe("itens próprios na lista do externo", () => {
     expect(await buscar(tarefaPropria, deFora)).toBeNull();
     expect((await listarItensDoExterno(outro)).map((item) => item.id)).toEqual([deFora]);
     expect((await listarItensDoExterno(prestador)).map((item) => item.id)).toEqual([itemDoPrestador]);
+    expect((await listarItensAtribuidosDoExterno(externo)).map((item) => item.id))
+      .toEqual([antiga, emConferencia, devolvida, deHoje, tarefaPropria, semPrazo]);
 
     await ownerDb.subtarefa.update({ where: { id: antiga }, data: { atribuidoAId: null, atribuidoAUsuarioId: outro.usuarioId } });
     await ownerDb.subtarefa.update({ where: { id: deHoje }, data: { ativo: false } });
     expect((await listarItensDoExterno(externo)).map((item) => item.id)).toEqual([emConferencia, devolvida, tarefaPropria, semPrazo]);
+    expect((await listarItensAtribuidosDoExterno(externo)).map((item) => item.id))
+      .toEqual([emConferencia, devolvida, tarefaPropria, semPrazo]);
     expect(await buscar(tarefaDeContexto, antiga)).toBeNull();
     expect(await buscar(tarefaPropria, deHoje)).toBeNull();
+  });
+});
+
+describe("itens atribuídos no Meu perfil do externo", () => {
+  it("mostra a primeira ocorrência aberta e distingue séries homônimas, avulsas e séries encerradas", async () => {
+    const novoProjeto = (await ownerDb.projeto.create({ data: {
+      clienteId: (await ownerDb.projeto.findUniqueOrThrow({ where: { id: projetoId } })).clienteId,
+      nome: "Outro projeto da lista",
+    } })).id;
+    const criar = (dados: Partial<Prisma.TarefaUncheckedCreateInput>) => ownerDb.tarefa.create({ data: {
+      projetoId, nome: "Inspeção", responsavelUsuarioId: externo.usuarioId, ...dados,
+    } });
+    const mensal = await criar({ prazo: prazo(1), periodicidade: "MENSAL", serieId: "mensal-perfil" });
+    const trimestral = await criar({ projetoId: novoProjeto, prazo: prazo(2), periodicidade: "TRIMESTRAL", serieId: "trimestral-perfil" });
+    const encerrada = await criar({ nome: "Em aberto após encerrar a série", prazo: prazo(3), serieId: "encerrada-perfil", serieEncerradaEm: prazo(0) });
+    const legada = await criar({ nome: "Legada sem série", prazo: prazo(4), periodicidade: "MENSAL" });
+    for (const dados of [
+      { prazo: prazo(-5), periodicidade: "MENSAL", serieId: mensal.serieId, status: "CONCLUIDO" },
+      { prazo: prazo(30), periodicidade: "MENSAL", serieId: mensal.serieId },
+      { nome: "Cancelada", status: "CANCELADO" },
+      { nome: "Desativada", ativo: false },
+    ] as const) await criar(dados);
+    const concluida = await ownerDb.subtarefa.create({ data: {
+      tarefaId: tarefaDeContexto, titulo: "Fechada", status: "CONCLUIDO", atribuidoAUsuarioId: externo.usuarioId,
+    } });
+
+    const itens = await listarItensAtribuidosDoExterno(externo);
+    expect(itens.filter((item) => item.nome === "Inspeção")).toEqual([
+      expect.objectContaining({ id: mensal.id, contexto: "Projeto da lista", rotulo: "Todo mês" }),
+      expect.objectContaining({ id: trimestral.id, contexto: "Outro projeto da lista", rotulo: "A cada trimestre" }),
+    ]);
+    expect(itens).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: tarefaPropria, rotulo: "Avulsa" }),
+      expect.objectContaining({ id: encerrada.id, rotulo: "Série encerrada" }),
+      expect.objectContaining({ id: legada.id, rotulo: "Todo mês" }),
+      expect.objectContaining({ id: emConferencia, rotulo: "Subtarefa", contexto: "Tarefa de contexto" }),
+    ]));
+    expect(itens.map(({ nome }) => nome)).not.toContain("Cancelada");
+    expect(itens.map(({ id }) => id)).not.toContain(concluida.id);
+  });
+
+  it("isola contas do mesmo prestador mesmo quando seus itens são do mesmo cliente", async () => {
+    const { prestadorId } = await ownerDb.usuario.findUniqueOrThrow({ where: { id: prestador.usuarioId } });
+    const colega = await ownerDb.usuario.create({ data: { nome: "Outro prestador da lista", email: "outro.prestador.lista@teste.local", perfil: "ADMIN_EXTERNO", prestadorId } });
+    const item = await ownerDb.subtarefa.create({ data: { tarefaId: tarefaDeContexto, titulo: "Item do colega", atribuidoAUsuarioId: colega.id } });
+    expect((await listarItensAtribuidosDoExterno(prestador)).map(({ id }) => id)).toEqual([itemDoPrestador]);
+    expect((await listarItensAtribuidosDoExterno({ usuarioId: colega.id, perfil: "ADMIN_EXTERNO" })).map(({ id }) => id)).toEqual([item.id]);
+    await expect(listarItensAtribuidosDoExterno({ usuarioId: colega.id, perfil: "ADMIN_INTERNO" })).rejects.toThrow("Visão exclusiva do colaborador externo.");
   });
 });
