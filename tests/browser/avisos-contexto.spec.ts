@@ -5,8 +5,11 @@
  */
 import { test, expect, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
+import { hash as hashSenha } from "bcryptjs";
 import { createHash, randomBytes } from "node:crypto";
+import { rotaDaSubtarefaNoAviso } from "../../src/lib/notificacoes-rotas";
 import { validarDestinosDeTeste } from "../integration/setup/banco-teste-seguro";
+import { aguardarHidratacao } from "./hidratacao";
 
 validarDestinosDeTeste(process.env.TEST_DATABASE_URL, process.env.TEST_APP_DATABASE_URL);
 const db = new PrismaClient({ datasources: { db: { url: process.env.TEST_DATABASE_URL } } });
@@ -24,6 +27,8 @@ let tituloPedido = "";
 let tituloSemComprovante = "";
 let tituloAntigo = "";
 let urlDoPedido = "";
+let destinoDaSubtarefa = "";
+const emailDoLink = `externo-link-${sufixo}@teste.local`;
 
 const nome = (texto: string) => `${texto} ${sufixo}`;
 const hash = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -36,6 +41,13 @@ test.beforeAll(async () => {
   const admin = await db.usuario.create({ data: { nome: "Admin dos avisos", perfil: "ADMIN", email: `admin-${sufixo}@teste.local` } });
   const externo = await db.usuario.create({ data: { nome: "Externo dos avisos", perfil: "ADMIN_EXTERNO", email: `externo-${sufixo}@teste.local` } });
   const tarefa = await db.tarefa.create({ data: { projetoId: projeto.id, nome: nome("Tarefa dos avisos"), prazo: PRAZO, status: "EM_ANDAMENTO", responsavelUsuarioId: externo.id } });
+  const contaDoLink = await db.usuario.create({ data: {
+    nome: "Externo do link", perfil: "ADMIN_EXTERNO", email: emailDoLink, senhaHash: await hashSenha(senha, 10),
+  } });
+  const subtarefa = await db.subtarefa.create({ data: {
+    tarefaId: tarefa.id, titulo: "Fotos do link de e-mail", atribuidoAUsuarioId: contaDoLink.id,
+  } });
+  destinoDaSubtarefa = rotaDaSubtarefaNoAviso(tarefa.id, subtarefa.id, "/minhas-tarefas");
   const comentario = await db.comentario.create({ data: { texto: COMENTARIO, autorId: admin.id, tarefaId: tarefa.id } });
   const tarefaDoPedido = await db.tarefa.create({ data: { projetoId: projeto.id, nome: nome("Tarefa com comprovante"), prazo: PRAZO, status: "EM_ANDAMENTO", responsavelUsuarioId: externo.id } });
   const pedido = await db.solicitacaoConclusao.create({ data: { tarefaId: tarefaDoPedido.id, solicitadoPorId: externo.id, solicitadoPorNome: externo.nome, statusAnterior: "EM_ANDAMENTO" } });
@@ -126,4 +138,17 @@ test("o externo vê o contexto e o botão 'Abrir', e nunca o trecho do comentár
   await expect(aviso.getByRole("link", { name: "Abrir registro" })).toHaveCount(0);
   await expect(page.getByText(COMENTARIO)).toHaveCount(0);
   expect(await semRolagemLateral(page), "avisos do externo a 375 px").toBe(true);
+});
+
+test("o link de aviso abre a subtarefa em foco após entrar sem sessão", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(destinoDaSubtarefa);
+  await expect(page).toHaveURL(/\/login\?/);
+  const entrar = page.getByRole("button", { name: "Entrar", exact: true });
+  await aguardarHidratacao(entrar);
+  await page.getByLabel("E-mail", { exact: true }).fill(emailDoLink);
+  await page.getByLabel("Senha", { exact: true }).fill(senha);
+  await entrar.click();
+  await expect(page).toHaveURL(new URL(destinoDaSubtarefa, page.url()).href);
+  await expect(page.getByRole("heading", { name: "Fotos do link de e-mail", level: 1 })).toBeVisible();
 });

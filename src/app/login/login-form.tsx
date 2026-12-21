@@ -8,16 +8,21 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
   const [mostrarSenha, setMostrarSenha] = useState(false);
   const [capsLock, setCapsLock] = useState(false);
   const senhaRef = useRef<HTMLInputElement>(null);
+  const destinoRef = useRef<HTMLInputElement>(null);
 
   return (
     <form action={formAction} onSubmit={() => {
+      // O navegador carrega a âncora no redirecionamento, mas ela não faz parte do pedido ao servidor.
+      if (destinoRef.current && callbackUrl !== "/" && !callbackUrl.includes("#")) {
+        destinoRef.current.value = `${callbackUrl}${window.location.hash}`;
+      }
       try {
         for (const chave of Object.keys(sessionStorage)) {
           if (chave.startsWith("mplus-toast-resumo:") || chave.startsWith("mplus-central-visit:")) sessionStorage.removeItem(chave);
         }
       } catch { /* O login continua funcional sem acesso ao armazenamento. */ }
     }}>
-      <input type="hidden" name="callbackUrl" value={callbackUrl} />
+      <input ref={destinoRef} type="hidden" name="callbackUrl" defaultValue={callbackUrl} />
       {erro && <div className="alert" role="alert">{erro}</div>}
       <div className="field">
         <label htmlFor="email">E-mail</label>

@@ -118,6 +118,8 @@ Regras que valem para todas as fases (AGENTS.md): trabalhar na `staging`, um com
 | Meu perfil alinhado ao protótipo `04-meu-perfil` | **Feito em 17/12/2026** | Cartões de até 760 px, campos em uma coluna até 900 px, textos de avisos próprios do externo e confirmação de senha alterada no login. [Itens atribuídos a você](externo-perfil-itens-atribuidos.md) mostra tarefas e subtarefas próprias em aberto, com uma linha por série e atalho para os contatos das Instruções. |
 | Subtarefas na lista do externo | **Feito em 17/12/2026** | [Cartão por item](externo-subtarefas-minhas-tarefas.md) com prazo, estado, contagem e abertura direta da subtarefa própria. |
 | Permissão do externo para criar subtarefas | **Feito em 17/12/2026** | [Criação de subtarefas](externo-permissao-criar-subtarefas.md) reservada à administração e ao interno atribuído ao projeto. A regra vale no servidor e no banco e preserva os registros existentes. |
+| Links de subtarefa após o login | **Feito em 21/12/2026** | O login preserva os parâmetros e a âncora de um destino do sistema, como o foco da subtarefa de um aviso de e-mail. |
+| Escopo do detalhe do item | **Aguardando aprovação** | [Análise](externo-escopo-detalhe-item.md) propõe restringir o detalhe aos itens próprios e decidir o destino dos links antigos conforme os vínculos da conta. |
 
 ### Cliente (portal)
 

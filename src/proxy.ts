@@ -16,7 +16,7 @@ export default auth((req) => {
   };
   // O proxy usa a presença do JWT como verificação rápida para redirecionamentos iniciais.
   const isLoggedIn = !!req.auth;
-  const { pathname } = req.nextUrl;
+  const { pathname, search } = req.nextUrl;
   // Rotas de entrada e recuperação devem poder ser abertas sem uma sessão.
   const isRotaPublica = ROTAS_PUBLICAS.some((rota) => pathname.startsWith(rota));
   // Permite exibir a mensagem de sessão invalidada sem redirecionar de volta ao painel.
@@ -26,7 +26,7 @@ export default auth((req) => {
   if (!isLoggedIn && !isRotaPublica) {
     // Guarda o caminho solicitado para que o login possa continuar o fluxo depois da autenticação.
     const url = new URL("/login", req.nextUrl.origin);
-    url.searchParams.set("callbackUrl", pathname);
+    url.searchParams.set("callbackUrl", `${pathname}${search}`);
     return proteger(NextResponse.redirect(url));
   }
 

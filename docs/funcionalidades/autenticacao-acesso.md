@@ -34,6 +34,7 @@ acessar.
 
 **Detalhes técnicos.**
 - **Rota:** `/login`.
+- **Links com sessão encerrada.** O login preserva o caminho e os parâmetros de um destino do sistema, como o foco de uma subtarefa. O formulário inclui a âncora do navegador para retomar o ponto indicado pelo link. A ação normaliza o destino local e usa a tela inicial quando o endereço é inválido.
 - **Identificação:** a tela apresenta o nome “Sistema de Gestão Múltiplus”, a marca e um painel institucional em telas largas, conforme a referência visual do login. O formulário permite mostrar ou ocultar a senha, avisa sobre Caps Lock e mantém o acesso à recuperação de senha. A tela orienta a procurar a equipe para suporte; contatos e política de privacidade aguardam dados e destino reais.
 - **Funções:** `autenticarComCredenciais` (`src/server/auth/credentials.ts`) e Auth.js,
   com sessão JWT (`src/server/auth/config.ts`).
