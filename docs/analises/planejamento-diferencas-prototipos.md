@@ -59,6 +59,7 @@ Regras que valem para todas as fases (AGENTS.md): trabalhar na `staging`, um com
 | Item | Classe | Observação |
 |---|---|---|
 | "Próxima ocorrência" da tarefa | **Feito em 18/11/2026** | Derivável da recorrência; a agenda já calcula a próxima ocorrência. |
+| Concluir tarefa recorrente em **Editar tarefa** | **Feito em 22/12/2026** | Usa a mesma conclusão do detalhe. Salva a edição, a decisão de pedido pendente e a próxima ocorrência em uma transação. A configuração salva define a próxima data e, se a frequência ou o dia semanal mudar, as subtarefas mantêm sua distância em relação ao ciclo anterior. [Análise aprovada](conclusao-tarefa-recorrente-pela-edicao.md) |
 | Texto de "Atribuição pendente" no cabeçalho | **Já existia** | O aviso aparece na tarefa; o protótipo não traz mais nada com esse nome. |
 | Coluna de etiquetas nas subtarefas | **Feito em 18/11/2026** | Consulta com junção; conferir custo da consulta. |
 | Texto do responsável com o papel dele | **Feito em 18/11/2026** | Consulta. |

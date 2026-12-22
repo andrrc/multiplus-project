@@ -16,9 +16,9 @@ import {
   atualizarSubtarefa,
   atualizarResponsavelSubtarefa,
   atualizarStatusSubtarefa,
-  atualizarTarefa,
   buscarSolicitacaoConclusaoPendente,
   cancelarSolicitacaoConclusao,
+  ConflitoConclusaoTarefa,
   concluirTarefa,
   adicionarDocumentoOperacional,
   criarDocumentoProjeto,
@@ -28,6 +28,7 @@ import {
   desativarOuReativar,
   decidirSolicitacaoConclusao,
   duplicarTarefa,
+  salvarEdicaoTarefa,
   solicitarConclusao,
 } from "@/lib/projetos-tarefas";
 import { criarComentario, destinatariosDoAvisoDeComentario, retirarComentarioDoPortal } from "@/lib/comentarios";
@@ -226,16 +227,12 @@ export async function criarTarefaERedirecionarAction(formData: FormData) {
   redirect(`/tarefas/${tarefa.id}`);
 }
 
-export async function atualizarTarefaAction(tarefaId: string, formData: FormData) {
+export async function atualizarTarefaAction(tarefaId: string, formData: FormData, pedidoExibidoId?: string | null) {
   const ctx = await obterContexto();
   const camposComprovante = comprovanteDoFormulario(formData);
   const fotoDeExemplo = await fotoDeExemploDoFormulario(ctx, formData);
   const dadosResponsavel = responsavel(texto(formData, "responsavelId"));
-  const statusSolicitado = statusTarefa(texto(formData, "status"));
-  const pedidoPendente = statusSolicitado === StatusTarefa.CONCLUIDO
-    ? await buscarSolicitacaoConclusaoPendente(ctx, "TAREFA", tarefaId)
-    : null;
-  const tarefa = await atualizarTarefa(ctx, tarefaId, {
+  const { tarefa, conclusao } = await salvarEdicaoTarefa(ctx, tarefaId, {
     nome: texto(formData, "nome"),
     descricao: texto(formData, "descricao") || null,
     prazo: dataOpcional(texto(formData, "prazo")) ?? new Date(NaN),
@@ -243,20 +240,13 @@ export async function atualizarTarefaAction(tarefaId: string, formData: FormData
       periodicidade: periodicidade(texto(formData, "periodicidade")),
       diaSemana: texto(formData, "diaSemana") ? Number(texto(formData, "diaSemana")) : null,
     diasAntecedencia: texto(formData, "diasAntecedencia") ? Number(texto(formData, "diasAntecedencia")) : null,
-    status: pedidoPendente ? undefined : statusSolicitado,
+    status: statusTarefa(texto(formData, "status")),
     horaVisitaMinutos: horaVisitaDoFormulario(formData.get("horaVisita")),
     ...camposComprovante,
     ...fotoDeExemplo,
-  });
-  if (pedidoPendente) {
-    const decisao = await decidirSolicitacaoConclusao(ctx, pedidoPendente.id, true);
-    await avisarResultadoConclusao(decisao, true);
-    revalidatePath("/subtarefas");
-    revalidatePath("/notificacoes");
-  }
-  revalidatePath(`/tarefas/${tarefaId}`);
-  revalidatePath(`/projetos/${tarefa.projetoId}`);
-  revalidatePath("/minha-agenda");
+  }, pedidoExibidoId);
+  if (conclusao) await avisarConclusaoAdministrativa(ctx.usuarioId, conclusao);
+  revalidarAlteracaoDeTarefa(tarefa);
   return tarefa;
 }
 
@@ -264,40 +254,56 @@ export async function alterarStatusTarefaAction(tarefaId: string, formData: Form
   const ctx = await obterContexto();
   const status = statusTarefa(texto(formData, "status"));
   if (!status) throw new Error("Status de tarefa inválido.");
-  let tarefa;
-  let aprovouPedidoPendente = false;
   if (status === StatusTarefa.CONCLUIDO) {
-    const pendente = await buscarSolicitacaoConclusaoPendente(ctx, "TAREFA", tarefaId);
-    if (pendente) {
-      const decisao = await decidirSolicitacaoConclusao(ctx, pendente.id, true);
-      tarefa = { id: tarefaId, nome: decisao.titulo, projetoId: decisao.projetoId, status: StatusTarefa.CONCLUIDO, atualizadoEm: decisao.solicitacao.decididoEm ?? new Date() };
-      aprovouPedidoPendente = true;
-      await avisarResultadoConclusao(decisao, true);
-    } else {
-      tarefa = (await concluirTarefa(ctx, tarefaId)).tarefa;
-    }
+    const conclusao = await concluirTarefa(ctx, tarefaId);
+    await avisarConclusaoAdministrativa(ctx.usuarioId, conclusao);
+    revalidarAlteracaoDeTarefa(conclusao.tarefa);
   } else {
-    tarefa = await atualizarStatusTarefa(ctx, tarefaId, status);
+    revalidarAlteracaoDeTarefa(await atualizarStatusTarefa(ctx, tarefaId, status));
   }
-  if (tarefa.status === "CONCLUIDO" && !aprovouPedidoPendente) void dispararEventoNotificacao(EventoNotificacao.TAREFA_CONCLUIDA, {
+}
+
+async function avisarConclusaoAdministrativa(
+  usuarioId: string,
+  { tarefa, concluiu, decisao }: Pick<Awaited<ReturnType<typeof concluirTarefa>>, "tarefa" | "concluiu" | "decisao">,
+) {
+  if (decisao) {
+    await avisarResultadoConclusao(decisao, true);
+    return;
+  }
+  if (!concluiu) return;
+  void dispararEventoNotificacao(EventoNotificacao.TAREFA_CONCLUIDA, {
     titulo: `Tarefa concluída: ${tarefa.nome}`,
     mensagem: `A tarefa ${tarefa.nome} foi marcada como concluída.`,
     url: `/tarefas/${tarefa.id}`,
     entidadeId: tarefa.id,
     alvo: { tipo: "TAREFA", id: tarefa.id },
     dedupeKey: `tarefa-concluida:${tarefa.id}:${tarefa.atualizadoEm.toISOString()}`,
-    usuarioIds: [...(await listarAdministradoresAtivos()).filter((usuarioId) => usuarioId !== ctx.usuarioId), ...await listarClientesAtivosDoProjeto(tarefa.projetoId)],
+    usuarioIds: [...(await listarAdministradoresAtivos()).filter((id) => id !== usuarioId), ...await listarClientesAtivosDoProjeto(tarefa.projetoId)],
     urlCliente: `/portal/${tarefa.projetoId}`,
   });
-  revalidatePath(`/tarefas/${tarefaId}`);
+}
+
+function revalidarAlteracaoDeTarefa(tarefa: { id: string; projetoId: string }) {
+  revalidatePath(`/tarefas/${tarefa.id}`);
+  revalidatePath(`/minhas-tarefas/${tarefa.id}`);
   revalidatePath(`/projetos/${tarefa.projetoId}`);
   revalidatePath("/tarefas");
   revalidatePath("/subtarefas");
+  revalidatePath("/agenda");
+  revalidatePath("/notificacoes");
   revalidarTrabalhoDoInterno();
 }
 
-export async function atualizarTarefaERedirecionarAction(tarefaId: string, formData: FormData) {
-  await atualizarTarefaAction(tarefaId, formData);
+export type EstadoEdicaoTarefa = { erro?: string };
+
+export async function atualizarTarefaERedirecionarAction(tarefaId: string, pedidoExibidoId: string | null, _estado: EstadoEdicaoTarefa, formData: FormData): Promise<EstadoEdicaoTarefa> {
+  try {
+    await atualizarTarefaAction(tarefaId, formData, pedidoExibidoId);
+  } catch (erro) {
+    if (erro instanceof ConflitoConclusaoTarefa) return { erro: erro.message };
+    throw erro;
+  }
   redirect(`/tarefas/${tarefaId}`);
 }
 
@@ -514,20 +520,8 @@ async function concluirTarefaComObservacao(tarefaId: string, observacao: string 
   const ctx = await obterContexto();
   if (ctx.perfil === "ADMIN") {
     const resultado = await concluirTarefa(ctx, tarefaId);
-    void dispararEventoNotificacao(EventoNotificacao.TAREFA_CONCLUIDA, {
-      titulo: `Tarefa concluída: ${resultado.tarefa.nome}`,
-      mensagem: `A tarefa ${resultado.tarefa.nome} foi marcada como concluída.`,
-      url: `/tarefas/${tarefaId}`,
-      entidadeId: tarefaId,
-      alvo: { tipo: "TAREFA", id: tarefaId },
-      dedupeKey: `tarefa-concluida:${tarefaId}:${resultado.tarefa.atualizadoEm.toISOString()}`,
-      usuarioIds: [...(await listarAdministradoresAtivos()).filter((usuarioId) => usuarioId !== ctx.usuarioId), ...await listarClientesAtivosDoProjeto(resultado.tarefa.projetoId)],
-      urlCliente: `/portal/${resultado.tarefa.projetoId}`,
-    });
-    revalidatePath(`/tarefas/${tarefaId}`);
-    revalidatePath(`/minhas-tarefas/${tarefaId}`);
-    revalidatePath(`/projetos/${resultado.tarefa.projetoId}`);
-    revalidatePath("/subtarefas");
+    await avisarConclusaoAdministrativa(ctx.usuarioId, resultado);
+    revalidarAlteracaoDeTarefa(resultado.tarefa);
     return;
   }
 
@@ -599,7 +593,7 @@ async function avisarResultadoConclusao(
     dedupeKey: `solicitacao-conclusao:${decisao.solicitacao.id}:${aprovada ? "aprovada" : "rejeitada"}`,
     usuarioIds: [decisao.solicitanteId],
   });
-  if (aprovada && decisao.tipo === "TAREFA") void dispararEventoNotificacao(EventoNotificacao.TAREFA_CONCLUIDA, {
+  if (decisao.concluiuTarefa) void dispararEventoNotificacao(EventoNotificacao.TAREFA_CONCLUIDA, {
     titulo: `Tarefa concluída: ${decisao.titulo}`,
     mensagem: `A tarefa ${decisao.titulo} foi confirmada como concluída.`,
     url: `/tarefas/${decisao.itemId}`,

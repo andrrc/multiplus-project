@@ -42,6 +42,8 @@ describe("action de conclusão de tarefa", () => {
         atualizadoEm: new Date("2026-10-23T12:00:00.000Z"),
       },
       proxima: null,
+      concluiu: true,
+      decisao: null,
     });
     mocks.solicitarConclusao.mockResolvedValue({
       solicitacao: { id: "pedido-1" },
@@ -77,5 +79,14 @@ describe("action de conclusão de tarefa", () => {
       entidadeId: "pedido-1",
       usuarioIds: ["admin-1", "admin-2"],
     }));
+  });
+
+  it("não envia outro aviso se a tarefa já estava concluída", async () => {
+    mocks.obterContexto.mockResolvedValue({ usuarioId: "admin-1", perfil: "ADMIN" });
+    mocks.concluirTarefa.mockResolvedValueOnce({ tarefa: { id: "tarefa-1", projetoId: "projeto-1" }, concluiu: false, decisao: null });
+
+    await concluirTarefaAction("tarefa-1");
+
+    expect(mocks.dispararEventoNotificacao).not.toHaveBeenCalled();
   });
 });

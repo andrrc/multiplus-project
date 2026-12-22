@@ -28,17 +28,22 @@ export function CamposStatusTarefa({
   statusInicial = "A_INICIAR",
   horaMinutos,
   opcoes = Object.entries(rotulosAdmin),
+  aoAlterarStatus,
 }: {
   statusInicial?: string;
   horaMinutos?: number | null;
   opcoes?: ReadonlyArray<readonly [string, string]>;
+  aoAlterarStatus?: (status: string) => void;
 }) {
   const [status, definirStatus] = useState(statusInicial);
   const agendada = status === STATUS_VISITA;
   return (
     <div className="grid content-start gap-4">
       <Campo label="Status">
-        <select name="status" value={status} onChange={(evento) => definirStatus(evento.target.value)} className={inputClass}>
+        <select name="status" value={status} onChange={(evento) => {
+          definirStatus(evento.target.value);
+          aoAlterarStatus?.(evento.target.value);
+        }} className={inputClass}>
           {opcoes.map(([valor, rotulo]) => <option key={valor} value={valor}>{rotulo}</option>)}
         </select>
       </Campo>

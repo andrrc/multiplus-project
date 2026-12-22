@@ -10,6 +10,7 @@ import {
   StatusSolicitacaoConclusao,
   type Prisma,
   type Periodicidade,
+  type Tarefa,
 } from "@prisma/client";
 import { comContextoDeUsuario, type ContextoUsuario } from "@/lib/prisma-app";
 import { salvarEtiquetasSubtarefa, type EtiquetaSelecionada } from "@/lib/etiquetas";
@@ -388,76 +389,80 @@ export async function decidirSolicitacaoConclusao(
   comentario?: string | null,
 ) {
   if (ctx.perfil !== "ADMIN" && ctx.perfil !== "ADMIN_INTERNO") throw new Error("Ação restrita ao Administrador.");
+  return comContextoDeUsuario(ctx, (tx) => decidirSolicitacaoNaTransacao(tx, ctx, solicitacaoId, aprovar, comentario));
+}
+
+async function decidirSolicitacaoNaTransacao(
+  tx: Prisma.TransactionClient,
+  ctx: ContextoUsuario,
+  solicitacaoId: string,
+  aprovar: boolean,
+  comentario?: string | null,
+  dataDaSerieAnterior?: Date | null,
+) {
   // Texto vazio equivale à ausência de comentário; o limite é conferido no servidor.
   const observacao = comentario?.trim() || null;
   if (observacao && observacao.length > 2000) throw new Error("O comentário deve ter no máximo 2000 caracteres.");
 
-  return comContextoDeUsuario(ctx, async (tx) => {
-    if (ctx.perfil === "ADMIN_INTERNO") {
-      // O interno só decide o pedido de um colaborador externo, em projeto ao qual está atribuído. A função do banco confere
-      // isso e libera a decisão apenas deste pedido, nesta transação; sem direito, a resposta é a mesma de antes.
-      const [{ ok }] = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pode_decidir_solicitacao_delegada(${solicitacaoId}) AS ok`;
-      if (!ok) throw new Error("Ação restrita ao Administrador.");
-      await tx.$queryRaw`SELECT habilitar_decisao_delegada(${solicitacaoId})`;
-    }
-    await tx.$queryRaw`SELECT "id" FROM "solicitacoes_conclusao" WHERE "id" = ${solicitacaoId} FOR UPDATE`;
-    const atual = await tx.solicitacaoConclusao.findUnique({
-      where: { id: solicitacaoId },
-      include: {
-        tarefa: { select: { id: true, nome: true, projetoId: true, prazo: true, periodicidade: true, prazoOriginal: true, diaSemana: true, status: true, ativo: true, projeto: { select: { ativo: true, cliente: { select: { ativo: true } } } } } },
-        subtarefa: { select: { id: true, titulo: true, tarefaId: true, status: true, ativo: true, tarefa: { select: { nome: true, projetoId: true, ativo: true, projeto: { select: { ativo: true, cliente: { select: { ativo: true } } } } } } } },
-      },
-    });
-    if (!atual || atual.status !== StatusSolicitacaoConclusao.PENDENTE) throw new Error("RN-007: esta solicitação já foi decidida ou não existe.");
-    // Devolver um envio com comprovantes exige o motivo, que volta ao colaborador (o banco repete esta regra).
-    if (!aprovar && !observacao && await tx.arquivoComprovante.count({ where: { solicitacaoId } }) > 0) {
-      throw new Error("RN-009: informe o motivo da devolução do comprovante.");
-    }
-
-    let proximaId: string | null = null;
-    if (aprovar && atual.tarefa) {
-      if (atual.tarefa.status === StatusTarefa.CANCELADO || !atual.tarefa.ativo || !atual.tarefa.projeto.ativo || !atual.tarefa.projeto.cliente.ativo) throw new Error("RN-007: tarefa, projeto ou cliente inativo/cancelado não pode ser aprovado.");
-      const proximoPrazo = atual.tarefa.periodicidade && atual.tarefa.prazo
-        ? calcularProximaOcorrencia(atual.tarefa.prazo, atual.tarefa.periodicidade, atual.tarefa.prazoOriginal ?? atual.tarefa.prazo, atual.tarefa.diaSemana)
-        : null;
-      const dataDaSerie = atual.tarefa.periodicidade && atual.tarefa.prazo
-        ? dataDaSerieDaOcorrencia(atual.tarefa.prazo, atual.tarefa.periodicidade, atual.tarefa.prazoOriginal ?? atual.tarefa.prazo, atual.tarefa.diaSemana)
-        : null;
-      const resultado = await tx.$queryRaw<{ tarefa_id: string; proxima_id: string | null }[]>`
-        SELECT * FROM concluir_tarefa(${atual.tarefa.id}, CAST(${proximoPrazo} AS timestamp), CAST(${dataDaSerie} AS timestamp))
-      `;
-      proximaId = resultado[0]?.proxima_id ?? null;
-    } else if (aprovar && atual.subtarefa) {
-      if (!atual.subtarefa.ativo || !subtarefaAberta(atual.subtarefa.status) || !atual.subtarefa.tarefa.ativo || !atual.subtarefa.tarefa.projeto.ativo || !atual.subtarefa.tarefa.projeto.cliente.ativo) throw new Error("RN-004: subtarefa, tarefa, projeto ou cliente inativo/cancelado não pode ser aprovada.");
-      await tx.subtarefa.update({ where: { id: atual.subtarefa.id }, data: { status: StatusSubtarefa.CONCLUIDO } });
-    } else if (atual.tarefa) {
-      await tx.tarefa.update({ where: { id: atual.tarefa.id }, data: { status: atual.statusAnterior as StatusTarefa } });
-    } else if (atual.subtarefa) {
-      await tx.subtarefa.update({ where: { id: atual.subtarefa.id }, data: { status: atual.statusAnterior as StatusSubtarefa } });
-    }
-
-    const solicitacao = await tx.solicitacaoConclusao.update({
-      where: { id: solicitacaoId },
-      data: {
-        status: aprovar ? StatusSolicitacaoConclusao.APROVADA : StatusSolicitacaoConclusao.REJEITADA,
-        decididoPorId: ctx.usuarioId,
-        decididoPorNome: (await tx.usuario.findUniqueOrThrow({ where: { id: ctx.usuarioId }, select: { nome: true } })).nome,
-        decididoEm: new Date(),
-        comentarioDecisao: aprovar ? null : observacao,
-      },
-    });
-    return {
-      solicitacao,
-      tipo: atual.tarefa ? "TAREFA" as const : "SUBTAREFA" as const,
-      itemId: atual.tarefa?.id ?? atual.subtarefa!.id,
-      tarefaId: atual.tarefa?.id ?? atual.subtarefa!.tarefaId,
-      projetoId: atual.tarefa?.projetoId ?? atual.subtarefa!.tarefa.projetoId,
-      titulo: atual.tarefa?.nome ?? atual.subtarefa!.titulo,
-      solicitanteId: atual.solicitadoPorId,
-      aprovada: aprovar,
-      proximaId,
-    };
+  if (ctx.perfil === "ADMIN_INTERNO") {
+    // O interno só decide o pedido de um colaborador externo, em projeto ao qual está atribuído. A função do banco confere
+    // isso e libera a decisão apenas deste pedido, nesta transação; sem direito, a resposta é a mesma de antes.
+    const [{ ok }] = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pode_decidir_solicitacao_delegada(${solicitacaoId}) AS ok`;
+    if (!ok) throw new Error("Ação restrita ao Administrador.");
+    await tx.$queryRaw`SELECT habilitar_decisao_delegada(${solicitacaoId})`;
+  }
+  const [vinculo] = await tx.$queryRaw<{ tarefaId: string | null }[]>`
+    SELECT "tarefaId" FROM "solicitacoes_conclusao" WHERE "id" = ${solicitacaoId} FOR UPDATE
+  `;
+  if (vinculo?.tarefaId) await bloquearTarefa(tx, vinculo.tarefaId);
+  const atual = await tx.solicitacaoConclusao.findUnique({
+    where: { id: solicitacaoId },
+    include: {
+      tarefa: { select: { id: true, nome: true, projetoId: true, prazo: true, periodicidade: true, prazoOriginal: true, diaSemana: true, status: true, ativo: true, projeto: { select: { ativo: true, cliente: { select: { ativo: true } } } } } },
+      subtarefa: { select: { id: true, titulo: true, tarefaId: true, status: true, ativo: true, tarefa: { select: { nome: true, projetoId: true, ativo: true, projeto: { select: { ativo: true, cliente: { select: { ativo: true } } } } } } } },
+    },
   });
+  if (!atual || atual.status !== StatusSolicitacaoConclusao.PENDENTE) throw new Error("RN-007: esta solicitação já foi decidida ou não existe.");
+  // Devolver um envio com comprovantes exige o motivo, que volta ao colaborador (o banco repete esta regra).
+  if (!aprovar && !observacao && await tx.arquivoComprovante.count({ where: { solicitacaoId } }) > 0) {
+    throw new Error("RN-009: informe o motivo da devolução do comprovante.");
+  }
+
+  let proximaId: string | null = null;
+  if (aprovar && atual.tarefa) {
+    if (atual.tarefa.status === StatusTarefa.CANCELADO || !atual.tarefa.ativo || !atual.tarefa.projeto.ativo || !atual.tarefa.projeto.cliente.ativo) throw new Error("RN-007: tarefa, projeto ou cliente inativo/cancelado não pode ser aprovado.");
+    proximaId = await concluirTarefaNoBanco(tx, atual.tarefa, dataDaSerieAnterior);
+  } else if (aprovar && atual.subtarefa) {
+    if (!atual.subtarefa.ativo || !subtarefaAberta(atual.subtarefa.status) || !atual.subtarefa.tarefa.ativo || !atual.subtarefa.tarefa.projeto.ativo || !atual.subtarefa.tarefa.projeto.cliente.ativo) throw new Error("RN-004: subtarefa, tarefa, projeto ou cliente inativo/cancelado não pode ser aprovada.");
+    await tx.subtarefa.update({ where: { id: atual.subtarefa.id }, data: { status: StatusSubtarefa.CONCLUIDO } });
+  } else if (atual.tarefa) {
+    await tx.tarefa.update({ where: { id: atual.tarefa.id }, data: { status: atual.statusAnterior as StatusTarefa } });
+  } else if (atual.subtarefa) {
+    await tx.subtarefa.update({ where: { id: atual.subtarefa.id }, data: { status: atual.statusAnterior as StatusSubtarefa } });
+  }
+
+  const solicitacao = await tx.solicitacaoConclusao.update({
+    where: { id: solicitacaoId },
+    data: {
+      status: aprovar ? StatusSolicitacaoConclusao.APROVADA : StatusSolicitacaoConclusao.REJEITADA,
+      decididoPorId: ctx.usuarioId,
+      decididoPorNome: (await tx.usuario.findUniqueOrThrow({ where: { id: ctx.usuarioId }, select: { nome: true } })).nome,
+      decididoEm: new Date(),
+      comentarioDecisao: aprovar ? null : observacao,
+    },
+  });
+  return {
+    solicitacao,
+    tipo: atual.tarefa ? "TAREFA" as const : "SUBTAREFA" as const,
+    itemId: atual.tarefa?.id ?? atual.subtarefa!.id,
+    tarefaId: atual.tarefa?.id ?? atual.subtarefa!.tarefaId,
+    projetoId: atual.tarefa?.projetoId ?? atual.subtarefa!.tarefa.projetoId,
+    titulo: atual.tarefa?.nome ?? atual.subtarefa!.titulo,
+    solicitanteId: atual.solicitadoPorId,
+    aprovada: aprovar,
+    proximaId,
+    concluiuTarefa: aprovar && !!atual.tarefa && atual.tarefa.status !== StatusTarefa.CONCLUIDO,
+  };
 }
 
 /** Monta as opções de responsável preservando os demais filtros da lista. */
@@ -1652,11 +1657,22 @@ export async function criarTarefa(ctx: ContextoUsuario, dados: DadosTarefa) {
   return resultado.tarefa;
 }
 
-/** Atualiza tarefa e sincroniza atribuições/notificações se o responsável mudar. */
+type DadosAtualizacaoTarefa = Omit<DadosTarefa, "projetoId" | "prazo"> & { prazo: Date };
+
 export async function atualizarTarefa(
   ctx: ContextoUsuario,
   tarefaId: string,
-  dados: Omit<DadosTarefa, "projetoId" | "prazo"> & { prazo: Date },
+  dados: DadosAtualizacaoTarefa,
+) {
+  return (await salvarEdicaoTarefa(ctx, tarefaId, dados)).tarefa;
+}
+
+/** Salva a edição e, quando aplicável, a conclusão e a decisão do pedido na mesma transação. */
+export async function salvarEdicaoTarefa(
+  ctx: ContextoUsuario,
+  tarefaId: string,
+  dados: DadosAtualizacaoTarefa,
+  pedidoExibidoId?: string | null,
 ) {
   exigirAdministrador(ctx);
   if (!dados.prazo || Number.isNaN(dados.prazo.getTime())) throw new Error("Informe um prazo válido.");
@@ -1666,8 +1682,13 @@ export async function atualizarTarefa(
   }
 
   const resultado = await comContextoDeUsuario(ctx, async (tx) => {
+    const concluir = dados.status === StatusTarefa.CONCLUIDO;
+    const pedidoId = concluir ? await bloquearParaConclusaoAdministrativa(tx, tarefaId, pedidoExibidoId) : null;
     // Guarda vínculos anteriores para remover acessos obsoletos e notificar novos responsáveis.
-    const anterior = await tx.tarefa.findUniqueOrThrow({ where: { id: tarefaId }, select: { responsavelId: true, responsavelUsuarioId: true, projetoId: true, status: true } });
+    const anterior = await tx.tarefa.findUniqueOrThrow({
+      where: { id: tarefaId },
+      select: { responsavelId: true, responsavelUsuarioId: true, projetoId: true, status: true, prazo: true, prazoOriginal: true, periodicidade: true, diaSemana: true },
+    });
     validarHoraParaStatusDaVisita(dados.horaVisitaMinutos, dados.status ?? anterior.status);
     await validarResponsavel(tx, anterior.projetoId, dados.responsavelId, dados.responsavelUsuarioId, anterior.responsavelUsuarioId);
     const tarefa = await tx.tarefa.update({
@@ -1679,7 +1700,7 @@ export async function atualizarTarefa(
           periodicidade: dados.periodicidade ?? null,
           diaSemana: dados.periodicidade === "SEMANAL" ? (dados.diaSemana ?? dados.prazo.getUTCDay()) : null,
         diasAntecedencia: dados.diasAntecedencia ?? null,
-        status: dados.status ?? undefined,
+        status: concluir ? undefined : dados.status,
         horaVisitaMinutos: dados.horaVisitaMinutos,
         responsavelId: dados.responsavelId ?? null,
         responsavelUsuarioId: dados.responsavelUsuarioId ?? null,
@@ -1720,12 +1741,16 @@ export async function atualizarTarefa(
       });
       if (anterior.responsavelUsuarioId !== dados.responsavelUsuarioId) usuariosAtribuidos.add(dados.responsavelUsuarioId);
     }
-    return { tarefa, usuariosAtribuidos: [...usuariosAtribuidos] };
+    // Quando o calendário muda, a próxima data usa os campos salvos, mas as subtarefas mantêm a distância do ciclo anterior.
+    const mudouRecorrencia = anterior.periodicidade !== tarefa.periodicidade || anterior.diaSemana !== tarefa.diaSemana;
+    const dataDaSerieAnterior = concluir && mudouRecorrencia ? dataDaOcorrenciaAtual(anterior) : null;
+    const conclusao = concluir ? await concluirTarefaAdministrativaNaTransacao(tx, ctx, tarefa, pedidoId, dataDaSerieAnterior) : null;
+    return { tarefa: conclusao?.tarefa ?? tarefa, conclusao, usuariosAtribuidos };
   });
   for (const usuarioId of resultado.usuariosAtribuidos) {
     void dispararNotificacaoAtribuicaoRecebida(usuarioId, "TAREFA", resultado.tarefa.id);
   }
-  return resultado.tarefa;
+  return { tarefa: resultado.tarefa, conclusao: resultado.conclusao };
 }
 
 /** Atualiza somente o status de uma tarefa administrativa. */
@@ -1918,27 +1943,73 @@ export async function desativarOuReativar(
   return definirAtivo(ctx, entidade, id, ativo);
 }
 
-/** Conclui uma tarefa administrativa usando a operação SQL atômica da recorrência. */
+type DatasDaRecorrencia = Pick<Tarefa, "id" | "periodicidade" | "prazo" | "prazoOriginal" | "diaSemana">;
+
+function dataDaOcorrenciaAtual({ prazo, periodicidade, prazoOriginal, diaSemana }: Omit<DatasDaRecorrencia, "id">) {
+  return prazo ? dataDaSerieDaOcorrencia(prazo, periodicidade, prazoOriginal ?? prazo, diaSemana) : null;
+}
+
+async function concluirTarefaNoBanco(tx: Prisma.TransactionClient, tarefa: DatasDaRecorrencia, dataDaSerieAnterior?: Date | null) {
+  const { id, prazo, periodicidade, prazoOriginal, diaSemana } = tarefa;
+  const proximoPrazo = prazo ? calcularProximaOcorrencia(prazo, periodicidade, prazoOriginal ?? prazo, diaSemana) : null;
+  const dataDaSerie = dataDaSerieAnterior ?? dataDaOcorrenciaAtual(tarefa);
+  const [resultado] = await tx.$queryRaw<{ proxima_id: string | null }[]>`
+    SELECT proxima_id FROM concluir_tarefa(${id}, CAST(${proximoPrazo} AS timestamp), CAST(${dataDaSerie} AS timestamp))
+  `;
+  return resultado?.proxima_id ?? null;
+}
+
+async function bloquearTarefa(tx: Prisma.TransactionClient, tarefaId: string) {
+  await tx.$queryRaw`SELECT "id" FROM "tarefas" WHERE "id" = ${tarefaId} FOR UPDATE`;
+}
+
+export class ConflitoConclusaoTarefa extends Error {
+  constructor() {
+    super("O pedido de conclusão mudou. Recarregue a página antes de salvar.");
+  }
+}
+
+async function bloquearParaConclusaoAdministrativa(tx: Prisma.TransactionClient, tarefaId: string, pedidoExibidoId?: string | null) {
+  const localizarPedido = () => tx.solicitacaoConclusao.findFirst({
+    where: { tarefaId, status: StatusSolicitacaoConclusao.PENDENTE }, select: { id: true },
+  });
+  const pedido = await localizarPedido();
+  const pedidoId = pedido?.id ?? null;
+  if (pedidoExibidoId !== undefined && pedidoExibidoId !== pedidoId) throw new ConflitoConclusaoTarefa();
+  // A decisão também bloqueia o pedido antes da tarefa. Se um pedido chegou durante a espera pela tarefa,
+  // pedimos uma nova tentativa em vez de inverter a ordem dos bloqueios ou concluir ignorando o pedido.
+  if (pedidoId) await tx.$queryRaw`SELECT "id" FROM "solicitacoes_conclusao" WHERE "id" = ${pedidoId} FOR UPDATE`;
+  await bloquearTarefa(tx, tarefaId);
+  const pedidoAtual = await localizarPedido();
+  if ((pedidoAtual?.id ?? null) !== pedidoId) throw new ConflitoConclusaoTarefa();
+  return pedidoId;
+}
+
+async function concluirTarefaAdministrativaNaTransacao(
+  tx: Prisma.TransactionClient,
+  ctx: ContextoUsuario,
+  atual: Tarefa,
+  pedidoId: string | null,
+  dataDaSerieAnterior?: Date | null,
+) {
+  const concluiu = atual.status !== StatusTarefa.CONCLUIDO;
+  if (!concluiu && !pedidoId) return { tarefa: atual, proximaId: null, concluiu, decisao: null };
+
+  const decisao = pedidoId ? await decidirSolicitacaoNaTransacao(tx, ctx, pedidoId, true, null, dataDaSerieAnterior) : null;
+  const proximaId = decisao ? decisao.proximaId : await concluirTarefaNoBanco(tx, atual, dataDaSerieAnterior);
+  const tarefa = await tx.tarefa.findUniqueOrThrow({ where: { id: atual.id } });
+  return { tarefa, proximaId, concluiu, decisao };
+}
+
+/** Conclui uma tarefa administrativa, aprovando o pedido pendente se houver. */
 export async function concluirTarefa(ctx: ContextoUsuario, tarefaId: string) {
   exigirAdministrador(ctx);
   return comContextoDeUsuario(ctx, async (tx) => {
+    const pedidoId = await bloquearParaConclusaoAdministrativa(tx, tarefaId);
     const atual = await tx.tarefa.findUniqueOrThrow({ where: { id: tarefaId } });
-    if (atual.status === StatusTarefa.CONCLUIDO) return { tarefa: atual, proxima: null };
-
-    const prazo = atual.periodicidade && atual.prazo
-      ? calcularProximaOcorrencia(atual.prazo, atual.periodicidade, atual.prazoOriginal ?? atual.prazo, atual.diaSemana)
-      : null;
-    const dataDaSerie = atual.periodicidade && atual.prazo
-      ? dataDaSerieDaOcorrencia(atual.prazo, atual.periodicidade, atual.prazoOriginal ?? atual.prazo, atual.diaSemana)
-      : null;
-    const resultado = await tx.$queryRaw<{ tarefa_id: string; proxima_id: string | null }[]>`
-      SELECT * FROM concluir_tarefa(${tarefaId}, CAST(${prazo} AS timestamp), CAST(${dataDaSerie} AS timestamp))
-    `;
-    const tarefa = await tx.tarefa.findUniqueOrThrow({ where: { id: tarefaId } });
-    const proxima = resultado[0]?.proxima_id
-      ? await tx.tarefa.findUnique({ where: { id: resultado[0].proxima_id } })
-      : null;
-    return { tarefa, proxima };
+    const resultado = await concluirTarefaAdministrativaNaTransacao(tx, ctx, atual, pedidoId);
+    const proxima = resultado.proximaId ? await tx.tarefa.findUnique({ where: { id: resultado.proximaId } }) : null;
+    return { ...resultado, proxima };
   });
 }
 

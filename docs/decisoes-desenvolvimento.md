@@ -9,6 +9,7 @@ Como registrar: ver a seção 7 do `AGENTS.md`.
 
 | Data | Módulo | Alteração | Commit |
 |---|---|---|---|
+| 2026-12-22 | [Tarefas](funcionalidades/tarefas.md) | Aprovar e implementar a conclusão pela edição na mesma operação do detalhe. A nova configuração define a data seguinte e mudanças de frequência ou dia semanal preservam nas subtarefas a distância em relação ao ciclo anterior. [Análise](analises/conclusao-tarefa-recorrente-pela-edicao.md) | este commit |
 | 2026-11-03 | [Tarefas](funcionalidades/tarefas.md), [Subtarefas](funcionalidades/subtarefas.md) | Compactar os filtros e preservar seus nomes acessíveis | este commit |
 | 2026-11-03 | [Interface](funcionalidades/interface.md), [Clientes](funcionalidades/clientes.md), [Projetos](funcionalidades/projetos.md), [Tarefas](funcionalidades/tarefas.md), [Subtarefas](funcionalidades/subtarefas.md) | Remover a dica “Deslize para ver as demais colunas” das tabelas com rolagem horizontal | este commit |
 | 2026-11-03 | [Tarefas](funcionalidades/tarefas.md), [Subtarefas](funcionalidades/subtarefas.md) | Exportar as listas filtradas em PDF com a identidade visual da Agenda, preservando filtros, semáforos, data exata e paginação ([análise](analises/exportacao-pdf-tarefas-subtarefas.md)) | este commit |

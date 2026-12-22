@@ -205,8 +205,8 @@ A listagem administrativa de tarefas está em adaptação visual aos modelos da 
 - **Semanal:** repete no dia da semana escolhido em "Repetir em".
 - **Demais periodicidades:** repetem no mesmo dia do mês do prazo original. Em mês mais
   curto usa o último dia (31/01 vira 28/02 e depois volta a 31/03).
-- **Subtarefas copiadas:** entram apenas as ativas e não canceladas, com status "Em
-  andamento" e o prazo deslocado na mesma proporção. **Elas não levam o responsável** e
+- **Subtarefas copiadas:** entram apenas as ativas e não canceladas, com status "A iniciar"
+  e o prazo deslocado na mesma proporção. **Elas não levam o responsável** e
   aparecem como "sem responsável" na listagem.
 - **Encerrar a série:** basta editar a tarefa e escolher "Sem recorrência".
 
@@ -218,7 +218,7 @@ A listagem administrativa de tarefas está em adaptação visual aos modelos da 
   ao prazo atual e acompanha a prorrogação.
 - **Criação da ocorrência:** a função SQL `concluir_tarefa` cria a próxima ocorrência na
   mesma transação da conclusão, sem duplicar se já existir uma com a mesma série e o mesmo
-  prazo. A versão vigente está em `20261124150000_concluir_tarefa_data_da_serie`.
+  prazo. A versão vigente está em `20261214191000_classificacao_documentos`.
 - **Foto de exemplo:** o objeto vai para o bucket antes de o restante do formulário ser validado; se a validação falhar depois, sobra um objeto sem referência (limite aceito, porque o sistema nunca apaga objetos do bucket).
 - **Subtarefas copiadas:** o prazo de cada cópia é o da próxima ocorrência mais a distância da
   subtarefa até a **data da série** da ocorrência atual (`dataDaSerieDaOcorrencia`, passada a
@@ -226,6 +226,11 @@ A listagem administrativa de tarefas está em adaptação visual aos modelos da 
   (pedido de prazo aprovado ou edição da administração) não desloca as subtarefas da ocorrência
   seguinte; sem prorrogação o resultado é o de sempre. A prorrogação da própria subtarefa continua
   sendo herdada pela cópia. Semanal sem dia fixo (só dado antigo) mede pelo prazo vigente.
+- **Edição junto da conclusão:** a próxima tarefa usa o prazo, a frequência e o dia semanal
+  salvos. Se a frequência ou o dia semanal mudar no mesmo formulário, as subtarefas copiam
+  a distância em relação à data da série anterior à edição. Escolher **Sem recorrência** e
+  concluir encerra a ocorrência sem gerar outra. O formulário mostra a próxima data antes
+  de salvar. [Análise aprovada](../analises/conclusao-tarefa-recorrente-pela-edicao.md)
 - **Campos da série:** `serieId`, `prazoOriginal`, `periodicidade` e `diaSemana`. Tarefas
   semanais antigas receberam o dia da semana do próprio prazo.
 - **Testes:**
@@ -246,6 +251,11 @@ A listagem administrativa de tarefas está em adaptação visual aos modelos da 
   traz comprovantes; o solicitante pode retirar seu próprio pedido pendente.
 - **Após confirmar:** o status passa a concluído e o colaborador não pode mais editar a
   tarefa. ADMIN continua podendo editar e reabrir.
+- **Conclusão pela administração:** a edição e a troca rápida de status passam pela mesma
+  operação. Se houver pedido pendente, a conclusão confirma o pedido. Pela edição, os
+  campos, a confirmação e a próxima ocorrência são gravados na mesma transação. Se o pedido
+  exibido tiver sido alterado antes do salvamento, a tela orienta recarregar. Uma edição
+  posterior com o status **Concluído** não reaplica a conclusão nem reenvia o aviso.
 - **Recorrência:** a próxima ocorrência só é criada depois da confirmação, na mesma
   operação que conclui a tarefa. Pedidos retirados ou rejeitados não criam ocorrências.
 - **Histórico:** pedidos, retiradas e decisões ficam registrados; existe no máximo um
@@ -562,6 +572,7 @@ criadas antes da mudança preservam sua autoria, seu histórico e seu responsáv
 
 | Data | Commit | Alteração |
 |---|---|---|
+| 2026-12-22 | este commit | Conclusão administrativa pela edição usa a operação do detalhe e materializa a próxima ocorrência na mesma transação da edição e da decisão do pedido. A troca de ritmo mantém a distância das subtarefas em relação ao ciclo anterior. |
 | 2026-12-11 | este commit | Minhas tarefas do interno alinhada ao protótipo `02-minhas-tarefas`: contagem nas abas, filtro de tipo em lista de seleção, rótulo TAREFA/SUBTAREFA, "em <tarefa>", progresso e recorrência na linha; "Minhas" esconde concluídas e canceladas por padrão (`todos=1` mostra) e põe o item que aguarda confirmação depois dos abertos; Concluir abre uma janela com comentário opcional (Minhas, Da equipe e Painel); "Da equipe" ganha a coluna Responsável com o papel e o Concluir nos itens dele |
 | 2026-12-10 | este commit | Faixa de resumo do detalhe da tarefa mais compacta: proporções do protótipo `05-tarefa`, "Cobrar responsável" como link na linha do rótulo e "Não recorrente" sem destaque. A faixa do projeto ganhou as proporções do `04-projeto`. |
 | 2026-12-10 | e5085e5 | Documentos de apoio da tarefa (`documentos.tarefaId`, cliente sem leitura, levados à próxima ocorrência) e "Duplicar tarefa" pela administração (`duplicar_tarefa`), conforme a análise aprovada. |
