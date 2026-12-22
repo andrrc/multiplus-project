@@ -6,8 +6,9 @@ import { useRouter } from "next/navigation";
 import { IconAlertCircle, IconAlertTriangle, IconCircleCheck, IconInfoCircle, IconX } from "@tabler/icons-react";
 import type { Perfil } from "@prisma/client";
 import { formatarDataHoraBrasilia } from "@/lib/datas";
-import { criarAmostrasToastDemonstracao, enfileirarToast, EVENTO_GERAR_TOASTS_DEMONSTRACAO, rotaCentralNotificacoes, rotaSeguraDoToast, substituirAmostrasToast, textoResumoNotificacoes, tipoToastDoEvento, toastsVisiveis, type NotificacaoToast, type TipoToast } from "@/lib/notificacoes-toasts";
-import { marcarNotificacaoLidaAction } from "./notificacoes/actions";
+import { rotaParaAbrirAviso } from "@/lib/notificacoes-rotas";
+import { criarAmostrasToastDemonstracao, enfileirarToast, EVENTO_GERAR_TOASTS_DEMONSTRACAO, rotaSeguraDoToast, substituirAmostrasToast, textoResumoNotificacoes, tipoToastDoEvento, toastsVisiveis, type NotificacaoToast, type TipoToast } from "@/lib/notificacoes-toasts";
+import { abrirAvisoAction } from "./notificacoes/actions";
 
 type Toast = NotificacaoToast & { resumo?: boolean; demonstracao?: boolean; tipoVisual?: TipoToast };
 
@@ -91,7 +92,10 @@ function ToastCard({
   const tipo = toast.resumo ? "informacao" : toast.tipoVisual ?? tipoToastDoEvento(toast.evento);
   const visual = visualPorTipo[tipo];
   const Icone = visual.Icone;
-  const destino = toast.resumo ? rotaCentralNotificacoes(perfil) : rotaSeguraDoToast(toast.url, perfil);
+  const avisoReal = !toast.resumo && !toast.demonstracao;
+  const destino = avisoReal ? rotaParaAbrirAviso(toast.id) : rotaSeguraDoToast(toast.url, perfil);
+  // O link permite abrir em outra aba e evita buscar a rota de leitura antecipadamente.
+  const LinkDoToast = avisoReal ? "a" : Link;
   const mensagem = toast.resumo ? textoResumoNotificacoes(Number(toast.mensagem)) : toast.mensagem;
   const data = new Date(toast.criadaEm);
   const horario = toast.resumo
@@ -112,18 +116,20 @@ function ToastCard({
       className={`pointer-events-auto relative overflow-hidden rounded-cartao border border-linha bg-branco ${fechando ? "animate-toast-saida" : "animate-toast-entrada"}`}
     >
       <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-[3px] ${visual.barra}`} />
-      <Link
+      <LinkDoToast
         href={destino}
         aria-label={`${visual.rotulo}: ${toast.resumo ? "Notificações" : toast.titulo}. ${mensagem}`}
         onClick={async (evento) => {
-          if (toast.resumo || toast.demonstracao) {
+          if (!avisoReal) {
             fechar();
             return;
           }
+          if (evento.ctrlKey || evento.metaKey || evento.shiftKey || evento.altKey) return;
           evento.preventDefault();
-          await marcarNotificacaoLidaAction(toast.id);
+          // Mantém a conexão de avisos em tempo real durante a navegação no painel.
+          const caminho = await abrirAvisoAction(toast.id);
           fechar();
-          router.push(destino);
+          router.push(caminho);
         }}
         className="flex min-h-[88px] items-start gap-3 px-4 py-3 pr-12 text-tinta focus-visible:outline-offset-[-3px]"
       >
@@ -137,7 +143,7 @@ function ToastCard({
           </span>
           <span className="mt-0.5 block line-clamp-2 break-words text-[13px] leading-5 text-cinza">{mensagem}</span>
         </span>
-      </Link>
+      </LinkDoToast>
       <button
         type="button"
         aria-label="Fechar notificação"

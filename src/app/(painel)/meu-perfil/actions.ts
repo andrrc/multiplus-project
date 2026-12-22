@@ -67,7 +67,6 @@ export async function alterarSenhaAction(
     return { erro: mensagens[resultado.motivo] };
   }
 
-  const motivo = ctx.perfil === "ADMIN_EXTERNO" ? "senha-alterada" : "sessao-invalidada";
-  await signOut({ redirectTo: `/login?motivo=${motivo}` });
+  await signOut({ redirectTo: "/login?motivo=senha-alterada" });
   return { mensagem: "Senha alterada." };
 }

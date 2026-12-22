@@ -28,6 +28,7 @@ let tituloSemComprovante = "";
 let tituloAntigo = "";
 let urlDoPedido = "";
 let destinoDaSubtarefa = "";
+let alvoDoAvisoDoLink: { usuarioId: string; tarefaId: string; subtarefaId: string };
 const emailDoLink = `externo-link-${sufixo}@teste.local`;
 
 const nome = (texto: string) => `${texto} ${sufixo}`;
@@ -47,6 +48,7 @@ test.beforeAll(async () => {
   const subtarefa = await db.subtarefa.create({ data: {
     tarefaId: tarefa.id, titulo: "Fotos do link de e-mail", atribuidoAUsuarioId: contaDoLink.id,
   } });
+  alvoDoAvisoDoLink = { usuarioId: contaDoLink.id, tarefaId: tarefa.id, subtarefaId: subtarefa.id };
   destinoDaSubtarefa = rotaDaSubtarefaNoAviso(tarefa.id, subtarefa.id, "/minhas-tarefas");
   const comentario = await db.comentario.create({ data: { texto: COMENTARIO, autorId: admin.id, tarefaId: tarefa.id } });
   const tarefaDoPedido = await db.tarefa.create({ data: { projetoId: projeto.id, nome: nome("Tarefa com comprovante"), prazo: PRAZO, status: "EM_ANDAMENTO", responsavelUsuarioId: externo.id } });
@@ -140,15 +142,73 @@ test("o externo vê o contexto e o botão 'Abrir', e nunca o trecho do comentár
   expect(await semRolagemLateral(page), "avisos do externo a 375 px").toBe(true);
 });
 
-test("o link de aviso abre a subtarefa em foco após entrar sem sessão", async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 812 });
-  await page.goto(destinoDaSubtarefa);
-  await expect(page).toHaveURL(/\/login\?/);
+async function entrarComoExternoDoLink(page: Page) {
   const entrar = page.getByRole("button", { name: "Entrar", exact: true });
   await aguardarHidratacao(entrar);
   await page.getByLabel("E-mail", { exact: true }).fill(emailDoLink);
   await page.getByLabel("Senha", { exact: true }).fill(senha);
   await entrar.click();
+}
+
+test("o link de aviso abre a subtarefa em foco após entrar sem sessão", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(destinoDaSubtarefa);
+  await expect(page).toHaveURL(/\/login\?/);
+  await entrarComoExternoDoLink(page);
   await expect(page).toHaveURL(new URL(destinoDaSubtarefa, page.url()).href);
   await expect(page.getByRole("heading", { name: "Fotos do link de e-mail", level: 1 })).toBeVisible();
+});
+
+async function entrarParaReceberAvisos(page: Page) {
+  const stream = page.waitForResponse((resposta) => resposta.url().endsWith("/api/notificacoes/stream") && resposta.ok());
+  await page.goto("/login");
+  await entrarComoExternoDoLink(page);
+  await stream;
+}
+
+async function criarAvisoDaSubtarefa(titulo: string) {
+  const { usuarioId, tarefaId, subtarefaId } = alvoDoAvisoDoLink;
+  await db.notificacao.create({ data: {
+    usuarioId, evento: "ATRIBUICAO_RECEBIDA", titulo, mensagem: "Uma subtarefa foi atribuída a você.",
+    url: `/minhas-tarefas/${tarefaId}`, alvoTipo: "SUBTAREFA", alvoId: subtarefaId,
+  } });
+}
+
+test("o aviso em tempo real e a caixa abrem a mesma subtarefa e marcam o aviso como lido", async ({ page }) => {
+  await entrarParaReceberAvisos(page);
+  const titulo = nome("Aviso com endereço antigo da subtarefa");
+  await criarAvisoDaSubtarefa(titulo);
+
+  const destino = new URL(destinoDaSubtarefa, page.url()).href;
+  await page.getByRole("status").getByRole("link", { name: new RegExp(titulo) }).click();
+  await expect(page).toHaveURL(destino);
+  await expect(page.getByRole("heading", { name: "Fotos do link de e-mail", level: 1 })).toBeVisible();
+
+  await page.goto("/minhas-notificacoes");
+  const aviso = page.getByRole("listitem").filter({ hasText: titulo });
+  await aviso.getByRole("button", { name: "Marcar como não lido" }).click();
+  await expect(aviso.getByRole("button", { name: "Marcar como lido" })).toBeVisible();
+  await aviso.getByRole("link", { name: "Abrir", exact: true }).click();
+  await expect(page).toHaveURL(destino);
+
+  await page.goto("/minhas-notificacoes");
+  await expect(aviso.getByRole("button", { name: "Marcar como não lido" })).toBeVisible();
+});
+
+test("o aviso em tempo real volta à caixa quando a subtarefa muda de responsável", async ({ page }) => {
+  await entrarParaReceberAvisos(page);
+  const tituloTransferida = nome("Aviso da subtarefa transferida");
+  await criarAvisoDaSubtarefa(tituloTransferida);
+  const toast = page.getByRole("status").getByRole("link", { name: new RegExp(tituloTransferida) });
+  await expect(toast).toBeVisible();
+  const { subtarefaId, usuarioId } = alvoDoAvisoDoLink;
+  await db.subtarefa.update({ where: { id: subtarefaId }, data: { atribuidoAUsuarioId: null } });
+  try {
+    await toast.click();
+    await expect(page).toHaveURL(/\/minhas-notificacoes$/);
+    const avisoTransferido = page.getByRole("listitem").filter({ hasText: tituloTransferida });
+    await expect(avisoTransferido.getByRole("button", { name: "Marcar como não lido" })).toBeVisible();
+  } finally {
+    await db.subtarefa.update({ where: { id: subtarefaId }, data: { atribuidoAUsuarioId: usuarioId } });
+  }
 });

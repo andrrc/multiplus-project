@@ -9,6 +9,7 @@ import { formatarDataHoraBrasilia } from "@/lib/datas";
 import { agruparAvisos, quandoDoAviso } from "@/lib/avisos-agrupamento";
 import { JANELA_DOS_AVISOS_DIAS, mensagemSemMotivo, type ResultadoDaConclusao, type RotuloDoBotaoDoAviso } from "@/lib/avisos-contexto";
 import { AVISOS, EVENTOS_NA_ORDEM } from "@/lib/avisos-por-perfil";
+import { rotaParaAbrirAviso } from "@/lib/notificacoes-rotas";
 import { botaoDiscretoPequeno, botaoSecundarioPequeno } from "@/ui/botoes";
 import type { TipoItemCobravel } from "@/lib/cobranca-regras";
 import { BotaoCobrar } from "../cobranca/botao-cobrar";
@@ -99,7 +100,7 @@ export function ListaAvisos({ itens, filtrado, externo = false }: { itens: ItemA
           <ul>
             {doPeriodo.map((item) => {
               const estilo = item.resultado ? ESTILO_RESULTADO[item.resultado] : ESTILO_EVENTO[item.evento === "RESUMO_MENSAL" ? "PROJETO_CONCLUIDO" : item.evento];
-              const destino = item.url ? `/api/avisos/${item.id}/abrir` : null;
+              const destino = item.url ? rotaParaAbrirAviso(item.id) : null;
               const classeTitulo = `break-words ${item.lida ? "font-medium text-cinza" : "font-semibold text-ink"}`;
               return (
                 <li key={item.id} className={`relative grid grid-cols-[36px_minmax(0,1fr)] gap-x-3.5 gap-y-2 border-t border-linha px-5 py-3.5 first:border-t-0 ${colunasDesktop} ${item.lida ? "" : "bg-azul-cl/40"}`}>

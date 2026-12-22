@@ -8,6 +8,11 @@ const ROTAS_POR_PERFIL = {
   ],
 } as const;
 
+/** Abre um aviso próprio, marca a leitura e resolve o destino no servidor. */
+export function rotaParaAbrirAviso(avisoId: string): string {
+  return `/api/avisos/${encodeURIComponent(avisoId)}/abrir`;
+}
+
 /** Abre a subtarefa em foco na tarefa a que pertence. */
 export function rotaDaSubtarefaNoAviso(tarefaId: string, subtarefaId: string, raiz: "/tarefas" | "/minhas-tarefas"): string {
   const subtarefa = encodeURIComponent(subtarefaId);

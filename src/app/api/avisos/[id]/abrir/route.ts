@@ -1,11 +1,10 @@
 /**
- * Abre um aviso da caixa: marca como lido e segue para o registro (protótipo `colaborador-interno/08-avisos`). Só o próprio
+ * Abre um aviso sem navegação no cliente. Marca como lido e segue para o registro. Só o próprio
  * aviso é marcado (`abrirNotificacao` filtra pelo usuário da sessão). O destino resolvido precisa ser um caminho do sistema.
  * Sem sessão, vai para o login.
  */
 import { NextResponse } from "next/server";
-import { destinoDoAviso } from "@/lib/avisos-contexto";
-import { abrirNotificacao } from "@/lib/notificacoes";
+import { destinoAoAbrirAviso } from "@/lib/notificacoes";
 import { obterContexto } from "@/server/auth/contexto";
 
 export const runtime = "nodejs";
@@ -19,9 +18,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     return redirecionar("/login");
   }
   const { id } = await params;
-  const caixa = ctx.perfil === "ADMIN" ? "/notificacoes" : "/minhas-notificacoes";
-  const url = await abrirNotificacao(ctx, id).catch(() => null);
-  return redirecionar(destinoDoAviso(url, caixa));
+  return redirecionar(await destinoAoAbrirAviso(ctx, id));
 }
 
 /** Location relativo: atrás do proxy reverso, `request.url` pode trazer o endereço interno do servidor. */

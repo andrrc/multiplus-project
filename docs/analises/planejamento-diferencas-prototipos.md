@@ -139,6 +139,8 @@ Regras que valem para todas as fases (AGENTS.md): trabalhar na `staging`, um com
 |---|---|---|
 | Telefone editável pelo próprio usuário (**feito em 03/12/2026**) | C | Os quatro perfis podem editar ou remover o próprio telefone com a máscara e a validação do cadastro. |
 | Tabela "Avisos que você recebe" (**feita em 03/12/2026**) | B/C | Meu perfil mostra em modo de leitura os canais configurados pela administração para o perfil. |
+| Abertura de avisos entre as interfaces (**feita em 22/12/2026**) | A | A caixa e o aviso em tempo real usam a mesma abertura de aviso no servidor, com leitura e resolução do destino. A jornada confere o foco da subtarefa e o retorno à caixa após perder a atribuição. [Análise](consistencia-entre-perfis.md#como-a-diferença-aparece-nos-avisos) |
+| Confirmação da troca de senha (**feita em 22/12/2026**) | A | Os quatro perfis recebem a mesma confirmação no login quando alteram a própria senha em Meu perfil. [Análise](consistencia-entre-perfis.md#o-que-a-primeira-revisão-encontrou) |
 | Status "A iniciar" de subtarefa (**feito em 03/12/2026**) | C | Muda o enum, o progresso, o semáforo e os testes. `StatusSubtarefa` hoje tem só Em andamento, Concluído e Cancelado. Ao entrar, revisar a cópia de projeto (a subtarefa copiada passa a nascer "A iniciar"), `solicitar_conclusao` (só aceita subtarefa `EM_ANDAMENTO`), `idsDeClientesComAtraso` e `contarMinhasPendencias`. |
 
 ## 3. Fases propostas

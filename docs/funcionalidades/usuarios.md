@@ -154,6 +154,7 @@ A listagem administrativa apresenta uma tabela no desktop e cartões no celular,
 
 **Como funciona.**
 - **Para todos os perfis:** cada pessoa vê os próprios dados, edita o nome e o telefone e troca a senha com a senha atual.
+- **Confirmação da troca de senha:** ao salvar a nova senha, o sistema encerra a sessão e mostra “Senha alterada. Entre com a nova senha.” no login, nos quatro perfis.
 - **Telefone (Fase 6.4):** opcional, com DDD e nove dígitos. O campo aceita colar um número com `+55` e exibe o formato nacional. Para remover o número, limpe o campo e salve. A administração e o colaborador interno veem a orientação para usar um número de trabalho, pois o contato do coordenador aparece nas Instruções dos externos dos itens dele.
 - **Colaborador interno.** Consulta seus projetos e tarefas atribuídos em **O que você acessa**.
 - **Colaborador externo.** Consulta suas tarefas e subtarefas em aberto em **Itens atribuídos a você**, pelos mesmos vínculos de **Minhas tarefas**. Cada série aparece uma vez, com a ocorrência aberta de primeiro vencimento. O quadro inclui itens avulsos, em conferência e devolvidos para correção. [Análise aprovada](../analises/externo-perfil-itens-atribuidos.md)
@@ -181,6 +182,7 @@ A listagem administrativa apresenta uma tabela no desktop e cartões no celular,
 
 | Data | Commit | Alteração |
 |---|---|---|
+| 2026-12-22 | este commit | A mesma confirmação de troca de senha aparece no login dos quatro perfis após a alteração em Meu perfil. |
 | 2026-12-05 | este commit | Colaborador externo de prestador de serviço: cadastro de prestadores em Configurações, "+ Novo prestador" no cadastro do usuário, tarefas de qualquer cliente e etiqueta "Prestador" ([análise](../analises/externo-prestador-de-servico.md)) |
 | 2026-12-03 | este commit | Fase 6.4. Telefone editável e opcional em Meu perfil para os quatro perfis. |
 | 2026-12-03 | este commit | Empresa antes do perfil no cadastro e na edição; externo só recebe tarefas da própria empresa, conferido no servidor e por gatilhos no banco ([análise](../analises/fase4-empresa-antes-do-perfil.md)) |

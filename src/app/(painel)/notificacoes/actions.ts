@@ -5,8 +5,15 @@
 
 import { revalidatePath } from "next/cache";
 import { obterContexto } from "@/server/auth/contexto";
-import { atualizarConfiguracaoDaRegua, atualizarPreferenciasNotificacao, marcarNotificacaoLida, marcarNotificacaoNaoLida, marcarTodasNotificacoesLidas } from "@/lib/notificacoes";
+import { atualizarConfiguracaoDaRegua, atualizarPreferenciasNotificacao, destinoAoAbrirAviso, marcarNotificacaoLida, marcarNotificacaoNaoLida, marcarTodasNotificacoesLidas } from "@/lib/notificacoes";
 import { atualizarLimitesSemaforo } from "@/lib/semaforo";
+
+export async function abrirAvisoAction(id: string) {
+  const destino = await destinoAoAbrirAviso(await obterContexto(), id);
+  revalidatePath("/notificacoes");
+  revalidatePath("/minhas-notificacoes");
+  return destino;
+}
 
 export async function marcarNotificacaoLidaAction(id: string) {
   await marcarNotificacaoLida(await obterContexto(), id);

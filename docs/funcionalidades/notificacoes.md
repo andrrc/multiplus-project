@@ -109,9 +109,11 @@ As caixas de notificações são apresentadas como **Avisos** no menu e no títu
 mostra título, mensagem, horário, ícone por tipo, botão de fechar e barra de seis segundos.
 O relógio pausa quando o cartão recebe o mouse ou foco. No máximo três cartões aparecem ao
 mesmo tempo; os seguintes entram na fila. O resumo de entrada abre a central. Clicar num
-aviso individual marca somente aquele aviso como lido e abre seu registro; quando não há
-destino, abre a central. Abrir a central não altera a leitura. Em múltiplas
-abas, cada aba ativa recebe os avisos e sincroniza leituras.
+aviso individual usa a mesma abertura da caixa. Marca somente aquele aviso como lido e
+resolve o destino no servidor, inclusive o foco de uma subtarefa para o externo e o alvo
+atual de um aviso de atraso na equipe. Se o destino estiver indisponível, abre a central.
+Abrir a central não altera a leitura. Em múltiplas abas, cada aba ativa recebe os avisos e
+sincroniza leituras.
 
 **Detalhes técnicos.** O evento `NOTIFY` do PostgreSQL é disparado depois do commit por
 trigger em `notificacoes`, com apenas id, usuário, estado de leitura e horário. A rota
@@ -120,7 +122,9 @@ e busca somente campos da notificação própria sob RLS. Cursor SSE recupera av
 da janela recente depois de reconexão. A rota fecha a conexão ao desconectar ou invalidar a
 sessão. Estilos derivados: tarefa/projeto concluído (sucesso), prazo e solicitação (aviso),
 comentário e atribuição (informação); o estilo erro fica disponível sem evento atual.
-`ToastNotifications` é compartilhado pelo layout do painel; o resumo é único por sessão e
+`ToastNotifications` é compartilhado pelo layout do painel. O clique em um aviso individual
+mantém a conexão em tempo real ao navegar pelo painel. Abrir pela caixa ou em outra aba usa
+`/api/avisos/[id]/abrir`. Os caminhos chamam `destinoAoAbrirAviso` no servidor. O resumo é único por sessão e
 reinicia quando uma nova autenticação começa. A central não marca avisos como lidos ao ser
 aberta. Em desenvolvimento, ADMIN pode usar “Gerar toasts de demonstração” na central para
 mostrar os quatro estilos na aba atual. Os exemplos são temporários no navegador, não entram
@@ -237,6 +241,7 @@ item, prazo, marco da régua e destinatário, e não é acessível pela role `mu
 
 | Data | Commit | Alteração |
 |---|---|---|
+| 2026-12-22 | este commit | Caixa e aviso em tempo real compartilham a abertura do aviso, com leitura e resolução de destino no servidor. A jornada do externo cobre o foco da subtarefa e o retorno à caixa após perder a atribuição. |
 | 2026-12-12 | este commit | Caixa de avisos alinhada ao protótipo `colaborador-interno/08-avisos`: "Conferir" para o interno, ícone e motivo da resposta ao pedido de conclusão, nome de quem decidiu na mensagem, tipos do filtro por perfil, hora curta e abrir o aviso marca como lido. Sem dado nem permissão novos. |
 | 2026-12-10 | este commit | Nenhum e-mail sai para endereços `.invalid` (domínio reservado dos usuários dos cenários de teste); o aviso no sino continua. |
 | 2026-12-04 | 8d006f9 | Fase 5.3b-1: o aviso de novo comentário só vai ao cliente quando o comentário está marcado "Visível ao cliente". |

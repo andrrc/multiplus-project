@@ -5,10 +5,11 @@ import { EventoNotificacao, Perfil, Prisma, type AlvoAviso, type Notificacao, ty
 import { enviarEmail } from "@/lib/email";
 import { renderTemplateMencaoComentario, renderTemplateNotificacao } from "@/lib/email-templates";
 import { rotaDaSubtarefaNoAviso, rotaDoRegistroParaPerfil } from "@/lib/notificacoes-rotas";
+import { rotaCentralNotificacoes } from "@/lib/notificacoes-toasts";
 import { rotaDaConversa } from "@/lib/mensagens-item-regras";
 import { rotaPedidoPrazo } from "@/lib/pedidos-prazo";
 import {
-  inicioDaJanelaDosAvisos, linhaDeContexto, cortarTrecho, perfilVeTrechoDoComentario, rotuloDoBotaoDoAviso, resultadoDaConclusao,
+  inicioDaJanelaDosAvisos, linhaDeContexto, cortarTrecho, destinoDoAviso, perfilVeTrechoDoComentario, rotuloDoBotaoDoAviso, resultadoDaConclusao,
   type ResultadoDaConclusao,
   type AlvoDoAviso, type RotuloDoBotaoDoAviso,
 } from "@/lib/avisos-contexto";
@@ -747,6 +748,12 @@ export async function abrirNotificacao(ctx: ContextoUsuario, id: string): Promis
     }
     return aviso.url;
   });
+}
+
+/** Destino final de abertura pela caixa ou pelo aviso em tempo real. */
+export async function destinoAoAbrirAviso(ctx: ContextoUsuario, id: string): Promise<string> {
+  const url = await abrirNotificacao(ctx, id).catch(() => null);
+  return destinoDoAviso(url, rotaCentralNotificacoes(ctx.perfil));
 }
 
 /** Os últimos 50 avisos próprios dos últimos 90 dias, com contexto. Os mais antigos não somem: só saem da caixa (RF-039). */
