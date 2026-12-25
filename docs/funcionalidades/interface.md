@@ -14,7 +14,8 @@ Padrões visuais compartilhados pelo login, painel, telas dos colaboradores e po
 
 ### Cursor dos botões
 
-Ao passar o mouse sobre um botão habilitado, inclusive o de escolher arquivos, o cursor vira uma mão.
+O cursor vira uma mão sobre os botões habilitados. Nos campos de arquivo habilitados, a mão também aparece
+sobre a área do nome do arquivo e o rótulo que envolve o campo.
 Botões desativados e ações com cursor próprio, como ampliar uma imagem, mantêm a indicação específica.
 O fundo escurecido mostra a mão quando clicar nele fecha o menu lateral, a janela do link de acesso,
 a imagem ampliada ou a confirmação de desativação e reativação do cliente.
@@ -400,7 +401,8 @@ exige mudanças incompatíveis e deve ser avaliada separadamente.
 
 | Data | Commit | Alteração |
 |---|---|---|
-| 2026-12-24 | este commit | Cursor de mão nos fundos clicáveis de janelas e do menu lateral. |
+| 2026-12-25 | este commit | Cursor no campo de arquivo completo e confirmação de exclusão em linha própria no catálogo de etiquetas. |
+| 2026-12-24 | c11e9a9 | Cursor de mão nos fundos clicáveis de janelas e do menu lateral. |
 | 2026-12-24 | c2bab8b | Cursor de mão nos botões habilitados em todos os perfis. |
 | 2026-12-11 | este commit | Minhas tarefas do colaborador interno alinhada ao protótipo `colaborador-interno/02-minhas-tarefas` (veja `tarefas.md`); componente `minhas-tarefas/botao-concluir.tsx` com a janela do Concluir, usado também no Painel; o filtro de tipo de `FiltrosListagens` virou lista de seleção |
 | 2026-12-09 | de522f9 | A regra base de h1–h4 (fonte, peso, altura de linha, espaçamento entre letras e margem zero) foi para `@layer base` no `globals.css`. Fora da camada ela vencia os utilitários e anulava `mt-*`, `mb-*`, `tracking-*` e `leading-*` dos títulos em todo o sistema; agora o que está na classe vale. |

@@ -148,6 +148,8 @@ body {
   }
 
   button:enabled,
+  label:has(> input[type="file"]:enabled),
+  input[type="file"]:enabled,
   input[type="file"]:enabled::file-selector-button {
     cursor: pointer;
   }

@@ -1,11 +1,13 @@
 # Planejamento: diferenças restantes entre os protótipos e o sistema
 
 - **Data:** 2026-11-17
-- **Status:** em andamento (atualizado em 2026-12-24). Os itens marcados "Feito" já foram implementados; o resto segue como proposta.
+- **Status:** em andamento (atualizado em 2026-12-25). Os itens marcados "Feito" já foram implementados; o resto segue como proposta.
 - **Origem:** lista de diferenças que sobraram depois da migração visual de `telas-novas/` e da etapa 1 dos comprovantes ([interface](../funcionalidades/interface.md), [mapeamento](../mapeamento-telas-talita.md)).
 - **Aviso:** a classificação de cada item é leitura da documentação e do schema, não de cada tela. Antes de começar um item, a análise dele confirma o que existe no código.
 
-## Estado e próximos passos (atualizado em 2026-12-24)
+## Estado e próximos passos (atualizado em 2026-12-25)
+
+**Interface (25/12/2026).** A confirmação de exclusão em [Etiquetas](../funcionalidades/subtarefas.md#s6-catálogo-de-etiquetas) fica abaixo da edição, sem cobrir as cores nem o botão Salvar. Em [Instruções do externo](../funcionalidades/instrucoes.md#modelos), o cursor de mão abrange o campo de arquivo habilitado e seu rótulo.
 
 **Interface (24/12/2026).** A pedido da Talita, os botões habilitados e os fundos clicáveis que fecham janelas ou o menu lateral passaram a mostrar o cursor de mão. Veja o [padrão da interface](../funcionalidades/interface.md#cursor-dos-botões).
 

@@ -204,6 +204,7 @@ A lista `/subtarefas` mostra as etiquetas de cada subtarefa abaixo do código, c
 **Como funciona.**
 - **Tela:** a Administradora cria, renomeia, troca a cor e exclui etiquetas em
   **Etiquetas**. A tela mostra em quantas subtarefas cada uma é usada.
+  A confirmação de exclusão aparece abaixo do formulário, mantendo as cores e o botão Salvar acessíveis.
 - **Renomear e excluir:** renomear atualiza todas as subtarefas que a usam, e excluir
   remove a etiqueta de todas elas.
 
@@ -213,6 +214,7 @@ A lista `/subtarefas` mostra as etiquetas de cada subtarefa abaixo do código, c
   `excluirEtiquetaGerenciada`. Renomear e excluir usam `array_replace` e `array_remove`
   em `subtarefas.etiquetas`, na mesma transação.
 - **Testes:**
+  - `etiquetas.spec.ts` verifica se o mouse alcança as cores e Salvar durante a confirmação de exclusão.
   - `projetos-tarefas-a4.integration.test.ts`: "Talita renomeia e exclui etiqueta com
     propagação…";
   - `administracao-acesso.unit.test.ts`: "o catálogo de etiquetas é exclusivo do

@@ -100,7 +100,10 @@ test("a administração cadastra as instruções e o externo vê o vídeo, baixa
       await expect(page.getByText("Configuração salva.")).toBeVisible();
 
       await page.getByLabel("Título do modelo").fill(tituloModelo);
-      await page.getByLabel("Arquivo do modelo").setInputFiles({
+      const arquivo = page.getByLabel("Arquivo do modelo");
+      await expect(arquivo).toHaveCSS("cursor", "pointer");
+      await expect(page.getByText("Arquivo do modelo", { exact: false })).toHaveCSS("cursor", "pointer");
+      await arquivo.setInputFiles({
         name: "modelo-residuos.csv", mimeType: "text/csv", buffer: Buffer.from(conteudoModelo),
       });
       await page.getByRole("button", { name: "Cadastrar modelo" }).click();

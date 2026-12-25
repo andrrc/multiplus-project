@@ -36,6 +36,7 @@ incorporação e estar acessível aos colaboradores.
 **Como funciona.** A administração cadastra até 10 modelos ativos, com título de até 120 caracteres e arquivo de até 10 MB.
 São aceitos os formatos dos comprovantes: JPEG, PNG, WebP, PDF, CSV, XLS, XLSX, DOC e DOCX. Desativar retira o arquivo da lista do
 externo e bloqueia o download. A administração vê o registro desativado no histórico.
+Quando a seleção está habilitada, o cursor vira uma mão em todo o campo **Arquivo do modelo**, inclusive no rótulo.
 
 **Detalhes técnicos.** O tipo é conferido pelo conteúdo com o mesmo detector dos comprovantes. O bucket privado guarda os objetos
 com chaves próprias. O banco mantém metadados e autoria em `modelos_instrucao` e aplica o limite de ativos em cadastros concorrentes.
