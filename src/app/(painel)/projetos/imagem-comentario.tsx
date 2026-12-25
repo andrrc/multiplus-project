@@ -37,7 +37,7 @@ export function ImagemComentario({ comentarioId }: { comentarioId: string }) {
 
       {aberta && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby={`imagem-comentario-${comentarioId}`}>
-          <button type="button" aria-label="Fechar visualização da imagem" onClick={() => setAberta(false)} className="fixed inset-0 cursor-default bg-tinta/90" />
+          <button type="button" aria-label="Fechar visualização da imagem" onClick={() => setAberta(false)} className="fixed inset-0 bg-tinta/90" />
           <div className="relative z-10 flex max-h-full w-full max-w-6xl flex-col border border-tinta2 bg-branco shadow-2xl">
             <div className="flex items-center justify-between gap-3 border-b border-linha bg-papel px-4 py-3 font-[family-name:var(--font-interface)]">
               <p id={`imagem-comentario-${comentarioId}`} className="text-[14px] font-semibold text-tinta">Imagem do comentário</p>

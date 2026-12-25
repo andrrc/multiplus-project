@@ -169,7 +169,7 @@ export function BotaoGerarLinkConvite({ usuarioId }: { usuarioId: string }) {
             type="button"
             aria-label="Fechar geração de link"
             onClick={() => setAberto(false)}
-            className="fixed inset-0 cursor-default bg-tinta/60"
+            className="fixed inset-0 bg-tinta/60"
           />
           <div className="relative z-10 w-full max-w-[620px] border border-linha bg-branco shadow-2xl">
             <div className="flex items-start justify-between gap-5 border-b border-linha bg-papel px-5 py-4">

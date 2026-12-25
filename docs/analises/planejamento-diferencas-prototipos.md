@@ -7,7 +7,7 @@
 
 ## Estado e próximos passos (atualizado em 2026-12-24)
 
-**Interface (24/12/2026).** A pedido da Talita, os botões habilitados passaram a mostrar o cursor de mão ao passar o mouse. Veja o [padrão da interface](../funcionalidades/interface.md#cursor-dos-botões).
+**Interface (24/12/2026).** A pedido da Talita, os botões habilitados e os fundos clicáveis que fecham janelas ou o menu lateral passaram a mostrar o cursor de mão. Veja o [padrão da interface](../funcionalidades/interface.md#cursor-dos-botões).
 
 **Resumo em 05/12/2026.** As Fases 1 a 7 estão concluídas e publicadas, com as respostas da Talita de 04/12 aplicadas (5.2b, 5.3c
 e o prestador de serviço, na Fase 4). O que falta depende de dados ou respostas dela: o levantamento das unidades e o vínculo dos

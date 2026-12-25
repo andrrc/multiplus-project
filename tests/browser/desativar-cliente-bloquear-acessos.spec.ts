@@ -69,6 +69,7 @@ test("desativar com a caixa marcada bloqueia o portal, e reativar devolve o aces
   const confirmacao = page.getByRole("dialog", { name: `Desativar ${nomeCliente}?` });
   const caixa = confirmacao.getByRole("checkbox", { name: /Bloquear também o portal do cliente e os acessos das pessoas da empresa/ });
   await expect(caixa).toBeChecked();
+  expect(await confirmacao.evaluate((janela) => getComputedStyle(janela, "::backdrop").cursor)).toBe("pointer");
   await expect(confirmacao.getByText("1 acesso", { exact: true })).toBeVisible();
   await confirmacao.getByRole("button", { name: "Desativar cadastro" }).click();
   await expect(page.getByRole("button", { name: `Reativar cliente ${nomeCliente}` })).toBeVisible();
@@ -90,6 +91,7 @@ test("desativar com a caixa marcada bloqueia o portal, e reativar devolve o aces
   await reativar.click();
   const confirmacaoReativar = page.getByRole("dialog", { name: `Reativar ${nomeCliente}?` });
   await expect(confirmacaoReativar.getByRole("checkbox", { name: /Desbloquear também os acessos bloqueados junto com a desativação/ })).toBeChecked();
+  expect(await confirmacaoReativar.evaluate((janela) => getComputedStyle(janela, "::backdrop").cursor)).toBe("pointer");
   await confirmacaoReativar.getByRole("button", { name: "Reativar cadastro" }).click();
   await expect(page.getByRole("button", { name: `Desativar cliente ${nomeCliente}` })).toBeVisible();
 

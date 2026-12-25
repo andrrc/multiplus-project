@@ -59,7 +59,7 @@ export function CascaPainel({
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
       {/* Fundo escurecido atrás da gaveta; só existe no celular. */}
-      {aberto && <div aria-hidden="true" onClick={() => setAberto(false)} className="fixed inset-0 z-20 bg-tinta/40 lg:hidden" />}
+      {aberto && <div aria-hidden="true" onClick={() => setAberto(false)} className="fixed inset-0 z-20 cursor-pointer bg-tinta/40 lg:hidden" />}
 
       <aside
         id="menu-painel"
