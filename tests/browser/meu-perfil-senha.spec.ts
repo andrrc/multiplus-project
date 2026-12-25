@@ -42,9 +42,12 @@ for (const perfil of perfis) {
     await expect(page).toHaveURL(/\/meu-perfil$/);
     const alterar = page.getByRole("button", { name: "Alterar senha", exact: true });
     await aguardarHidratacao(alterar);
+    await expect(alterar).toBeDisabled();
+    await expect(alterar).not.toHaveCSS("cursor", "pointer");
     await page.getByLabel("Senha atual").fill(senhaAtual);
     await page.locator('input[name="senhaNova"]').fill(senhaNova);
     await page.getByLabel("Confirmar nova senha").fill(senhaNova);
+    await expect(alterar).toHaveCSS("cursor", "pointer");
     await alterar.click();
 
     await expect(page).toHaveURL(/\/login\?motivo=senha-alterada$/);

@@ -1,11 +1,13 @@
 # Planejamento: diferenças restantes entre os protótipos e o sistema
 
 - **Data:** 2026-11-17
-- **Status:** em andamento (atualizado em 2026-12-05). Os itens marcados "Feito" já foram implementados; o resto segue como proposta.
+- **Status:** em andamento (atualizado em 2026-12-24). Os itens marcados "Feito" já foram implementados; o resto segue como proposta.
 - **Origem:** lista de diferenças que sobraram depois da migração visual de `telas-novas/` e da etapa 1 dos comprovantes ([interface](../funcionalidades/interface.md), [mapeamento](../mapeamento-telas-talita.md)).
 - **Aviso:** a classificação de cada item é leitura da documentação e do schema, não de cada tela. Antes de começar um item, a análise dele confirma o que existe no código.
 
-## Estado e próximos passos (atualizado em 2026-12-06)
+## Estado e próximos passos (atualizado em 2026-12-24)
+
+**Interface (24/12/2026).** A pedido da Talita, os botões habilitados passaram a mostrar o cursor de mão ao passar o mouse. Veja o [padrão da interface](../funcionalidades/interface.md#cursor-dos-botões).
 
 **Resumo em 05/12/2026.** As Fases 1 a 7 estão concluídas e publicadas, com as respostas da Talita de 04/12 aplicadas (5.2b, 5.3c
 e o prestador de serviço, na Fase 4). O que falta depende de dados ou respostas dela: o levantamento das unidades e o vínculo dos

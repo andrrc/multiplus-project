@@ -146,6 +146,11 @@ body {
   legend {
     font-family: var(--font-interface), Arial, sans-serif;
   }
+
+  button:enabled,
+  input[type="file"]:enabled::file-selector-button {
+    cursor: pointer;
+  }
 }
 
 :focus-visible {
